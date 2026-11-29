@@ -53,6 +53,8 @@ describe('EventRepository', () => {
       signup: 1,
       verified: 1,
       firstScore: 1,
+      firstReceipt: 0,
+      firstKeepDrop: 0,
       portfolioImport: 1,
       checkoutCompleted: 1,
     });

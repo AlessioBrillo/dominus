@@ -118,13 +118,24 @@ export class BacktestEngine {
   async report(): Promise<BacktestReport> {
     const signals = await this.backtestRepo.findAll();
     const sampleSize = signals.length;
+    const soldOutcomes = await this.outcomeRepo.findByType('sold');
+    const coveredOutcomeIds = new Set(signals.map((signal) => signal.outcomeId));
+    const excludedNoOutcome = soldOutcomes.filter(
+      (outcome) => outcome.salePriceEur === undefined,
+    ).length;
+    const excludedNoPrediction = soldOutcomes.filter(
+      (outcome) =>
+        outcome.salePriceEur !== undefined &&
+        outcome.id !== undefined &&
+        !coveredOutcomeIds.has(outcome.id),
+    ).length;
 
     if (sampleSize === 0) {
       return {
         generatedAt: new Date().toISOString(),
         sampleSize: 0,
-        excludedNoPrediction: 0,
-        excludedNoOutcome: 0,
+        excludedNoPrediction,
+        excludedNoOutcome,
         meanAbsoluteErrorEur: 0,
         medianAbsoluteErrorEur: 0,
         biasEur: 0,
@@ -172,14 +183,18 @@ export class BacktestEngine {
     return {
       generatedAt: new Date().toISOString(),
       sampleSize,
-      excludedNoPrediction: 0,
-      excludedNoOutcome: 0,
+      excludedNoPrediction,
+      excludedNoOutcome,
       meanAbsoluteErrorEur: mean(absErrors),
       medianAbsoluteErrorEur: median(absErrors),
       biasEur,
       biasPct,
       buyMaxMeanAbsoluteErrorEur: mean(buyMaxAbsErrors),
       buyMaxHitRate: buyMaxHits.length / sampleSize,
+      underestimateRate: buyMaxHits.length / sampleSize,
+      meanRealisedProfitEur: mean(
+        signals.map((s) => s.actualSalePriceEur - s.acquisitionCostEur - s.totalRenewalCostPaidEur),
+      ),
       calibration: calibration as Record<'low' | 'mid' | 'high', CalibrationBucketStat>,
       warnings,
     };

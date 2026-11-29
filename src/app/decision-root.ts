@@ -50,6 +50,9 @@ export function createDecisionDependencies(config: Config): DecisionDependencies
   const compsProvider = createCompsProvider(config.COMPS_PROVIDER, {
     csvFilePath: config.COMPS_DATA_PATH,
     namebioApiKey: config.NAMEBIO_API_KEY,
+    publicCompsUrl: config.PUBLIC_COMPS_URL,
+    publicCompsAttribution: config.PUBLIC_COMPS_ATTRIBUTION,
+    publicCompsSourceUrl: config.PUBLIC_COMPS_SOURCE_URL,
   });
 
   const { engine, currentWeights } = buildScoringEngine(keywordProvider, compsProvider, config);

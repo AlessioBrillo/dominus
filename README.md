@@ -198,19 +198,35 @@ node dist/cli.js score vintagecoffee.com
 
 ```
 Score: vintagecoffee.com
+  Verdict:           PASS (TM clear)
+  Range:             not calculable (fewer than 3 comparable sales; 0 found)
   Expected value:    €376.92
   Suggested buy max: €188.46
   List price:        €942.31
   Confidence:        20.0%
   Recommended:       NO (TM clear)
+  Signal quality:    commercial=unavailable, market=unavailable, expiry=unavailable
+
+  Missing evidence:  commercial demand (no measured source); measured keyword volume and CPC; at least 3 comparable sales; real comparable sales (current comps are synthetic); expiry history (age, backlinks, snapshots)
+  Rationale:         No sufficient comparable sales: a monetary range is not calculable, so no buy recommendation is supported by market evidence.
 
   Trademark gate:
     Verdict:   clear
     Sources:   USPTO
 ```
 
-That is the whole decision: a conservative expected value, a purchase
-ceiling derived from it, a list price, and how much evidence supports it.
+That is the whole decision: the verdict first, the evidence-backed range,
+the signals that are missing, and only then the heuristic estimate. With no
+comparable sales the range is explicitly **not calculable** — a precise
+number is not manufactured out of a €500 constant. With real comps the range
+is low / likely / high from the distribution of those sales, and the buy
+ceiling never exceeds the cheapest credible comparable.
+
+The comparables can come from a real Keyword Planner export, your own CSV
+(`COMPS_DATA_PATH`), a paid NameBio key you own, or a **public sales report
+read at runtime** (`COMPS_PROVIDER=public-reports`, `PUBLIC_COMPS_URL` and
+`PUBLIC_COMPS_ATTRIBUTION`). No sales data is bundled in the repository; the
+operator chooses the source, the attribution and the terms.
 
 The command answers in about two seconds, writes nothing to your disk and
 prints the decision on stdout — the diagnostics go to stderr, so the output
@@ -525,7 +541,7 @@ and the [CHANGELOG](CHANGELOG.md) for the release history.
 ## FAQ
 
 **How does DOMINUS value a domain?**
-DOMINUS uses a transparent heuristic estimate engine with four signal groups: intrinsic quality (length, pronounceability, hyphens/numbers, TLD bonus), commercial demand (keyword search volume × CPC), market comparables (NameBio sales data), and expiry signals for expired/closeout domains (age, backlinks, Wayback snapshots). Every weight is visible and tunable — no black box. The engine is deliberately **conservative**: when data is missing or a provider cannot be verified, it lowers the estimate or refuses to answer rather than guessing.
+DOMINUS uses a transparent heuristic estimate engine with four signal groups: intrinsic quality (length, pronounceability, hyphens/numbers, TLD bonus), commercial demand (a real Keyword Planner export when you supply one, otherwise attributed NameBio RetailStats retail-sale counts — **not** search volume or CPC), market comparables (your own CSV, a paid NameBio key you own, or a public sales report read at runtime), and expiry signals for expired/closeout domains (age, backlinks, Wayback snapshots). Every weight is visible and tunable — no black box. The engine is deliberately **conservative**: when data is missing or a provider cannot be verified, it lowers the estimate or refuses to answer rather than guessing.
 
 **Is DOMINUS really free?**
 Yes. The community edition is AGPL v3, self-hosted, and runs on free data sources (public RDAP, USPTO, EUIPO). For the community edition, no paid API is required and there is no feature gating — DOMINUS Cloud monetises hosting only.

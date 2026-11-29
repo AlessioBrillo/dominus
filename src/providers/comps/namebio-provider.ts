@@ -28,6 +28,8 @@ interface NameBioEnvelope {
  */
 export class NameBioProvider implements CompsProvider {
   readonly source = 'namebio-byok';
+  /** Last failure, surfaced by the market signal instead of "no comparables". */
+  lastError: string | undefined;
   private readonly email: string | undefined;
   private readonly apiKey: string | undefined;
   private warned: boolean = false;
@@ -40,6 +42,7 @@ export class NameBioProvider implements CompsProvider {
   }
 
   async getSales(term: string, signal?: AbortSignal): Promise<ComparableSale[]> {
+    this.lastError = undefined;
     if (
       this.apiKey === undefined ||
       this.apiKey === '' ||
@@ -52,6 +55,7 @@ export class NameBioProvider implements CompsProvider {
         );
         this.warned = true;
       }
+      this.lastError = 'NameBio credentials not configured';
       return [];
     }
 
@@ -89,6 +93,7 @@ export class NameBioProvider implements CompsProvider {
         { err: err instanceof Error ? err.message : String(err), term },
         'NameBio request failed — returning zero comparable sales',
       );
+      this.lastError = 'NameBio request failed';
       return [];
     }
 
@@ -97,6 +102,7 @@ export class NameBioProvider implements CompsProvider {
         { status: response.status, term },
         'NameBio returned non-OK status — returning zero comparable sales',
       );
+      this.lastError = `NameBio returned HTTP ${String(response.status)}`;
       return [];
     }
 
@@ -105,6 +111,7 @@ export class NameBioProvider implements CompsProvider {
       data = await response.json();
     } catch {
       getLogger().error({ term }, 'NameBio returned invalid JSON — returning zero comparables');
+      this.lastError = 'NameBio returned invalid JSON';
       return [];
     }
     return this.parseResponse(data);

@@ -101,9 +101,10 @@ describe('useRunPipeline', () => {
 
     const { result } = renderHook(() => useRunPipeline(), { wrapper: createWrapper() });
 
-    result.current.mutate();
+    const input = { keywords: ['coffee'] };
+    result.current.mutate(input);
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
 
-    expect(runPipeline).toHaveBeenCalledWith({});
+    expect(runPipeline).toHaveBeenCalledWith(input);
   });
 });

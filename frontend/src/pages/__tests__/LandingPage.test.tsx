@@ -195,4 +195,42 @@ describe('LandingPage', () => {
     );
     expect(document.body.textContent).not.toContain('dominus.app');
   });
+
+  it('never sends a community self-hoster to a signup that is not mounted', async () => {
+    vi.mocked(getLegalContent).mockResolvedValue({
+      mode: 'community',
+      status: 'community',
+      version: '2026-11-20',
+      contentHash: 'a'.repeat(64),
+      documentHashes: { terms: 'a'.repeat(64), privacy: 'a'.repeat(64) },
+      waitlistAvailable: false,
+      updatedAt: '2026-11-20',
+      securityContactAvailable: false,
+      sourceCodeUrl: 'https://github.com/AlessioBrillo/dominus',
+      identityPublished: false,
+      identity: {
+        entityName: '',
+        tradingName: '',
+        entityKind: 'individual',
+        legalForm: '',
+        shareCapital: '',
+        registeredAddress: '',
+        vatId: '',
+        reaNumber: '',
+        registroImprese: '',
+        pec: '',
+        contactEmail: '',
+        privacyEmail: '',
+        supervisoryAuthority: '',
+        vatRegime: 'none',
+      },
+      documents: [],
+    });
+    renderLanding();
+
+    expect(
+      await screen.findByRole('link', { name: /Self-host the community edition/ }),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /Create a workspace/ })).not.toBeInTheDocument();
+  });
 });

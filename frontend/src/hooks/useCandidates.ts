@@ -4,6 +4,7 @@ import {
   fetchCandidates,
   fetchRuns,
   runPipeline,
+  type RunPipelineRequest,
   type RunPipelineResponse,
 } from '@/api/candidates';
 import { queryKeys } from './query-keys';
@@ -29,7 +30,7 @@ export function useRunPipeline() {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: () => runPipeline({}),
+    mutationFn: (input: RunPipelineRequest) => runPipeline(input),
     onSuccess: (result: RunPipelineResponse) => {
       queryClient.invalidateQueries({ queryKey: queryKeys.candidates.all });
       queryClient.invalidateQueries({ queryKey: queryKeys.runs.all });

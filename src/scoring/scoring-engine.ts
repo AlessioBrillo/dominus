@@ -7,6 +7,7 @@ import type {
   SignalStatusItem,
   SignalAvailability,
 } from '../types/score.js';
+import { buildValueRange } from './decision-contract.js';
 import { computeIntrinsicScore } from './signals/intrinsic-signal.js';
 import { computeCommercialScore } from './signals/commercial-signal.js';
 import { computeMarketScore } from './signals/market-signal.js';
@@ -157,6 +158,7 @@ export class ScoringEngine {
     const commercialCoverage =
       typeof commercial.details.coverage === 'number' ? commercial.details.coverage : undefined;
     const marketSource = providerSource(market.details);
+    const compsAreSynthetic = marketSource === 'synthetic-sample';
 
     const signalStatus: SignalStatusItem[] = [
       { name: 'intrinsic', available: true },
@@ -181,6 +183,9 @@ export class ScoringEngine {
       {
         name: 'expiry',
         available: expiryHasData,
+        // Age/backlinks come from an operator CSV or the Wayback API, never
+        // from an independent backlink index: treat the values as estimated.
+        quality: expiryHasData ? ('estimated' as const) : ('unavailable' as const),
       },
     ];
 
@@ -227,6 +232,8 @@ export class ScoringEngine {
       : baseMarketValueEur;
     const expectedValue = weightedScore * valueAnchorEur;
 
+    const valueRange = buildValueRange(market.comparableEvidence.map((comp) => comp.priceEur));
+
     let buyMax = expectedValue * buyMaxRatio;
     if (input.renewalCost !== undefined) {
       buyMax = Math.max(0, buyMax - input.renewalCost * this.scoringConfig.constants.holdingYears);
@@ -234,8 +241,12 @@ export class ScoringEngine {
     // Absolute operator cap: 0 = no ceiling (value derives from evidence and
     // the buyMaxRatio). A fixed positive cap flattens every above-cap domain
     // to the same recommendation (see ADR-0055 for the rationale).
-    const suggestedBuyMax =
+    let suggestedBuyMax =
       this.buyMaxAbsoluteCap > 0 ? Math.min(buyMax, this.buyMaxAbsoluteCap) : buyMax;
+    if (valueRange.basis === 'comps') {
+      // Never advise paying above the cheapest credible comparable sale.
+      suggestedBuyMax = Math.min(suggestedBuyMax, valueRange.lowEur);
+    }
     const suggestedListPrice = expectedValue * listPriceMultiplier;
 
     const aggressive = suggestedBuyMax;
@@ -243,8 +254,29 @@ export class ScoringEngine {
     // always strictly less than aggressive (confidence max is 0.8 < 1).
     const conservative = Math.round(aggressive * confidence * 100) / 100;
 
+    // A buy recommendation is evidence-backed: without a real, comps-derived
+    // range the engine may describe a name as attractive, but it must never
+    // advise spending money on it (ADR-0002, ADR-0118).
+    const hasEvidenceRange = valueRange.basis === 'comps' && !compsAreSynthetic;
     const recommended =
-      confidence >= effectiveConfidenceThreshold && weightedScore >= effectiveRecommendThreshold;
+      hasEvidenceRange &&
+      confidence >= effectiveConfidenceThreshold &&
+      weightedScore >= effectiveRecommendThreshold;
+
+    const missingEvidence: string[] = [];
+    if (!hasCommercialData) missingEvidence.push('commercial demand (no measured source)');
+    if (commercialSource === 'synthetic-sample' || commercialSource === 'google-suggest') {
+      missingEvidence.push('measured keyword volume and CPC');
+    }
+    if (valueRange.basis !== 'comps') missingEvidence.push('at least 3 comparable sales');
+    if (compsAreSynthetic)
+      missingEvidence.push('real comparable sales (current comps are synthetic)');
+    if (!expiryHasData) missingEvidence.push('expiry history (age, backlinks, snapshots)');
+
+    const rationale =
+      valueRange.basis === 'comps'
+        ? `Range from ${String(valueRange.compsCount)} comparable sales; buy ceiling stays below the low end.`
+        : 'No sufficient comparable sales: a monetary range is not calculable, so no buy recommendation is supported by market evidence.';
 
     return {
       domain: input.domain,
@@ -269,6 +301,10 @@ export class ScoringEngine {
       },
       effectiveRecommendThreshold: Math.round(effectiveRecommendThreshold * 100) / 100,
       effectiveConfidenceThreshold: Math.round(effectiveConfidenceThreshold * 100) / 100,
+      valueRange,
+      comps: market.comparableEvidence,
+      missingEvidence,
+      rationale,
     };
   }
 }

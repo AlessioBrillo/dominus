@@ -51,6 +51,38 @@ export interface SignalOutput {
   providerError?: string | undefined;
 }
 
+/**
+ * A comparable sale as shown to the decision maker. Reasons explain why this
+ * sale was considered similar; a reader must be able to reject one they
+ * disagree with instead of trusting an anonymous median.
+ */
+export interface ComparableEvidence {
+  domain: string;
+  priceEur: number;
+  saleDate: string;
+  venue: string;
+  reasons: string[];
+  source: string;
+  /** Attribution required by the source's terms, when applicable. */
+  attribution?: string | undefined;
+  /** Optional link to the public report the sale was read from. */
+  sourceUrl?: string | undefined;
+}
+
+/**
+ * The evidence-backed value range. It is derived from comparable sales, not
+ * from multipliers on an expected value. With fewer than three comparables
+ * the basis is 'unavailable' and the numbers are zero: the UI must say
+ * "not calculable" rather than print a made-up figure.
+ */
+export interface ValueRange {
+  basis: 'comps' | 'unavailable';
+  compsCount: number;
+  lowEur: number;
+  likelyEur: number;
+  highEur: number;
+}
+
 export interface ScoreBreakdown {
   intrinsic: SignalOutput;
   commercial: SignalOutput;
@@ -123,6 +155,18 @@ export interface ScoreResult {
    * signal availability.
    */
   effectiveConfidenceThreshold: number;
+  /**
+   * Evidence-backed value range (First Receipts). Optional for backward
+   * compatibility with older persisted scores; the engine always populates
+   * it for newly computed decisions.
+   */
+  valueRange?: ValueRange | undefined;
+  /** The comparable sales behind valueRange, with human-readable reasons. */
+  comps?: ComparableEvidence[] | undefined;
+  /** Missing signals; empty when the decision is fully supported. */
+  missingEvidence?: string[] | undefined;
+  /** One-line explanation of why the verdict is buy or pass. */
+  rationale?: string | undefined;
 }
 
 export interface ScoringInput {

@@ -124,6 +124,7 @@ re-running the original arguments.
 | [0116](0116-mobile-device-sessions-and-push.md)                                | Device sessions and push for the mobile client                                                       | 2026-11-27 | Accepted                                                                     |
 | [0117](0117-mobile-release-sequence.md)                                        | Mobile release sequence — PWA first, stores after evidence                                           | 2026-11-27 | Accepted                                                                     |
 | [0118](0118-operator-identity-sole-trader.md)                                  | Sole trader at first paid launch                                                                     | 2026-11-27 | Accepted                                                                     |
+| [0119](0119-first-receipts.md)                                                 | First Receipts — evidence-backed range, truthful provenance, fail-closed DNS                         | 2026-11-29 | Accepted                                                                     |
 
 ## Conventions
 

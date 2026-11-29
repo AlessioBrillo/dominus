@@ -20,6 +20,22 @@ export function fetchPortfolio(): Promise<PortfolioListResponse> {
   return fetchPortfolioEntries().then((portfolio) => ({ portfolio }));
 }
 
+export interface PortfolioImportRow {
+  domain: string;
+  renewalDate: string;
+  renewalCost: number;
+}
+
+export interface PortfolioImportResponse {
+  imported: number;
+  errors: Array<{ domain: string; error: string }>;
+}
+
+/** Import registrar renewal dates: never guess a date or a cost. */
+export function importPortfolio(domains: PortfolioImportRow[]): Promise<PortfolioImportResponse> {
+  return api.post<PortfolioImportResponse>('/portfolio/import', { domains });
+}
+
 export interface RescoreResponse {
   totalDurationMs: number;
   results: Array<{

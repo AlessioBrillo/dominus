@@ -60,12 +60,16 @@ function tokenize(label: string): string[] {
 export class ManualCompsProvider implements CompsProvider {
   private readonly sales: ComparableSale[];
   readonly source: string;
+  lastError: string | undefined;
 
   constructor(csvFilePath?: string) {
     this.source = csvFilePath?.replace(/\\/g, '/').includes('examples/comps-sample.csv')
       ? 'synthetic-sample'
       : 'manual-csv';
     this.sales = [];
+    if (csvFilePath !== undefined && csvFilePath !== '' && !existsSync(csvFilePath)) {
+      this.lastError = `Comparable sales file not found: ${csvFilePath}`;
+    }
     if (csvFilePath && existsSync(csvFilePath)) {
       const content = readFileSync(csvFilePath, 'utf-8');
       for (const row of parseCsv(content)) {

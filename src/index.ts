@@ -606,7 +606,7 @@ async function main(): Promise<void> {
   const renewalSavings = new RenewalSavingsService(deps.outcomeRepo, deps.portfolioRepo);
   protectedRouter.use(
     '/portfolio',
-    createPortfolioRouter(deps.portfolioManager, deps.outcomeRepo, renewalSavings),
+    createPortfolioRouter(deps.portfolioManager, deps.outcomeRepo, renewalSavings, deps.eventRepo),
   );
   protectedRouter.use(
     '/runs',
@@ -636,6 +636,7 @@ async function main(): Promise<void> {
       // The bundled sample CSV is synthetic: it is not market evidence.
       marketDataAvailable:
         (config.COMPS_PROVIDER === 'namebio' && config.NAMEBIO_API_KEY !== undefined) ||
+        (config.COMPS_PROVIDER === 'public-reports' && config.PUBLIC_COMPS_URL !== '') ||
         (config.COMPS_PROVIDER === 'manual' &&
           resolve(config.COMPS_DATA_PATH) !== resolve('./examples/comps-sample.csv')),
       ...(config.VAPID_PUBLIC_KEY ? { vapidPublicKey: config.VAPID_PUBLIC_KEY } : {}),

@@ -8,6 +8,7 @@ import type { ScoringEngine } from '../../scoring/scoring-engine.js';
 import type { TrademarkGate } from '../../trademark/trademark-gate.js';
 import type { ScoreResult } from '../../types/score.js';
 import { GateVerdict } from '../../trademark/trademark-gate.js';
+import type { EventRepository } from '../../db/repositories/event-repository.js';
 
 function makeScoreResult(overrides: Partial<ScoreResult> = {}): ScoreResult {
   return {
@@ -79,6 +80,33 @@ describe('GET /api/v1/score/:domain', () => {
     const res = await request(app).get('/api/v1/score/not-a-domain');
     expect(res.status).toBe(400);
     expect(res.body.error).toHaveProperty('code', 'INVALID_DOMAIN');
+  });
+
+  it('records a first_receipt milestone only when the score has evidence-backed comps', async () => {
+    const recordOnce = vi.fn().mockResolvedValue(true);
+    const eventRepo = {
+      recordOnce,
+    } as unknown as EventRepository;
+    const app = express();
+    app.use('/api/v1/score', createScoreRouter(makeStubEngine(), undefined, eventRepo));
+    app.use(errorHandler);
+
+    await request(app).get('/api/v1/score/example.com');
+    expect(recordOnce).not.toHaveBeenCalledWith(expect.objectContaining({ type: 'first_receipt' }));
+
+    const engine = {
+      score: vi.fn().mockResolvedValue(
+        makeScoreResult({
+          valueRange: { basis: 'comps', compsCount: 4, lowEur: 100, likelyEur: 200, highEur: 300 },
+        }),
+      ),
+    } as unknown as ScoringEngine;
+    const withComps = express();
+    withComps.use('/api/v1/score', createScoreRouter(engine, undefined, eventRepo));
+    withComps.use(errorHandler);
+
+    await request(withComps).get('/api/v1/score/example.com');
+    expect(recordOnce).toHaveBeenCalledWith(expect.objectContaining({ type: 'first_receipt' }));
   });
 
   it('passes closeout query params to the engine', async () => {

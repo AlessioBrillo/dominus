@@ -206,6 +206,34 @@ describe('FallbackResolver', () => {
       );
     });
 
+    it('downgrades an Available verdict coming from the fallback to Unknown', async () => {
+      mockPrimary.isHealthy.mockReturnValue(false);
+      mockPrimary.checkAvailability.mockResolvedValue({
+        domain: 'maybe.com',
+        status: DomainStatus.Unknown,
+        checkedAt: new Date().toISOString(),
+        isParked: false,
+        dnssec: 'unchecked',
+        dnssecSource: 'unchecked',
+        durationMs: 10,
+        fromCache: false,
+      });
+      mockFallback.checkAvailability.mockResolvedValue({
+        domain: 'maybe.com',
+        status: DomainStatus.Available,
+        checkedAt: new Date().toISOString(),
+        isParked: false,
+        dnssec: 'unchecked',
+        dnssecSource: 'unchecked',
+        durationMs: 10,
+        fromCache: false,
+      });
+
+      const result = await resolver.checkAvailability('maybe.com');
+
+      expect(result.status).toBe(DomainStatus.Unknown);
+    });
+
     it('BLOCKS fallback for Available verdict in bulk — returns Unknown for those domains', async () => {
       mockPrimary.isHealthy.mockReturnValue(false);
       mockPrimary.checkBulk.mockResolvedValue([
@@ -240,14 +268,19 @@ describe('FallbackResolver', () => {
     });
   });
 
-  describe('Primary failed (throws) — fallback for non-Available', () => {
-    it('uses fallback when primary throws', async () => {
+  describe('Primary failed (throws) — fail-closed', () => {
+    it('returns Unknown when primary throws instead of delegating to a non-DNSSEC fallback', async () => {
       mockPrimary.checkAvailability.mockRejectedValue(new Error('Primary down'));
       mockPrimary.isHealthy.mockReturnValue(false); // Primary is unhealthy when it throws
 
       const result = await resolver.checkAvailability('example.com');
+      expect(result.status).toBe(DomainStatus.Unknown);
       expect(result.dnssecSource).toBe('unchecked');
-      expect(onFallbackActive).toHaveBeenCalledWith(true, 'primary failed');
+      expect(mockFallback.checkAvailability).not.toHaveBeenCalled();
+      expect(onFallbackActive).toHaveBeenCalledWith(
+        true,
+        'primary failed — no unvalidated fallback verdict',
+      );
     });
 
     it('blocks fallback for Available when primary throws', async () => {

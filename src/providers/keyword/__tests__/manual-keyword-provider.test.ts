@@ -15,6 +15,13 @@ describe('ManualKeywordProvider', () => {
     expect(metrics.covered).toBe(false);
   });
 
+  it('labels the bundled synthetic fixture instead of presenting it as measured', async () => {
+    const provider = new ManualKeywordProvider('examples/keywords-sample.json');
+    const metrics = await provider.getMetrics('cloud');
+
+    expect(metrics.source).toBe('synthetic-sample');
+  });
+
   it('is case-insensitive for lookups', async () => {
     const provider = new ManualKeywordProvider();
     const a = await provider.getMetrics('SaaS');

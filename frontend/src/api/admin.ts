@@ -17,6 +17,8 @@ export interface AdminOverview {
     signup: number;
     verified: number;
     firstScore: number;
+    firstReceipt: number;
+    firstKeepDrop: number;
     portfolioImport: number;
     checkoutCompleted: number;
   };

@@ -73,6 +73,11 @@ const EDITION_LIMIT_MESSAGE =
  */
 const FORBIDDEN_PATTERNS = [
   {
+    pattern: /keyword search volume\s*[×x]\s*CPC/i,
+    message:
+      'the free default is retail-sale counts, not Keyword Planner search volume and CPC',
+  },
+  {
     pattern: /trademark clearance/i,
     message: 'trademark clearance is a legal conclusion; the product performs a screening',
   },

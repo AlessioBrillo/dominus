@@ -6,6 +6,7 @@ import { toast } from 'sonner';
 import { Play } from 'lucide-react';
 import { passCandidate } from '@/api/candidates';
 import { useCandidatesList, useRunsList, useRunPipeline } from '@/hooks/useCandidates';
+import type { RunPipelineRequest } from '@/api/candidates';
 import { CandidateCard } from '@/components/CandidateCard';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
@@ -24,6 +25,9 @@ export function CandidatesPage() {
   // session: the server keeps the candidate for history and backtests.
   const [passedDomains, setPassedDomains] = useState<string[]>([]);
   const [passingDomain, setPassingDomain] = useState<string | null>(null);
+  const [keywordsInput, setKeywordsInput] = useState('');
+  const [closeoutInput, setCloseoutInput] = useState('');
+  const [inputError, setInputError] = useState<string | null>(null);
 
   const passMutation = useMutation({
     mutationFn: (domain: string) => passCandidate(domain),
@@ -59,6 +63,59 @@ export function CandidatesPage() {
     }
   }, [runs]);
 
+  // The web product must be able to generate candidates: the old button
+  // posted {} and the pipeline produced nothing (First Receipts).
+  const buildRunRequest = (): RunPipelineRequest | null => {
+    const keywords = keywordsInput
+      .split(/[\n,]+/u)
+      .map((term) => term.trim())
+      .filter((term) => term !== '');
+
+    const closeoutEntries = closeoutInput
+      .split(/\r?\n/u)
+      .map((line) => line.trim())
+      .filter((line) => line !== '' && !line.toLowerCase().startsWith('domain'))
+      .map((line) => {
+        const [domain = '', age = '', backlinks = '', snapshots = ''] = line
+          .split(',')
+          .map((cell) => cell.trim());
+        const numberOrUndefined = (value: string): number | undefined => {
+          if (value === '') return undefined;
+          const parsed = Number(value);
+          return Number.isFinite(parsed) ? parsed : undefined;
+        };
+        return {
+          domain,
+          ...(numberOrUndefined(age) !== undefined ? { domainAge: numberOrUndefined(age) } : {}),
+          ...(numberOrUndefined(backlinks) !== undefined
+            ? { backlinks: numberOrUndefined(backlinks) }
+            : {}),
+          ...(numberOrUndefined(snapshots) !== undefined
+            ? { waybackSnapshots: numberOrUndefined(snapshots) }
+            : {}),
+        };
+      })
+      .filter((entry) => entry.domain !== '');
+
+    if (keywords.length === 0 && closeoutEntries.length === 0) {
+      setInputError(
+        'Enter at least one keyword or one closeout row (domain,age,backlinks,wayback).',
+      );
+      return null;
+    }
+    setInputError(null);
+    return {
+      ...(keywords.length > 0 ? { keywords } : {}),
+      ...(closeoutEntries.length > 0 ? { closeoutEntries } : {}),
+    };
+  };
+
+  const handleRun = (): void => {
+    const request = buildRunRequest();
+    if (request === null) return;
+    runPipeline.mutate(request);
+  };
+
   const visible = candidates.filter((c) => !passedDomains.includes(c.domain));
   const recommended = visible.filter((c) => c.status === 'recommended');
   const scored = visible.filter((c) => c.status !== 'recommended');
@@ -67,11 +124,52 @@ export function CandidatesPage() {
     <div className="space-y-6">
       <div className="flex items-center justify-between">
         <h2 className="text-2xl font-bold text-text-primary">Candidates</h2>
-        <Button onClick={() => runPipeline.mutate()} disabled={runPipeline.isPending}>
+        <Button onClick={handleRun} disabled={runPipeline.isPending}>
           <Play className="h-4 w-4 mr-2" />
           {runPipeline.isPending ? 'Running...' : 'Run Pipeline'}
         </Button>
       </div>
+
+      <Card>
+        <CardContent className="p-4 space-y-3">
+          <p className="text-xs text-text-muted">
+            Candidates are generated from what you enter here. A run with no input produces no
+            candidates.
+          </p>
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+            <label className="flex flex-col gap-1 text-xs text-text-secondary">
+              Keywords or brandable names (one per line)
+              <textarea
+                aria-label="Candidate keywords"
+                rows={4}
+                value={keywordsInput}
+                onChange={(event) => setKeywordsInput(event.target.value)}
+                placeholder={'vintage coffee\nai workflow'}
+                className="rounded-md border border-border bg-bg-primary p-2 text-sm text-text-primary"
+              />
+            </label>
+            <label className="flex flex-col gap-1 text-xs text-text-secondary">
+              Closeout CSV — domain,age,backlinks,wayback
+              <textarea
+                aria-label="Closeout CSV"
+                rows={4}
+                value={closeoutInput}
+                onChange={(event) => setCloseoutInput(event.target.value)}
+                placeholder={'vintagecoffee.com,12,45,120'}
+                className="rounded-md border border-border bg-bg-primary p-2 text-sm text-text-primary"
+              />
+            </label>
+          </div>
+          {inputError !== null && <p className="text-xs text-danger">{inputError}</p>}
+          {runPipeline.isError && (
+            <p className="text-xs text-danger">
+              {runPipeline.error instanceof Error
+                ? runPipeline.error.message
+                : 'The pipeline run failed'}
+            </p>
+          )}
+        </CardContent>
+      </Card>
 
       {error && (
         <Card>

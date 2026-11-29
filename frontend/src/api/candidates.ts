@@ -6,10 +6,18 @@ export interface CandidateListResponse {
   candidates: Candidate[];
 }
 
+export interface CloseoutEntryInput {
+  domain: string;
+  domainAge?: number;
+  backlinks?: number;
+  waybackSnapshots?: number;
+}
+
 export interface RunPipelineRequest {
   keywords?: string[];
   brandableNames?: string[];
   closeoutDomains?: string[];
+  closeoutEntries?: CloseoutEntryInput[];
 }
 
 export interface RunPipelineResponse {

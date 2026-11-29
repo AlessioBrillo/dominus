@@ -76,13 +76,15 @@ const configSchema = z
     DROP_RENEWAL_HORIZON_DAYS: z.coerce.number().int().min(1).default(60),
     DEFAULT_RENEWAL_COST_EUR: z.coerce.number().min(0).max(10_000).default(10),
     /**
-     * Path to a JSON file with keyword metrics (search volume, CPC, competition).
-     * Defaults to the bundled synthetic sample at examples/keywords-sample.json.
-     * Format: array of { term, monthlySearchVolume, cpc, competition }.
-     * When absent or pointing to a non-existent file, ManualKeywordProvider
-     * returns zero-volume for all terms.
+     * Path to a real Keyword Planner export: an array of
+     * { term, monthlySearchVolume, cpc, competition }.
+     * No default: a synthetic fixture must never be used as measured demand
+     * by a bare `dominus score`. When absent, the composite provider uses the
+     * free NameBio RetailStats endpoint (real retail-sale counts, attributed).
+     * Set this explicitly to the bundled examples/keywords-sample.json only
+     * for the documented zero-infrastructure demo.
      */
-    KEYWORD_DATA_PATH: z.string().default('./examples/keywords-sample.json'),
+    KEYWORD_DATA_PATH: z.string().default(''),
     /**
      * Keyword provider implementation to use. Default 'composite': a real
      * Keyword Planner export (KEYWORD_DATA_PATH) when present, otherwise the
@@ -159,7 +161,17 @@ const configSchema = z
      *   2. Adding the type to the union below
      *   3. Adding the factory case in src/providers/comps/index.ts
      */
-    COMPS_PROVIDER: z.enum(['manual', 'namebio']).default('manual'),
+    COMPS_PROVIDER: z.enum(['manual', 'namebio', 'public-reports']).default('manual'),
+    /**
+     * URL of a publicly reported sales CSV, read at runtime when
+     * COMPS_PROVIDER=public-reports. No sales data is bundled in the repo.
+     * Expected columns: domain,price,date,venue,sourceUrl (last optional).
+     */
+    PUBLIC_COMPS_URL: z.string().default(''),
+    /** Attribution text required by the chosen public source. */
+    PUBLIC_COMPS_ATTRIBUTION: z.string().default(''),
+    /** Link to the report or terms of the chosen public source. */
+    PUBLIC_COMPS_SOURCE_URL: z.string().default(''),
     /**
      * USPTO public trademark search base URL (no API key required).
      * Default: the official US tmsearch.uspto.gov JSON backend.
@@ -2679,7 +2691,7 @@ export function loadConfig(): Config {
     },
   ];
   for (const { key, path, enabled } of filePaths) {
-    if (enabled !== false && path !== undefined && !existsSync(path)) {
+    if (enabled !== false && path !== undefined && path !== '' && !existsSync(path)) {
       console.warn(`[config] ${key}=${path} — file not found, will use defaults`);
     }
   }

@@ -25,12 +25,13 @@ commercial) and for compliance with third-party terms.
 | Wayback history | web.archive.org CDX API | Archive.org terms of service |
 | Keyword demand (default) | NameBio RetailStats free API (`/retailstats`) | Real retail-sale counts and average prices. Attribution with link is required when displayed; max 4 requests/minute. Not search volume or CPC. |
 | NameBio comps (BYOK) | NameBio Paid API (`/comps/`) | Operator's own credentials; Paid API data requires NameBio's written permission for product use and attribution. |
+| Public sales report (runtime) | `PUBLIC_COMPS_URL`, read by `COMPS_PROVIDER=public-reports` | Operator chooses the source. CSV with `domain,price,date,venue,sourceUrl`; attribution (`PUBLIC_COMPS_ATTRIBUTION`) and source link are rendered with every receipt. Nothing is bundled or redistributed by this repository. |
 
 ## User-provided (never committed)
 
 | Data | Location | Notes |
 |------|----------|-------|
-| Keyword volumes | `KEYWORD_DATA_PATH` (no default) | A real Keyword Planner export. Google Ads Terms of Service **prohibit redistribution**. Keep such files out of the repository (`data/` is gitignored). |
+| Keyword volumes | `KEYWORD_DATA_PATH` (no default) | A real Keyword Planner export. Google Ads Terms of Service **prohibit redistribution**. Keep such files out of the repository (`data/` is gitignored). Pointing this at `examples/keywords-sample.json` tags the score `synthetic`, never `measured`. |
 | Comparable sales | `COMPS_DATA_PATH` (no default) | A real CSV export. If NameBio data is used, attribution is required: https://namebio.com/terms. The bundled `examples/comps-sample.csv` is synthetic and is refused in Cloud mode. |
 | User databases | `data/dominus.db` | User-owned; gitignored |
 

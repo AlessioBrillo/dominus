@@ -20,7 +20,12 @@ export interface BacktestReport {
   biasEur: number;
   biasPct: number;
   buyMaxMeanAbsoluteErrorEur: number;
+  /** @deprecated Misleading name: this is the share of sales above the buy max. */
   buyMaxHitRate: number;
+  /** Share of realised sales priced above the advised ceiling (underestimates). */
+  underestimateRate?: number | undefined;
+  /** Sale price minus acquisition cost and renewal costs actually paid. */
+  meanRealisedProfitEur?: number | undefined;
   calibration: Record<ConfidenceBucket, CalibrationBucketStat>;
   warnings: string[];
 }

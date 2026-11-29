@@ -1,18 +1,44 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import type { CompsProvider, ComparableSale } from '../../providers/comps/comps-provider.js';
-import type { SignalOutput, ScoringInput } from '../../types/score.js';
+import type { ComparableEvidence, SignalOutput, ScoringInput } from '../../types/score.js';
 import type { MarketSignalConfig } from '../scoring-config.js';
 import { DEFAULT_MARKET_CONFIG } from '../scoring-config.js';
 
 export interface MarketSignalDetails {
   comparables: number;
   medianSalePrice: number;
+  /** The individual sales with the reasons they were treated as comparable. */
+  comparableEvidence: ComparableEvidence[];
   /** 0-1 measure of how much evidence the market signal has.
    *  Derived from the number of comparable sales weighted by recency.
    *  A domain with 50+ recent sales gets 1.0; one with 2 old sales
    *  gets ~0.05. Used by resolveEffectiveWeights() to scale the
    *  market weight contribution proportionally. */
   dataDensity: number;
+}
+
+/**
+ * Explain, in plain language, why a sale was selected as comparable.
+ * At most three reasons are kept: a receipt a human can accept or reject.
+ */
+export function comparisonReasons(candidateDomain: string, saleDomain: string): string[] {
+  const candidate = candidateDomain.toLowerCase().split('.');
+  const sale = saleDomain.toLowerCase().split('.');
+  const candidateTld = candidate.at(-1) ?? '';
+  const saleTld = sale.at(-1) ?? '';
+  const reasons: string[] = [];
+
+  if (candidateTld !== '' && candidateTld === saleTld) {
+    reasons.push(`Same .${candidateTld} extension`);
+  }
+  const candidateSld = candidate.slice(0, -1).join('.');
+  const saleSld = sale.slice(0, -1).join('.');
+  const words = (label: string): string[] => label.split(/[^a-z]+/u).filter((w) => w.length > 0);
+  const shared = words(candidateSld).filter((word) => words(saleSld).includes(word));
+  if (shared.length > 0) reasons.push(`Shares word ${shared.slice(0, 2).join(', ')}`);
+  if (Math.abs(candidateSld.length - saleSld.length) <= 2) reasons.push('Similar length');
+  if (reasons.length === 0) reasons.push('Matches the searched term');
+  return reasons.slice(0, 3);
 }
 
 export async function computeMarketScore(
@@ -37,16 +63,28 @@ export async function computeMarketScore(
 
   const salesTarget = config.salesTarget ?? 20;
 
+  // An unanswered source is not evidence that no sales exist. Preserve the
+  // distinction so the score can say "source unavailable" instead of
+  // silently redistributing the weight as if the market were empty.
+  const sourceError = providerError ?? provider.lastError;
+
   if (sales.length === 0) {
     return {
       score: 0,
       weight,
       dataAvailable: false,
-      providerError,
-      details: { comparables: 0, medianSalePrice: 0, dataDensity: 0 },
+      providerError: sourceError,
+      details: {
+        comparables: 0,
+        medianSalePrice: 0,
+        dataDensity: 0,
+        ...(sourceError !== undefined ? { sourceUnavailable: true } : {}),
+        ...(provider.source !== undefined ? { source: provider.source } : {}),
+      },
       medianSalePrice: 0,
       comparables: 0,
       dataDensity: 0,
+      comparableEvidence: [],
     };
   }
 
@@ -102,11 +140,22 @@ export async function computeMarketScore(
     Math.max(0, (median - config.floorValue) / (config.highValue - config.floorValue)),
   );
 
+  const comparableEvidence: ComparableEvidence[] = sales.map((sale) => ({
+    domain: sale.domain,
+    priceEur: sale.salePrice,
+    saleDate: sale.saleDate,
+    venue: sale.venue,
+    reasons: comparisonReasons(input.domain, sale.domain),
+    source: provider.source ?? 'comps-provider',
+    ...(provider.attribution !== undefined ? { attribution: provider.attribution } : {}),
+    ...(sale.sourceUrl !== undefined ? { sourceUrl: sale.sourceUrl } : {}),
+  }));
+
   return {
     score,
     weight,
     dataAvailable: true,
-    providerError,
+    providerError: sourceError,
     details: {
       comparables: sales.length,
       medianSalePrice: median,
@@ -116,5 +165,6 @@ export async function computeMarketScore(
     medianSalePrice: median,
     comparables: sales.length,
     dataDensity,
+    comparableEvidence,
   };
 }
