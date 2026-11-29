@@ -154,6 +154,7 @@ describe('ScorePage', () => {
       'href',
       'https://example.org/report/1',
     );
+    expect(screen.getByText(/Public daily sales report/)).toBeInTheDocument();
     expect(
       screen.getByText(/Missing evidence: measured keyword volume and CPC/),
     ).toBeInTheDocument();

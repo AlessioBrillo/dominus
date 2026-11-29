@@ -190,9 +190,16 @@ export class FallbackResolver implements DnsProvider {
 
     try {
       const fallbackResult = await this.#fallback.checkAvailability(domain, signal, options);
-      // Stamp result with fallback metadata
+      // A non-DNSSEC-validating fallback never upgrades a degraded primary
+      // into an Available verdict. It may only confirm a conservative
+      // Registered/Unknown classification.
+      const status =
+        fallbackResult.status === DomainStatus.Available && !this.#isPrimaryHealthy()
+          ? DomainStatus.Unknown
+          : fallbackResult.status;
       return {
         ...fallbackResult,
+        status,
         dnssec: 'unchecked',
         dnssecSource: 'unchecked',
         fromCache: false,
@@ -298,9 +305,21 @@ export class FallbackResolver implements DnsProvider {
       const entry = needsFallback[i];
       if (!entry) continue;
       const result = fallbackResults[i];
-      results[entry.index] = result
-        ? { ...result, dnssec: 'unchecked', dnssecSource: 'unchecked', fromCache: false }
-        : this.#createUnknownResult(entry.domain);
+      if (result === undefined) {
+        results[entry.index] = this.#createUnknownResult(entry.domain);
+        continue;
+      }
+      const status =
+        result.status === DomainStatus.Available && !this.#isPrimaryHealthy()
+          ? DomainStatus.Unknown
+          : result.status;
+      results[entry.index] = {
+        ...result,
+        status,
+        dnssec: 'unchecked',
+        dnssecSource: 'unchecked',
+        fromCache: false,
+      };
     }
 
     return results as DnsCheckResult[];

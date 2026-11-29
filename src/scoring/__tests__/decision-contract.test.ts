@@ -56,6 +56,32 @@ describe('decision contract', () => {
     expect(text).toContain('Missing evidence:');
   });
 
+  it('prints the source and attribution of each comparable sale', () => {
+    const withComps: ScoreResult = {
+      ...BASE,
+      valueRange: { basis: 'comps', compsCount: 3, lowEur: 100, likelyEur: 200, highEur: 300 },
+      comps: [
+        {
+          domain: 'cloud.com',
+          priceEur: 200,
+          saleDate: '2026-01-10',
+          venue: 'Dan',
+          reasons: ['Same .com extension'],
+          source: 'public-reports',
+          attribution: 'Public daily sales report',
+          sourceUrl: 'https://example.org/report',
+        },
+      ],
+      signalStatus: [{ name: 'market', available: true, quality: 'synthetic' }],
+    };
+
+    const text = formatDecisionText(withComps, { verdict: 'clear', sources: ['USPTO'] });
+
+    expect(text).toContain('provider: public-reports');
+    expect(text).toContain('attribution: Public daily sales report');
+    expect(text).toContain('market=synthetic');
+  });
+
   it('never recommends a domain whose trademark source did not answer', () => {
     const promising: ScoreResult = { ...BASE, recommended: true, valueRange: buildValueRange([]) };
 

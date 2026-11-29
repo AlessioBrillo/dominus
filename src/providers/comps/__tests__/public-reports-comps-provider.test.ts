@@ -58,6 +58,39 @@ describe('PublicReportsCompsProvider', () => {
     expect(refreshed[0]?.salePrice).toBe(9000);
   });
 
+  it('parses quoted CSV fields and matches multi-word terms', async () => {
+    const quoted =
+      'domain,price,date,venue,sourceUrl\n"cloud shop.com",1500,2026-01-10,"Sedo, EU",https://example.org/report/4';
+    const fetchImpl = vi.fn(() => Promise.resolve(response(quoted)));
+    const provider = new PublicReportsCompsProvider({
+      url: 'https://example.org/sales.csv',
+      attribution: 'Public daily sales report',
+      sourceUrl: 'https://example.org/report',
+      fetchImpl,
+    });
+
+    const sales = await provider.getSales('cloud shop');
+
+    expect(sales).toHaveLength(1);
+    expect(sales[0]?.venue).toBe('Sedo, EU');
+  });
+
+  it('refuses to use a public report without attribution', async () => {
+    const fetchImpl = vi.fn(() => Promise.resolve(response(REPORT)));
+    const provider = new PublicReportsCompsProvider({
+      url: 'https://example.org/sales.csv',
+      attribution: '',
+      sourceUrl: 'https://example.org/report',
+      fetchImpl,
+    });
+
+    const sales = await provider.getSales('cloud');
+
+    expect(sales).toEqual([]);
+    expect(provider.lastError).toContain('PUBLIC_COMPS_ATTRIBUTION');
+    expect(fetchImpl).not.toHaveBeenCalled();
+  });
+
   it('reports a failed source instead of claiming there are no comparable sales', async () => {
     const fetchImpl = vi.fn(() => Promise.resolve(response('', false, 503)));
     const provider = new PublicReportsCompsProvider({

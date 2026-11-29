@@ -158,6 +158,7 @@ export class ScoringEngine {
     const commercialCoverage =
       typeof commercial.details.coverage === 'number' ? commercial.details.coverage : undefined;
     const marketSource = providerSource(market.details);
+    const compsAreSynthetic = marketSource === 'synthetic-sample';
 
     const signalStatus: SignalStatusItem[] = [
       { name: 'intrinsic', available: true },
@@ -174,9 +175,7 @@ export class ScoringEngine {
       {
         name: 'market',
         available: hasMarketData,
-        ...(market.providerError
-          ? { error: market.providerError, quality: 'unavailable' as const }
-          : {}),
+        ...(market.providerError ? { error: market.providerError } : {}),
         ...(hasMarketData ? { dataDensity: market.dataDensity } : {}),
         ...(marketSource !== undefined ? { source: marketSource } : {}),
         quality: signalQuality(hasMarketData, marketSource, undefined),
@@ -255,8 +254,14 @@ export class ScoringEngine {
     // always strictly less than aggressive (confidence max is 0.8 < 1).
     const conservative = Math.round(aggressive * confidence * 100) / 100;
 
+    // A buy recommendation is evidence-backed: without a real, comps-derived
+    // range the engine may describe a name as attractive, but it must never
+    // advise spending money on it (ADR-0002, ADR-0118).
+    const hasEvidenceRange = valueRange.basis === 'comps' && !compsAreSynthetic;
     const recommended =
-      confidence >= effectiveConfidenceThreshold && weightedScore >= effectiveRecommendThreshold;
+      hasEvidenceRange &&
+      confidence >= effectiveConfidenceThreshold &&
+      weightedScore >= effectiveRecommendThreshold;
 
     const missingEvidence: string[] = [];
     if (!hasCommercialData) missingEvidence.push('commercial demand (no measured source)');
@@ -264,6 +269,8 @@ export class ScoringEngine {
       missingEvidence.push('measured keyword volume and CPC');
     }
     if (valueRange.basis !== 'comps') missingEvidence.push('at least 3 comparable sales');
+    if (compsAreSynthetic)
+      missingEvidence.push('real comparable sales (current comps are synthetic)');
     if (!expiryHasData) missingEvidence.push('expiry history (age, backlinks, snapshots)');
 
     const rationale =

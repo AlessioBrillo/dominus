@@ -206,6 +206,34 @@ describe('FallbackResolver', () => {
       );
     });
 
+    it('downgrades an Available verdict coming from the fallback to Unknown', async () => {
+      mockPrimary.isHealthy.mockReturnValue(false);
+      mockPrimary.checkAvailability.mockResolvedValue({
+        domain: 'maybe.com',
+        status: DomainStatus.Unknown,
+        checkedAt: new Date().toISOString(),
+        isParked: false,
+        dnssec: 'unchecked',
+        dnssecSource: 'unchecked',
+        durationMs: 10,
+        fromCache: false,
+      });
+      mockFallback.checkAvailability.mockResolvedValue({
+        domain: 'maybe.com',
+        status: DomainStatus.Available,
+        checkedAt: new Date().toISOString(),
+        isParked: false,
+        dnssec: 'unchecked',
+        dnssecSource: 'unchecked',
+        durationMs: 10,
+        fromCache: false,
+      });
+
+      const result = await resolver.checkAvailability('maybe.com');
+
+      expect(result.status).toBe(DomainStatus.Unknown);
+    });
+
     it('BLOCKS fallback for Available verdict in bulk — returns Unknown for those domains', async () => {
       mockPrimary.isHealthy.mockReturnValue(false);
       mockPrimary.checkBulk.mockResolvedValue([

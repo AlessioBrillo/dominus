@@ -178,6 +178,10 @@ export function ScorePage() {
                     <li key={`${comp.domain}-${comp.saleDate}`}>
                       {comp.domain}: €{comp.priceEur.toFixed(0)} · {comp.saleDate} · {comp.venue} —{' '}
                       {comp.reasons.join('; ')}
+                      <span className="ml-1 text-text-muted">({comp.source})</span>
+                      {comp.attribution !== undefined && comp.attribution !== '' && (
+                        <span className="ml-1 text-text-muted">{comp.attribution}</span>
+                      )}
                       {comp.sourceUrl !== undefined && (
                         <>
                           {' '}

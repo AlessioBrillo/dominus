@@ -66,7 +66,7 @@ paid tiers.
 ## In the tree after v1.8.0 — "First Receipts" (untagged)
 
 The decision contract now leads with a verdict, an evidence-backed range and
-the comparable sales behind it (ADR-0118). With fewer than three real sales the
+the comparable sales behind it (ADR-0119). With fewer than three real sales the
 range is explicitly "not calculable" instead of a number built from a €500
 constant. The default keyword path is no longer a synthetic fixture wearing a
 "measured" label, and comparables can come from a public sales report read at

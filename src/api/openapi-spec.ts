@@ -253,7 +253,7 @@ The \`/public\` and \`/api/health\` endpoints are unauthenticated.`,
         tags: ['Portfolio'],
         summary: 'Import registrar renewal dates and costs',
         description:
-          'Accepts domain, YYYY-MM-DD renewalDate and renewalCost. Missing or invalid dates are refused, never invented.',
+          'Accepts domain, YYYY-MM-DD renewalDate and renewalCost; optional acquiredAt, acquisitionCost and registrar. Invalid dates are refused. Omitted fields are explicitly labelled manual with zero recorded spend.',
         requestBody: {
           required: true,
           content: {
@@ -271,6 +271,9 @@ The \`/public\` and \`/api/health\` endpoints are unauthenticated.`,
                         domain: { type: 'string' },
                         renewalDate: { type: 'string', format: 'date' },
                         renewalCost: { type: 'number', minimum: 0 },
+                        acquiredAt: { type: 'string', format: 'date' },
+                        acquisitionCost: { type: 'number', minimum: 0 },
+                        registrar: { type: 'string' },
                       },
                     },
                   },

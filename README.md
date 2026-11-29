@@ -205,8 +205,9 @@ Score: vintagecoffee.com
   List price:        €942.31
   Confidence:        20.0%
   Recommended:       NO (TM clear)
+  Signal quality:    commercial=unavailable, market=unavailable, expiry=unavailable
 
-  Missing evidence:  commercial demand (no measured source); measured keyword volume and CPC; at least 3 comparable sales; expiry history (age, backlinks, snapshots)
+  Missing evidence:  commercial demand (no measured source); measured keyword volume and CPC; at least 3 comparable sales; real comparable sales (current comps are synthetic); expiry history (age, backlinks, snapshots)
   Rationale:         No sufficient comparable sales: a monetary range is not calculable, so no buy recommendation is supported by market evidence.
 
   Trademark gate:

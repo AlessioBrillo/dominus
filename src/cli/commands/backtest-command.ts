@@ -271,7 +271,16 @@ function formatReport(r: BacktestReport): string {
   lines.push('');
   lines.push('Buy-max accuracy (the metric that matters for capital):');
   lines.push(`  MAE         ${eur(r.buyMaxMeanAbsoluteErrorEur)}`);
-  lines.push(`  Hit rate    ${pct(r.buyMaxHitRate)}  (sale_price > suggested_buy_max)`);
+  lines.push(
+    `  Underestimates ${pct(r.underestimateRate ?? r.buyMaxHitRate)}  (sale_price > suggested_buy_max)`,
+  );
+  lines.push(
+    `  Realised profit ${eur(r.meanRealisedProfitEur ?? 0)}  (sale − acquisition − renewals)`,
+  );
+  lines.push('');
+  lines.push(
+    `Excluded: ${String(r.excludedNoPrediction)} without a prior score, ${String(r.excludedNoOutcome)} without a sale price`,
+  );
   lines.push('');
   lines.push('Confidence calibration:');
   lines.push(

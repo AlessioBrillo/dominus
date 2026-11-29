@@ -1,14 +1,14 @@
-# ADR-0118: First Receipts — evidence-backed range, truthful provenance, fail-closed DNS
+# ADR-0119: First Receipts — evidence-backed range, truthful provenance, fail-closed DNS
 
 ## Metadata
 
-| Field          | Value                                              |
-| -------------- | -------------------------------------------------- |
-| **Status**     | Accepted                                           |
-| **Date**       | 2026-11-29                                         |
-| **Authors**    | Alessio Brillo                                     |
-| **Deciders**   | Alessio Brillo                                     |
-| **Relates to** | ADR-0002, ADR-0004, ADR-0112, ADR-0115, ADR-0117   |
+| Field          | Value                                            |
+| -------------- | ------------------------------------------------ |
+| **Status**     | Accepted                                         |
+| **Date**       | 2026-11-29                                       |
+| **Authors**    | Alessio Brillo                                   |
+| **Deciders**   | Alessio Brillo                                   |
+| **Relates to** | ADR-0002, ADR-0004, ADR-0112, ADR-0115, ADR-0117 |
 
 ## Context
 
@@ -65,12 +65,12 @@ investor:
 
 ## Considered alternatives
 
-| Alternative                          | Why rejected                                                        |
-| ------------------------------------ | ------------------------------------------------------------------- |
-| Keep `expectedValue` as the hero     | A precise-looking number from a €500 constant invites real capital loss. |
-| Bundle a public sales dataset        | Source terms and freshness; the operator must own the attribution.   |
-| Let the fallback answer when Unbound fails | It would report `Available` from an NXDOMAIN with no DNSSEC proof. |
-| Keep the old UI and document CLI-only | The renewal workflow is the wedge chosen in ADR-0117.                 |
+| Alternative                                | Why rejected                                                             |
+| ------------------------------------------ | ------------------------------------------------------------------------ |
+| Keep `expectedValue` as the hero           | A precise-looking number from a €500 constant invites real capital loss. |
+| Bundle a public sales dataset              | Source terms and freshness; the operator must own the attribution.       |
+| Let the fallback answer when Unbound fails | It would report `Available` from an NXDOMAIN with no DNSSEC proof.       |
+| Keep the old UI and document CLI-only      | The renewal workflow is the wedge chosen in ADR-0117.                    |
 
 ## Consequences
 

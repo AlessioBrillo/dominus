@@ -68,8 +68,10 @@ describe('Portfolio API', () => {
   });
 
   describe('POST /api/v1/portfolio/import', () => {
-    it('imports registrar renewal dates without inventing them', async () => {
-      const { app } = buildApp(provider);
+    it('imports registrar renewal dates and records the activation milestone', async () => {
+      const recordOnce = vi.fn().mockResolvedValue(true);
+      const eventRepo = { recordOnce } as unknown as EventRepository;
+      const { app } = buildApp(provider, eventRepo);
       const res = await request(app)
         .post('/api/v1/portfolio/import')
         .send({
@@ -82,6 +84,9 @@ describe('Portfolio API', () => {
       expect(res.status).toBe(201);
       expect(res.body.imported).toBe(2);
       expect(res.body.errors).toEqual([]);
+      expect(recordOnce).toHaveBeenCalledWith(
+        expect.objectContaining({ type: 'portfolio_import' }),
+      );
       const listed = await request(app).get('/api/v1/portfolio');
       expect(listed.body.portfolio).toHaveLength(2);
       expect(JSON.stringify(listed.body.portfolio)).toContain('2027-04-12');

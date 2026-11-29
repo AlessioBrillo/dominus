@@ -121,7 +121,7 @@ describe('ScoringEngine', () => {
     expect(withExpiry.confidence).toBeGreaterThan(withoutExpiry.confidence);
   });
 
-  it('expiry signal with good intrinsic quality triggers recommendation via weight redistribution', async () => {
+  it('never recommends on intrinsic + expiry evidence without comparable sales', async () => {
     const { keyword, comps } = makeProviders(0, 0, []);
     const engine = new ScoringEngine(keyword, comps);
     const result = await engine.score({
@@ -133,13 +133,33 @@ describe('ScoringEngine', () => {
       backlinks: 500,
       waybackSnapshots: 200,
     });
-    // With weight redistribution, intrinsic + expiry get the full weight
-    // (commercial=0, market=0 are redistributed). A good closeout domain
-    // with strong intrinsic quality now becomes recommendable.
+
     expect(result.weightedScore).toBeGreaterThanOrEqual(0.4);
-    expect(result.recommended).toBe(true);
     expect(result.effectiveWeights.commercial).toBe(0);
     expect(result.effectiveWeights.market).toBe(0);
+    // A redistributed score can be high, but without a comps-backed range
+    // there is no monetary evidence to justify spending money (ADR-0119).
+    expect(result.valueRange!.basis).toBe('unavailable');
+    expect(result.recommended).toBe(false);
+    expect(result.missingEvidence).toContain('at least 3 comparable sales');
+  });
+
+  it('recommends a strong closeout once comparable sales back the range', async () => {
+    const { keyword, comps } = makeProviders(50_000, 5, [1000, 2000, 3000, 4000]);
+    const engine = new ScoringEngine(keyword, comps);
+    const result = await engine.score({
+      domain: 'aged.com',
+      tld: '.com',
+      sld: 'aged',
+      isCloseout: true,
+      domainAge: 15,
+      backlinks: 500,
+      waybackSnapshots: 200,
+    });
+
+    expect(result.valueRange!.basis).toBe('comps');
+    expect(result.recommended).toBe(true);
+    expect(result.suggestedBuyMax).toBeLessThanOrEqual(result.valueRange!.lowEur);
   });
 
   it('respects BUY_MAX_ABSOLUTE_CAP when expectedValue suggests a higher buy max', async () => {

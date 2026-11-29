@@ -22,15 +22,40 @@ interface CsvRow {
   sourceUrl: string;
 }
 
+/** Split one CSV line, honouring quoted fields and doubled quotes. */
+function parseLine(line: string): string[] {
+  const cells: string[] = [];
+  let current = '';
+  let quoted = false;
+  for (let i = 0; i < line.length; i++) {
+    const char = line[i];
+    if (char === '"') {
+      if (quoted && line[i + 1] === '"') {
+        current += '"';
+        i++;
+      } else {
+        quoted = !quoted;
+      }
+    } else if (char === ',' && !quoted) {
+      cells.push(current);
+      current = '';
+    } else {
+      current += char;
+    }
+  }
+  cells.push(current);
+  return cells;
+}
+
 function parseCsv(content: string): CsvRow[] {
   const lines = content.trim().split(/\r?\n/u);
   if (lines.length < 2) return [];
-  const header = lines[0]?.split(',').map((cell) => cell.trim().toLowerCase()) ?? [];
+  const header = parseLine(lines[0] ?? '').map((cell) => cell.trim().toLowerCase());
   const index = (name: string): number => header.indexOf(name);
   if (index('domain') < 0 || index('price') < 0) return [];
   const rows: CsvRow[] = [];
   for (const line of lines.slice(1)) {
-    const parts = line.split(',');
+    const parts = parseLine(line);
     const domain = parts[index('domain')]?.trim() ?? '';
     const price = parts[index('price')]?.trim() ?? '';
     if (domain === '' || price === '') continue;
@@ -90,11 +115,23 @@ export class PublicReportsCompsProvider implements CompsProvider {
       this.lastError = 'No public comps report URL configured';
       return [];
     }
+    if (this.attribution === '') {
+      // Attribution is a condition of using a public report. No attribution,
+      // no receipts: fail closed rather than publish uncredited sales.
+      this.lastError = 'PUBLIC_COMPS_ATTRIBUTION is required for a public report';
+      return [];
+    }
     try {
       const sales = await this.#load(signal);
-      const needle = term.toLowerCase().trim();
-      if (needle === '') return [];
-      return sales.filter((sale) => tokenize(sldOf(sale.domain)).includes(needle));
+      const needles = term
+        .toLowerCase()
+        .split(/[^a-z0-9]+/u)
+        .filter((token) => token !== '');
+      if (needles.length === 0) return [];
+      return sales.filter((sale) => {
+        const tokens = tokenize(sldOf(sale.domain));
+        return needles.every((needle) => tokens.includes(needle));
+      });
     } catch (err: unknown) {
       this.lastError = err instanceof Error ? err.message : String(err);
       return [];

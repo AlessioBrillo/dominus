@@ -35,6 +35,14 @@ const portfolioImportSchema = z.object({
         domain: z.string().min(1).max(255),
         renewalDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/u),
         renewalCost: z.number().nonnegative(),
+        // Optional registrar facts. When absent the entry is explicitly
+        // labelled as manual with zero recorded spend, never as a real cost.
+        acquiredAt: z
+          .string()
+          .regex(/^\d{4}-\d{2}-\d{2}$/u)
+          .optional(),
+        acquisitionCost: z.number().nonnegative().optional(),
+        registrar: z.string().min(1).max(255).optional(),
       }),
     )
     .min(1),
@@ -146,11 +154,11 @@ export function createPortfolioRouter(
           await manager.add({
             domain: item.domain,
             tld: item.domain.split('.').at(-1) ?? '',
-            acquiredAt: new Date().toISOString().slice(0, 10),
+            acquiredAt: item.acquiredAt ?? new Date().toISOString().slice(0, 10),
             renewalDate: item.renewalDate,
-            acquisitionCost: 0,
+            acquisitionCost: item.acquisitionCost ?? 0,
             renewalCost: item.renewalCost,
-            registrar: 'manual',
+            registrar: item.registrar ?? 'manual',
           });
           imported++;
         } catch (err: unknown) {
@@ -158,6 +166,19 @@ export function createPortfolioRouter(
             domain: item.domain,
             error: err instanceof Error ? err.message : String(err),
           });
+        }
+      }
+      if (imported > 0 && eventRepo !== undefined) {
+        // The browser import is an activation milestone too, not just the
+        // onboarding wizard path.
+        try {
+          await eventRepo.recordOnce({
+            tenantId: req.tenantId ?? 'default',
+            type: 'portfolio_import',
+            props: { imported },
+          });
+        } catch (err: unknown) {
+          getLogger().warn({ err }, 'Funnel event portfolio_import could not be recorded');
         }
       }
       res.status(201).json({ imported, errors });

@@ -85,11 +85,22 @@ export function formatDecisionText(result: ScoreResult, trademark?: TrademarkVie
       lines.push(
         `    ${comp.domain}: €${comp.priceEur.toFixed(0)} (${comp.saleDate}, ${comp.venue || 'venue unknown'}) — ${comp.reasons.join('; ')}`,
       );
+      lines.push(`      provider: ${comp.source}`);
+      if (comp.attribution !== undefined && comp.attribution !== '') {
+        lines.push(`      attribution: ${comp.attribution}`);
+      }
       if (comp.sourceUrl !== undefined) lines.push(`      source: ${comp.sourceUrl}`);
     }
     if (comps.length > 5) {
       lines.push(`    ...and ${String(comps.length - 5)} more`);
     }
+  }
+
+  const nonMeasured = (result.signalStatus ?? [])
+    .filter((signal) => signal.quality !== undefined && signal.quality !== 'measured')
+    .map((signal) => `${signal.name}=${String(signal.quality)}`);
+  if (nonMeasured.length > 0) {
+    lines.push(`  Signal quality:    ${nonMeasured.join(', ')}`);
   }
 
   const missing =

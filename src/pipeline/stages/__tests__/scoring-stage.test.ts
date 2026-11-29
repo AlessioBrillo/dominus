@@ -115,7 +115,18 @@ describe('ScoringStage parallelism', () => {
   });
 
   it('preserves scoring result for passed candidates', async () => {
-    const stage = new ScoringStage(makeEngine());
+    // A buy recommendation now needs a comps-backed range (ADR-0119).
+    const engine = new ScoringEngine(new ManualKeywordProvider(), {
+      getSales: vi.fn().mockResolvedValue(
+        [900, 1100, 1300, 1500].map((price) => ({
+          domain: 'comp.com',
+          salePrice: price,
+          saleDate: '2026-01-01',
+          venue: 'public-report',
+        })),
+      ),
+    });
+    const stage = new ScoringStage(engine);
     const result = await stage.process([
       candidate('example.com', {
         source: CandidateSource.CloseoutCsv,
