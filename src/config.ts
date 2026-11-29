@@ -84,16 +84,19 @@ const configSchema = z
      */
     KEYWORD_DATA_PATH: z.string().default('./examples/keywords-sample.json'),
     /**
-     * Keyword provider implementation to use.
-     * Supported values: 'manual' (reads from KEYWORD_DATA_PATH JSON file).
+     * Keyword provider implementation to use. Default 'composite': a real
+     * Keyword Planner export (KEYWORD_DATA_PATH) when present, otherwise the
+     * free NameBio RetailStats endpoint (real retail sales, attributed).
+     * 'google-suggest' remains available as an explicit, estimated-only
+     * fallback and is never the default.
      * Adding a new provider (e.g. 'google-keyword-planner') requires:
      *   1. Creating a new implementation of KeywordProvider interface
      *   2. Adding the type to the union below
      *   3. Adding the factory case in src/providers/keyword/index.ts
      */
     KEYWORD_PROVIDER: z
-      .enum(['manual', 'google-ads', 'google-suggest', 'composite'])
-      .default('google-suggest'),
+      .enum(['manual', 'google-ads', 'google-suggest', 'namebio-retailstats', 'composite'])
+      .default('composite'),
     /**
      * Google Ads OAuth2 client ID for the Keyword Planner API.
      * Required when KEYWORD_PROVIDER=google-ads.
@@ -124,16 +127,29 @@ const configSchema = z
     /**
      * Path to a CSV file of comparable domain sales.
      * Columns: domain,price,date,venue
-     * Defaults to the bundled synthetic sample at examples/comps-sample.csv.
-     * When absent or pointing to a non-existent file, ManualCompsProvider
-     * returns no comparables.
+     * No default. Synthetic fixtures under examples/ are for the documented
+     * zero-infrastructure demo only: they must be set explicitly. A Cloud
+     * deployment refuses to boot on the sample file unless
+     * ALLOW_SYNTHETIC_COMPS=true is set deliberately. When absent or pointing
+     * to a non-existent file, ManualCompsProvider returns no comparables.
      */
-    COMPS_DATA_PATH: z.string().default('./examples/comps-sample.csv'),
+    COMPS_DATA_PATH: z.string().default(''),
     /**
      * API key for the NameBio API (namebio.com/api).
      * When absent, NameBioProvider returns zero comparable sales (graceful degrade).
      */
     NAMEBIO_API_KEY: z.string().optional(),
+    /**
+     * Email on the NameBio account that owns NAMEBIO_API_KEY. Required by the
+     * current NameBio Paid API. BYOK only: the operator is responsible for
+     * NameBio's permission and attribution terms.
+     */
+    NAMEBIO_EMAIL: z.string().optional(),
+    /**
+     * Deliberate rehearsal opt-in for the bundled synthetic comparable sales
+     * fixture. Never set this in a real deployment.
+     */
+    ALLOW_SYNTHETIC_COMPS: z.enum(['true', 'false']).default('false'),
     /**
      * Comparable-sales provider implementation to use.
      * Supported values: 'manual' (reads from COMPS_DATA_PATH CSV file),
@@ -1435,6 +1451,13 @@ const configSchema = z
      */
     SCHEDULER_BACKUP_CRON: z.string().default('0 4 * * *'),
 
+    /**
+     * Cron expression for executing drop verdicts. Registered only when
+     * DROP_EXECUTION_ENABLED=true; otherwise the verdicts stay advisory.
+     * Default: weekly, Monday 06:00, well after the renewal check.
+     */
+    SCHEDULER_DROP_EXECUTION_CRON: z.string().default('0 6 * * 1'),
+
     // ── Point-in-time recovery config (PostgreSQL only, ADR-0054) ──────
 
     /**
@@ -1875,6 +1898,31 @@ const configSchema = z
      * value. Default: 5.
      */
     DROP_NPV_HORIZON_YEARS: z.coerce.number().int().min(1).max(20).default(5),
+
+    /**
+     * Kill switch for executing drop verdicts. The verdict engine still
+     * recommends drops when this is false; only the executor is disabled.
+     * Default: false — a human must opt in before any domain is dropped.
+     */
+    DROP_EXECUTION_ENABLED: z
+      .preprocess((v) => (typeof v === 'string' ? v === 'true' : Boolean(v)), z.boolean())
+      .default(false),
+    /**
+     * Dry-run for drop execution. The executor journals what it would do and
+     * records no outcome. Default: true.
+     */
+    DROP_EXECUTION_DRY_RUN: z
+      .preprocess((v) => (typeof v === 'string' ? v === 'true' : Boolean(v)), z.boolean())
+      .default(true),
+    /** Minimum days between two drop executions for the same domain. */
+    DROP_EXECUTION_COOLDOWN_DAYS: z.coerce.number().int().min(1).default(30),
+    /**
+     * Hard-delete the portfolio row after a drop. Default false: keep the
+     * entry with verdict 'drop' so the renewal savings can be audited.
+     */
+    DROP_EXECUTION_HARD_DELETE: z
+      .preprocess((v) => (typeof v === 'string' ? v === 'true' : Boolean(v)), z.boolean())
+      .default(false),
 
     /**
      * Optional path to a file containing registrar API keys in `key=value` format.
@@ -2592,6 +2640,22 @@ export function loadConfig(): Config {
   }
   const parsed = result.data;
   const isCloudMode = detectCloudMode(process.env);
+
+  // A hosted tenant must never be valued against the bundled synthetic
+  // fixture. It is honest as a demo, not as market evidence. The opt-in
+  // exists for rehearsals and tests that need a non-empty market signal.
+  const compsPath = parsed.COMPS_DATA_PATH.replace(/\\/g, '/');
+  if (
+    isCloudMode &&
+    compsPath.includes('examples/comps-sample.csv') &&
+    parsed.ALLOW_SYNTHETIC_COMPS !== 'true'
+  ) {
+    throw new ConfigError(
+      'COMPS_DATA_PATH points at the synthetic example file in Cloud mode. ' +
+        'Provide real comparable sales or set ALLOW_SYNTHETIC_COMPS=true for a rehearsal.',
+    );
+  }
+
   _config = {
     ...parsed,
     IS_CLOUD_MODE: isCloudMode,

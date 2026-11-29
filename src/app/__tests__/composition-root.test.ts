@@ -643,6 +643,12 @@ describe('Dependency Injection ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â compositio
       MAGIC_LINK_TTL_MINUTES: 15,
       JOB_QUEUE_MAX_DEPTH_PER_TENANT: 100,
       WORKER_MAX_RUNNING_PER_TENANT: 4,
+      ALLOW_SYNTHETIC_COMPS: 'false' as const,
+      SCHEDULER_DROP_EXECUTION_CRON: '0 6 * * 1',
+      DROP_EXECUTION_ENABLED: false,
+      DROP_EXECUTION_DRY_RUN: true,
+      DROP_EXECUTION_COOLDOWN_DAYS: 30,
+      DROP_EXECUTION_HARD_DELETE: false,
     } as const;
 
     const notifiers = buildNotifiers(config as Parameters<typeof buildNotifiers>[0]);

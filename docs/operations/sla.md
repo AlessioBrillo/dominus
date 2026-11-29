@@ -1,16 +1,19 @@
 # Service Level Agreement (DOMINUS Cloud, Enterprise)
 
-> **Status: draft v1.1 — not in force.** These figures become contractual only
-> when they are included in a countersigned Enterprise order form. Until then
-> they describe the intended commitment, not a service level anyone can claim.
+> **Status: draft v1.1 — not in force.** No support queue is staffed and no
+> tier is on sale. These figures become contractual only when they are included
+> in a countersigned Enterprise order form and there is a queue to answer them.
+> Until then they describe an intended commitment, not a service level anyone
+> can claim. Everything below is draft text kept for review; the response times
+> are best-effort targets, not obligations.
 
 Applies to: DOMINUS Cloud Enterprise customers, as referenced from the order
 form (see [COMMERCIAL_LICENSE.md](../../COMMERCIAL_LICENSE.md)). The Community
 edition is self-hosted and carries no SLA.
 
-Response times for the paid Community-facing plans (Free, Pro, Team) are in
-[SUPPORT.md](../../SUPPORT.md); this document governs the Enterprise tier and
-is the stricter of the two.
+Response expectations for the planned paid plans (Pro, Team) are in
+[SUPPORT.md](../../SUPPORT.md) and are best effort only. This document is the
+stricter draft for the Enterprise tier; neither text is in force.
 
 ## 1. What is measured
 

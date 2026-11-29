@@ -5,6 +5,12 @@ mechanism in general terms. This register records the per-recipient facts a
 business customer is entitled to ask for: country, transfer mechanism and the
 date of the transfer impact assessment.
 
+> **Blocked on operator identity and sub-processor contracts.** The blank TIA
+> dates, the unnamed SMTP provider and the unverified DPF/SCC status are not
+> facts waiting to be guessed. They stay open until the operator is identified
+> and the signed agreements and certifications exist. This is a working
+> register, not an executed or publishable record of transfers.
+
 | Recipient | Purpose | Country | Mechanism | TIA date |
 |---|---|---|---|---|
 | Hetzner Online GmbH | application and database hosting | Germany | no transfer outside the EEA | n/a |

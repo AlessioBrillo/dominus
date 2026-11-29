@@ -17,6 +17,7 @@ import {
   makeServiceFromFakes,
 } from '../../portfolio/__tests__/rescore-test-helpers.js';
 import { PortfolioManager } from '../../portfolio/portfolio-manager.js';
+import { RenewalSavingsService } from '../../services/renewal-savings-service.js';
 import { createPortfolioRouter } from '../routes/portfolio.js';
 import { errorHandler } from '../middleware/error-handler.js';
 
@@ -272,6 +273,90 @@ describe('Portfolio API', () => {
       expect(res.body.stats.sold).toBe(2);
       expect(res.body.stats.renewed).toBe(1);
       expect(res.body.stats.totalRealisedEur).toBe(2000);
+    });
+  });
+
+  describe('PATCH /api/v1/portfolio/:domain — renewal date', () => {
+    it('persists a real renewal date', async () => {
+      const { app, manager } = buildApp(provider);
+      await manager.add({
+        domain: 'alpha.com',
+        tld: '.com',
+        acquiredAt: '2025-01-01T00:00:00.000Z',
+        renewalDate: '2026-01-01T00:00:00.000Z',
+        acquisitionCost: 12,
+        renewalCost: 12,
+        registrar: 'namecheap',
+      });
+
+      const res = await request(app)
+        .patch('/api/v1/portfolio/alpha.com')
+        .send({ renewalDate: '2027-04-10' });
+
+      expect(res.status).toBe(200);
+      const list = await request(app).get('/api/v1/portfolio');
+      expect(list.body.portfolio[0].entry.renewalDate).toBe('2027-04-10');
+    });
+
+    it('refuses a date that is not a real calendar date', async () => {
+      const { app, manager } = buildApp(provider);
+      await manager.add({
+        domain: 'alpha.com',
+        tld: '.com',
+        acquiredAt: '2025-01-01T00:00:00.000Z',
+        renewalDate: '2026-01-01T00:00:00.000Z',
+        acquisitionCost: 12,
+        renewalCost: 12,
+        registrar: 'namecheap',
+      });
+
+      const res = await request(app)
+        .patch('/api/v1/portfolio/alpha.com')
+        .send({ renewalDate: '2026-13-45' });
+      expect(res.status).toBe(400);
+      expect(res.body.error.code).toBe('VALIDATION_ERROR');
+    });
+  });
+
+  describe('GET /api/v1/portfolio/renewal-savings', () => {
+    it('reports only realised savings', async () => {
+      const { manager, outcomeRepo } = buildApp(provider);
+      await manager.add({
+        domain: 'alpha.com',
+        tld: '.com',
+        acquiredAt: '2025-01-01T00:00:00.000Z',
+        renewalDate: '2027-01-01T00:00:00.000Z',
+        acquisitionCost: 12,
+        renewalCost: 18,
+        registrar: 'namecheap',
+      });
+      await outcomeRepo.insert({
+        domain: 'alpha.com',
+        type: 'dropped',
+        occurredAt: '2026-05-01T00:00:00.000Z',
+      });
+      const savings = new RenewalSavingsService(
+        new OutcomeRepository(provider),
+        new PortfolioRepository(provider),
+      );
+      const withService = express();
+      withService.use(express.json());
+      withService.use('/api/v1/portfolio', createPortfolioRouter(manager, outcomeRepo, savings));
+      withService.use(errorHandler);
+
+      const res = await request(withService).get('/api/v1/portfolio/renewal-savings');
+      expect(res.status).toBe(200);
+      expect(res.body.realisedAvoidedRenewalEur).toBe(18);
+      expect(res.body.count).toBe(1);
+      expect(res.body.available).toBe(true);
+    });
+
+    it('reports unavailable rather than inventing a number', async () => {
+      const { app: appWithoutSavings } = buildApp(provider);
+      const res = await request(appWithoutSavings).get('/api/v1/portfolio/renewal-savings');
+      expect(res.status).toBe(200);
+      expect(res.body.realisedAvoidedRenewalEur).toBe(0);
+      expect(res.body.available).toBe(false);
     });
   });
 });

@@ -155,6 +155,25 @@ export class PortfolioRepository {
     );
   }
 
+  /**
+   * Correct the renewal date from registrar data. A wrong renewal date makes
+   * the renewal clock and every keep/drop verdict wrong, so it must be
+   * editable — importing a guessed date is never acceptable (ADR-0115).
+   */
+  async updateRenewalDate(domain: string, renewalDate: string): Promise<void> {
+    const existing = await this.findByDomain(domain);
+    if (existing === null) throw new DomainNotFoundError(domain);
+    const parsed = new Date(renewalDate);
+    if (!Number.isFinite(parsed.getTime())) {
+      throw new Error('renewalDate must be a valid ISO date');
+    }
+    await this.db.exec(
+      `UPDATE portfolio_entries SET renewal_date = ?, updated_at = CURRENT_TIMESTAMP
+       WHERE domain = ? AND tenant_id = ?`,
+      [renewalDate, domain, resolveTenantId()],
+    );
+  }
+
   async updateVerificationTimestamp(domain: string, whoisRenewalDate?: string): Promise<void> {
     const existing = await this.findByDomain(domain);
     if (existing === null) throw new DomainNotFoundError(domain);

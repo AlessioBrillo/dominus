@@ -130,6 +130,12 @@ iwr -useb https://github.com/AlessioBrillo/dominus/releases/latest/download/inst
 dominus score vintagecoffee.com
 ```
 
+Without any configuration the composite keyword provider uses real retail-sales
+statistics from NameBio RetailStats (with attribution) and no comparable sales.
+The output documented below is the deterministic, fully synthetic demo: the
+same command run with `KEYWORD_DATA_PATH`, `COMPS_DATA_PATH` and
+`KEYWORD_PROVIDER=manual` set to the bundled fixtures — see "Run from source".
+
 The installers download the tarball attached to the latest GitHub Release,
 verify its sha256 checksum, and install `dominus-oss` into a user-owned
 prefix (`~/.local` on Linux/macOS, `%USERPROFILE%\.local` on Windows) — no
@@ -170,6 +176,7 @@ npm run build
 
 # Score a single domain with the bundled sample data. Works with zero
 # infrastructure and prints the full decision (ADR-0002).
+KEYWORD_PROVIDER=manual \
 KEYWORD_DATA_PATH=examples/keywords-sample.json \
 COMPS_DATA_PATH=examples/comps-sample.csv \
 node dist/cli.js score vintagecoffee.com
@@ -183,6 +190,7 @@ cd dominus
 npm install
 npm run build
 
+$env:KEYWORD_PROVIDER = "manual"
 $env:KEYWORD_DATA_PATH = "examples/keywords-sample.json"
 $env:COMPS_DATA_PATH  = "examples/comps-sample.csv"
 node dist/cli.js score vintagecoffee.com
@@ -190,11 +198,11 @@ node dist/cli.js score vintagecoffee.com
 
 ```
 Score: vintagecoffee.com
-  Expected value:    €246.13
-  Suggested buy max: €123.06
-  List price:        €615.31
-  Confidence:        51.8%
-  Recommended:       YES (TM clear)
+  Expected value:    €376.92
+  Suggested buy max: €188.46
+  List price:        €942.31
+  Confidence:        20.0%
+  Recommended:       NO (TM clear)
 
   Trademark gate:
     Verdict:   clear
@@ -313,7 +321,7 @@ npm run selfhost:up
 | **Auth**              | Static API key (`.env`)               | SSO (OIDC), team seats + invites  |
 | **Multi-tenancy**     | —                                     | ✓ Managed                         |
 | **Backups**           | Manual (`dominus maintenance backup`) | Automated daily backups           |
-| **Support**           | GitHub Issues                         | Email/Slack — Enterprise: 4 business hours, see [SLA](docs/operations/sla.md) |
+| **Support**           | GitHub Issues                         | Best effort — no staffed queue yet; the [SLA](docs/operations/sla.md) is a draft, not in force |
 | **Cost**              | no license fee                        | Waitlist — not on sale yet        |
 
 The scoring engine, pipeline, trademark gate and portfolio tracker are at
@@ -361,7 +369,7 @@ Every external dependency is behind a TypeScript interface. Swap any provider in
 | `DnsProvider`       | Node DNS (std lib)   | Any DNS API                        |
 | `RdapProvider`      | rdap.org (free)      | Custom RDAP bootstrap              |
 | `TrademarkProvider` | USPTO + EUIPO (free) | Commercial TM API                  |
-| `KeywordProvider`   | Google Suggest       | Local JSON, composite, Google Ads  |
+| `KeywordProvider`   | Composite: local JSON → NameBio RetailStats (free, attributed) | Local JSON, NameBio retail sales, Google Ads (experimental) |
 | `CompsProvider`     | Local CSV file       | NameBio API, Estibot               |
 | `WhoisProvider`     | Port-43 (free)       | WhoisXML API                       |
 | `RegistrarProvider` | Manual (no-op)       | Namecheap, GoDaddy, Cloudflare API |
@@ -405,6 +413,9 @@ Key variables:
 | `API_KEYS`                 | (optional)          | REST API authentication                                                     |
 | `CLOUD_PAID_ENABLED`       | `false`             | Turns checkout and the paid legal terms on; requires a registered business identity |
 | `CLOUD_WAITLIST_URL`       | (optional)          | Public waitlist shown while the hosted edition is not on sale               |
+| `KEYWORD_PROVIDER`         | `composite`         | Real Keyword Planner file when present, otherwise free NameBio RetailStats  |
+| `DROP_EXECUTION_ENABLED`   | `false`             | Opt-in before any drop verdict is executed (`dominus portfolio execute-drops`) |
+| `DROP_EXECUTION_DRY_RUN`   | `true`              | Journal intended drops without recording them until explicitly disabled     |
 
 Post-acquisition automation (ADR-0083) is off by default and dry-run by default:
 
@@ -426,7 +437,7 @@ Usage: dominus <command> [options]
 Commands:
   run                 Run the full pipeline
   score               Score a single domain
-  portfolio           Manage portfolio (CRUD + rescore)
+  portfolio           Manage portfolio (CRUD + rescore + execute-drops)
   outcome             Record outcomes (sold/dropped/expired)
   backtest            Run backtest + suggest weight adjustments
   runs                List/inspect pipeline runs
@@ -468,6 +479,12 @@ list above is a subset of what the binary registers.
 - [Service level agreement](docs/operations/sla.md) — Enterprise support commitments
 
 ## Project Status
+
+v1.7.0 is the released tag. The v1.8.0 work and the mobile Phase A PWA work are
+in the tree but untagged and unreleased. Neither the paid Cloud launch nor a
+public PWA is claimed as available: both are blocked on operator prerequisites —
+a domain, SMTP, Hetzner/B2 accounts, a legal identity and an external audit.
+Code in a tree is not a deployment.
 
 DOMINUS v1.7.0 - The artifact tells the truth: `dominus doctor` reports its
 own version, database state, backup age and disk space on any installation,

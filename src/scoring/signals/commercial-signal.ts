@@ -25,6 +25,9 @@ export async function computeCommercialScore(
     cpc: number;
     covered?: boolean | undefined;
     source?: string | undefined;
+    monthlySalesCount?: number | undefined;
+    averageSalePriceEur?: number | undefined;
+    maxSalePriceEur?: number | undefined;
   };
   let providerError: string | undefined;
 
@@ -46,7 +49,9 @@ export async function computeCommercialScore(
       ? 0
       : estimatedSource
         ? 0.5
-        : metricsData.monthlySearchVolume > 0 || metricsData.cpc > 0
+        : metricsData.monthlySearchVolume > 0 ||
+            metricsData.cpc > 0 ||
+            (metricsData.monthlySalesCount ?? 0) > 0
           ? 1
           : 0;
 
@@ -56,7 +61,8 @@ export async function computeCommercialScore(
   if (
     !commercialSignalProviderWarned &&
     metricsData.monthlySearchVolume === 0 &&
-    metricsData.cpc === 0
+    metricsData.cpc === 0 &&
+    (metricsData.monthlySalesCount ?? 0) === 0
   ) {
     commercialSignalProviderWarned = true;
     logger.warn(
@@ -65,16 +71,26 @@ export async function computeCommercialScore(
         keywordProvider: process.env.KEYWORD_PROVIDER ?? 'google-suggest',
         coverage,
       },
-      'Commercial signal: provider returned zero volume/CPC - commercial weight will be redistributed to intrinsic. ' +
-        'Configure KEYWORD_PROVIDER=composite (with KEYWORD_DATA_PATH) or Google Ads credentials for real commercial data.',
+      'Commercial signal: no measured demand - commercial weight will be redistributed to intrinsic. ' +
+        'Provide a real Keyword Planner export in KEYWORD_DATA_PATH; otherwise the composite provider uses NameBio RetailStats.',
     );
   }
 
-  const volumeScore = Math.min(1, metricsData.monthlySearchVolume / config.maxVolume);
-  const cpcScore = Math.min(1, metricsData.cpc / config.maxCpc);
+  const retailSales = metricsData.monthlySalesCount;
+  const hasRetailData = retailSales !== undefined;
+  const volumeScore = hasRetailData
+    ? Math.min(1, retailSales / (config.maxRetailSalesCount ?? 300))
+    : Math.min(1, metricsData.monthlySearchVolume / config.maxVolume);
+  const cpcScore = hasRetailData
+    ? Math.min(
+        1,
+        (metricsData.averageSalePriceEur ?? 0) / (config.maxAverageSalePriceEur ?? 10_000),
+      )
+    : Math.min(1, metricsData.cpc / config.maxCpc);
 
   const score = Math.min(1, Math.max(0, volumeScore * 0.6 + cpcScore * 0.4));
-  const dataAvailable = metricsData.monthlySearchVolume > 0 || metricsData.cpc > 0;
+  const dataAvailable =
+    metricsData.monthlySearchVolume > 0 || metricsData.cpc > 0 || (retailSales ?? 0) > 0;
 
   // Emit metric for commercial signal data availability (for observability)
   if (metrics !== undefined) {
@@ -95,6 +111,14 @@ export async function computeCommercialScore(
       cpc: metricsData.cpc,
       coverage,
       ...(metricsData.source ? { source: metricsData.source } : {}),
+      signalBasis: hasRetailData ? 'retail-sales' : 'keyword-planner',
+      ...(retailSales !== undefined ? { monthlySalesCount: retailSales } : {}),
+      ...(metricsData.averageSalePriceEur !== undefined
+        ? { averageSalePriceEur: metricsData.averageSalePriceEur }
+        : {}),
+      ...(metricsData.maxSalePriceEur !== undefined
+        ? { maxSalePriceEur: metricsData.maxSalePriceEur }
+        : {}),
       volumeScore,
       cpcScore,
     },

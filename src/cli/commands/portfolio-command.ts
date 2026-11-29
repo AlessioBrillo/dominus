@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import type { Command } from 'commander';
 import type { PortfolioManager } from '../../portfolio/portfolio-manager.js';
+import type { DropExecutor } from '../../portfolio/drop-executor.js';
 import type { RenewalAlertEngine } from '../../portfolio/renewal-alert-engine.js';
 import type { RenewalAlertRepository } from '../../db/repositories/renewal-alert-repository.js';
 import type { JobQueueService } from '../../app/job-queue-service.js';
@@ -8,13 +9,14 @@ import { GateVerdict } from '../../trademark/trademark-gate.js';
 
 export interface PortfolioCommandDeps {
   manager: PortfolioManager;
+  dropExecutor?: DropExecutor | undefined;
   alertEngine?: RenewalAlertEngine | undefined;
   alertRepo?: RenewalAlertRepository | undefined;
   jobQueueService?: JobQueueService | undefined;
 }
 
 export function registerPortfolioCommand(program: Command, deps: PortfolioCommandDeps): void {
-  const { manager, alertEngine, alertRepo, jobQueueService } = deps;
+  const { manager, dropExecutor, alertEngine, alertRepo, jobQueueService } = deps;
   const portfolio = program.command('portfolio').description('Manage your domain portfolio');
 
   portfolio
@@ -39,6 +41,39 @@ export function registerPortfolioCommand(program: Command, deps: PortfolioComman
     .action(async () => {
       await manager.refreshVerdicts();
       process.stdout.write('Verdicts refreshed.\n');
+    });
+
+  portfolio
+    .command('execute-drops')
+    .description(
+      'Execute confirmed drop verdicts (dry-run by default; --apply needs DROP_EXECUTION_ENABLED=true)',
+    )
+    .option('--apply', 'Actually record drop outcomes and remove the domains', false)
+    .action(async (options: { apply: boolean }) => {
+      if (dropExecutor === undefined) {
+        process.stderr.write('Error: DropExecutor is not available in this deployment.\n');
+        process.exit(1);
+        return;
+      }
+      if (options.apply && process.env['DROP_EXECUTION_ENABLED'] !== 'true') {
+        process.stderr.write(
+          'Refused: set DROP_EXECUTION_ENABLED=true to execute drop verdicts. ' +
+            'The verdict itself is unchanged; this is the human gate before removal.\n',
+        );
+        process.exit(1);
+        return;
+      }
+      const result = await dropExecutor.executeAll({ dryRun: !options.apply });
+      process.stdout.write(
+        `Drop execution: ${result.executed.length} executed, ${result.skipped.length} skipped, ${result.errors.length} errors.\n`,
+      );
+      for (const entry of result.executed) process.stdout.write(`  applied: ${entry}\n`);
+      for (const entry of result.skipped) {
+        process.stdout.write(`  skipped: ${entry.domain} (${entry.reason})\n`);
+      }
+      for (const entry of result.errors) {
+        process.stderr.write(`  error: ${entry.domain}: ${entry.error}\n`);
+      }
     });
 
   portfolio

@@ -55,9 +55,33 @@ export function removeFromPortfolio(domain: string): Promise<void> {
   return api.delete<void>(`/portfolio/${encodeURIComponent(domain)}`);
 }
 
+export interface UpdatePortfolioEntryInput {
+  notes?: string;
+  renewalDate?: string;
+  acquisitionCost?: number;
+  renewalCost?: number;
+}
+
 export function updatePortfolioEntry(
   domain: string,
-  input: { notes?: string; acquisitionCost?: number; renewalCost?: number },
+  input: UpdatePortfolioEntryInput,
 ): Promise<{ ok: boolean }> {
   return api.patch<{ ok: boolean }>(`/portfolio/${encodeURIComponent(domain)}`, input);
+}
+
+export interface RenewalSavingsResponse {
+  /** Money actually avoided. Never a projection. */
+  realisedAvoidedRenewalEur: number;
+  count: number;
+  available: boolean;
+  events: Array<{
+    domain: string;
+    occurredAt: string;
+    renewalDate: string;
+    amountEur: number;
+  }>;
+}
+
+export function fetchRenewalSavings(signal?: AbortSignal): Promise<RenewalSavingsResponse> {
+  return api.get<RenewalSavingsResponse>('/portfolio/renewal-savings', signal);
 }

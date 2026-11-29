@@ -1,15 +1,19 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 
 vi.mock('@/api/portfolio', () => ({
   fetchPortfolio: vi.fn(),
   rescorePortfolio: vi.fn(),
   refreshVerdicts: vi.fn(),
+  updateVerdict: vi.fn(),
+  removeFromPortfolio: vi.fn(),
+  updatePortfolioEntry: vi.fn(),
 }));
 
 import { PortfolioPage } from '../PortfolioPage';
-import { fetchPortfolio } from '@/api/portfolio';
+import { fetchPortfolio, updatePortfolioEntry } from '@/api/portfolio';
 import { createWrapper } from '@/hooks/__tests__/test-utils';
 
 const mockPortfolio = [
@@ -44,6 +48,7 @@ const mockPortfolio = [
 describe('PortfolioPage', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    vi.mocked(updatePortfolioEntry).mockResolvedValue({ ok: true });
   });
 
   it('shows loading state', () => {
@@ -108,5 +113,66 @@ describe('PortfolioPage', () => {
     });
 
     expect(screen.getByText('Verdicts')).toBeInTheDocument();
+  });
+
+  it('edits and saves the renewal date and cost from the table', async () => {
+    vi.mocked(fetchPortfolio).mockResolvedValue({ portfolio: mockPortfolio });
+    render(<PortfolioPage />, { wrapper: createWrapper() });
+
+    await waitFor(() => expect(screen.getByTestId('portfolio-table')).toBeInTheDocument());
+    const table = within(screen.getByTestId('portfolio-table'));
+    const dateInput = table.getByLabelText('Renewal date for keep-domain.com');
+    const costInput = table.getByLabelText('Renewal cost for keep-domain.com');
+
+    // The stored value is shown; the page does not fabricate one.
+    expect(dateInput).toHaveValue('2027-01-01');
+    expect(costInput).toHaveValue(12);
+
+    fireEvent.change(dateInput, { target: { value: '2028-03-15' } });
+    await userEvent.click(table.getByRole('button', { name: 'Save date for keep-domain.com' }));
+    await waitFor(() =>
+      expect(updatePortfolioEntry).toHaveBeenCalledWith('keep-domain.com', {
+        renewalDate: '2028-03-15',
+      }),
+    );
+
+    // Re-query: the table cell can be recreated after the first save.
+    const costInputAfterSave = within(screen.getByTestId('portfolio-table')).getByLabelText(
+      'Renewal cost for keep-domain.com',
+    );
+    fireEvent.change(costInputAfterSave, { target: { value: '14.5' } });
+    await userEvent.click(
+      within(screen.getByTestId('portfolio-table')).getByRole('button', {
+        name: 'Save cost for keep-domain.com',
+      }),
+    );
+    await waitFor(() =>
+      expect(updatePortfolioEntry).toHaveBeenCalledWith('keep-domain.com', { renewalCost: 14.5 }),
+    );
+  });
+
+  it('does not send an invalid renewal date', async () => {
+    vi.mocked(fetchPortfolio).mockResolvedValueOnce({ portfolio: mockPortfolio });
+    render(<PortfolioPage />, { wrapper: createWrapper() });
+
+    await waitFor(() => expect(screen.getByTestId('portfolio-table')).toBeInTheDocument());
+    const table = within(screen.getByTestId('portfolio-table'));
+    fireEvent.change(table.getByLabelText('Renewal date for keep-domain.com'), {
+      target: { value: '2027-02-30' },
+    });
+    await userEvent.click(table.getByRole('button', { name: 'Save date for keep-domain.com' }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(/YYYY-MM-DD/);
+    expect(updatePortfolioEntry).not.toHaveBeenCalled();
+  });
+
+  it('shows the same renewal editors on mobile cards', async () => {
+    vi.mocked(fetchPortfolio).mockResolvedValueOnce({ portfolio: mockPortfolio });
+    render(<PortfolioPage />, { wrapper: createWrapper() });
+
+    await waitFor(() => expect(screen.getByTestId('portfolio-cards')).toBeInTheDocument());
+    const cards = within(screen.getByTestId('portfolio-cards'));
+    expect(cards.getByLabelText('Renewal date for keep-domain.com')).toHaveValue('2027-01-01');
+    expect(cards.getByLabelText('Renewal cost for keep-domain.com')).toHaveValue(12);
   });
 });

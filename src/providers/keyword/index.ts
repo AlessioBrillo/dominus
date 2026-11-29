@@ -5,11 +5,13 @@ import type { KeywordMetrics, KeywordProvider } from './keyword-provider.js';
 import { ManualKeywordProvider } from './manual-keyword-provider.js';
 import { GoogleAdsProvider } from './google-ads-provider.js';
 import { GoogleSuggestKeywordProvider } from './google-suggest-keyword-provider.js';
+import { NameBioRetailStatsKeywordProvider } from './namebio-retailstats-provider.js';
 import { CompositeKeywordProvider } from './composite-keyword-provider.js';
 export {
   ManualKeywordProvider,
   GoogleAdsProvider,
   GoogleSuggestKeywordProvider,
+  NameBioRetailStatsKeywordProvider,
   CompositeKeywordProvider,
 };
 export type { KeywordMetrics, KeywordProvider };
@@ -42,17 +44,20 @@ export function createKeywordProvider(
       });
     case 'google-suggest':
       return new GoogleSuggestKeywordProvider();
+    case 'namebio-retailstats':
+      return new NameBioRetailStatsKeywordProvider();
     case 'composite':
-      // Curated data wins when present; Google Suggest answers only for terms
-      // the dataset does not cover. A Google Ads-backed primary can be added
-      // later without changing the scoring engine (ADR-0004).
+      // A real Keyword Planner export wins when present. Otherwise the free
+      // NameBio RetailStats endpoint supplies real retail-sales evidence.
+      // Google Suggest is no longer a silent fallback: it fabricates volume
+      // from suggestion counts and is now an explicit opt-in only.
       return new CompositeKeywordProvider(
         new ManualKeywordProvider(config.dataFilePath),
-        new GoogleSuggestKeywordProvider(),
+        new NameBioRetailStatsKeywordProvider(),
       );
     default:
       throw new ProviderError(
-        `Unknown keyword provider type: '${type}'. Valid types: manual, google-ads, google-suggest, composite`,
+        `Unknown keyword provider type: '${type}'. Valid types: manual, google-ads, google-suggest, namebio-retailstats, composite`,
         'keyword',
       );
   }

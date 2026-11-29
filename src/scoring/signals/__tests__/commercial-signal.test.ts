@@ -99,6 +99,32 @@ describe('CommercialSignal', () => {
     expect(result.details.coverage).toBe(0);
   });
 
+  it('scores real retail-sales evidence without relabelling it as search volume', async () => {
+    const provider: KeywordProvider = {
+      getMetrics: vi.fn().mockResolvedValue({
+        term: 'cloud',
+        monthlySearchVolume: 0,
+        cpc: 0,
+        competition: 0.5,
+        covered: true,
+        source: 'namebio-retailstats',
+        monthlySalesCount: 150,
+        averageSalePriceEur: 5000,
+        maxSalePriceEur: 42500,
+      }),
+    };
+    const result = await computeCommercialScore(
+      { domain: 'cloud-hosting.com', tld: '.com', sld: 'cloud-hosting', isCloseout: false },
+      provider,
+      1,
+    );
+    expect(result.dataAvailable).toBe(true);
+    expect(result.details['signalBasis']).toBe('retail-sales');
+    expect(result.details['monthlySalesCount']).toBe(150);
+    expect(result.details['coverage']).toBe(1);
+    expect(result.score).toBeGreaterThan(0);
+  });
+
   it('score is clamped between 0 and 1', async () => {
     const result = await computeCommercialScore(
       { domain: 'example.com', tld: '.com', sld: 'example', isCloseout: false },

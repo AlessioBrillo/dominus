@@ -59,8 +59,12 @@ function tokenize(label: string): string[] {
 
 export class ManualCompsProvider implements CompsProvider {
   private readonly sales: ComparableSale[];
+  readonly source: string;
 
   constructor(csvFilePath?: string) {
+    this.source = csvFilePath?.replace(/\\/g, '/').includes('examples/comps-sample.csv')
+      ? 'synthetic-sample'
+      : 'manual-csv';
     this.sales = [];
     if (csvFilePath && existsSync(csvFilePath)) {
       const content = readFileSync(csvFilePath, 'utf-8');

@@ -22,9 +22,15 @@ interface CandidateCardProps {
   candidate: Candidate;
   onBuy?: (domain: string) => void;
   onDismiss?: (domain: string) => void;
+  dismissDisabled?: boolean;
 }
 
-export function CandidateCard({ candidate, onBuy, onDismiss }: CandidateCardProps) {
+export function CandidateCard({
+  candidate,
+  onBuy,
+  onDismiss,
+  dismissDisabled = false,
+}: CandidateCardProps) {
   const [showBuyDialog, setShowBuyDialog] = useState(false);
   const score = candidate.scoreResult;
 
@@ -50,8 +56,12 @@ export function CandidateCard({ candidate, onBuy, onDismiss }: CandidateCardProp
             </div>
             {onDismiss && (
               <button
+                type="button"
+                aria-label={`Pass on ${candidate.domain}`}
+                title={`Pass on ${candidate.domain}`}
+                disabled={dismissDisabled}
                 onClick={() => onDismiss(candidate.domain)}
-                className="text-text-muted hover:text-danger transition-colors"
+                className="text-text-muted hover:text-danger transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
               >
                 <X className="h-4 w-4" />
               </button>

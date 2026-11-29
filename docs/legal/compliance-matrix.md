@@ -7,10 +7,10 @@ obligation is met.
 
 | Obligation | Where it is satisfied | Evidence / status |
 |---|---|---|
-| art. 7 D.Lgs. 70/2003 — identity of the service provider | `/legal-notice`, server-rendered footer | published; real S.r.l. registration data still to be supplied by the operator |
+| art. 7 D.Lgs. 70/2003 — identity of the service provider | `/legal-notice`, server-rendered footer | published; the registered sole trader's identity (`LEGAL_*`) still to be supplied by the operator |
 | art. 2250 c.c. — company name, seat, REA, PEC, share capital on the website | `src/services/legal-identity.ts`, legal notice | fields enforced for `entityKind=company`; values configured at deploy time |
-| Registro Imprese / Partita IVA / legal form | `LEGAL_*` configuration, legal notice | open until the company is registered |
-| VAT regime — ordinary for an S.r.l. | `validateIdentity`, `LEGAL_VAT_REGIME` | first-party check; company + forfettario refused at boot |
+| Registro Imprese / Partita IVA / legal form | `LEGAL_*` configuration, legal notice | open until the sole trader is registered |
+| VAT regime — ordinary for the registered sole trader | `validateIdentity`, `LEGAL_VAT_REGIME` | first-party check; company + forfettario refused at boot; accountant sign-off still open (ADR-0118) |
 | Reverse charge for EU businesses | paid terms §3, checkout VAT ID collection | implemented via Stripe Tax `tax_id_collection` |
 | Electronic invoicing — SDI code / PEC | paid terms §6, first-party contract step | field collected before checkout; storage in `contract_acceptances.billing_code`; the issuing flow with the commercialista is still a human item |
 | art. 49 Consumer Code — pre-contractual information | paid terms, pricing section, contract step | implemented; user-facing text is English only |
@@ -22,7 +22,7 @@ obligation is met.
 | art. 33/49 Consumer Code — clear and comprehensible information for Italian consumers | English-only binding text | **open**: Italian courtesy version recommended; counsel to confirm |
 | art. 13-14 GDPR — privacy information | `/privacy` | published |
 | art. 28 GDPR — data processing agreement | generated at `/public/dpa`, accepted via ledger | generated from real identity; signable/annexed copy and counsel review open |
-| art. 30 GDPR — records of processing | `docs/legal/ropa.md` | present; must be re-issued in the S.r.l.'s name |
+| art. 30 GDPR — records of processing | `docs/legal/ropa.md` | present; must be re-issued in the registered sole trader's name |
 | art. 32 GDPR — security of processing | privacy notice §7, DPA §5 | implemented |
 | art. 44 GDPR — transfers | `docs/legal/transfer-register.md`, privacy notice §3 | DPF certification status for Backblaze/Auth0 to be verified before publication; `[date]` and `[SMTP provider]` still open |
 | ePrivacy — browser storage | privacy notice §4 | no non-essential cookies; list matches the code |
@@ -40,3 +40,5 @@ obligation is met.
 The reviewer marks each row *confirmed*, *changes requested* or *not
 applicable*, and records the date. Nothing in this file is a legal opinion;
 it is a map of where the engineering work claims to satisfy an obligation.
+The accountant's sign-off on OSS, the invoice series and the reverse-charge
+wording is still open (ADR-0118); no row here is evidence that it was given.

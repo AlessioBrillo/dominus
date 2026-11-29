@@ -23,19 +23,23 @@ commercial) and for compliance with third-party terms.
 | Domain availability / premium | RDAP bootstrap (rdap.org, IANA `dns.json`, per-registry servers) | Public infrastructure; service terms of each registry apply; no redistribution of responses |
 | Trademark matches | USPTO public API, EUIPO OAuth2 API | Public government data; no redistribution restrictions on results |
 | Wayback history | web.archive.org CDX API | Archive.org terms of service |
+| Keyword demand (default) | NameBio RetailStats free API (`/retailstats`) | Real retail-sale counts and average prices. Attribution with link is required when displayed; max 4 requests/minute. Not search volume or CPC. |
+| NameBio comps (BYOK) | NameBio Paid API (`/comps/`) | Operator's own credentials; Paid API data requires NameBio's written permission for product use and attribution. |
 
 ## User-provided (never committed)
 
 | Data | Location | Notes |
 |------|----------|-------|
-| Keyword volumes | `KEYWORD_DATA_PATH` (default `examples/keywords-sample.json`) | If real Google Keyword Planner data is used, Google Ads Terms of Service **prohibit redistribution**. Keep such files out of the repository (`data/` is gitignored). |
-| Comparable sales | `COMPS_DATA_PATH` (default `examples/comps-sample.csv`) | If NameBio exports are used, NameBio's data terms require attribution: https://namebio.com/terms |
+| Keyword volumes | `KEYWORD_DATA_PATH` (no default) | A real Keyword Planner export. Google Ads Terms of Service **prohibit redistribution**. Keep such files out of the repository (`data/` is gitignored). |
+| Comparable sales | `COMPS_DATA_PATH` (no default) | A real CSV export. If NameBio data is used, attribution is required: https://namebio.com/terms. The bundled `examples/comps-sample.csv` is synthetic and is refused in Cloud mode. |
 | User databases | `data/dominus.db` | User-owned; gitignored |
 
 ## Policy
 
 1. The repository ships **only synthetic sample data** — never real keyword
-   volumes, search trends, or third-party sales exports.
+   volumes, search trends, or third-party sales exports. At runtime the default
+   keyword provider fetches real NameBio RetailStats with attribution; that
+   data is never committed.
 2. `data/` is gitignored and reserved for user data; committing files from
    `data/` is a CI-reviewed mistake.
 3. New bundled datasets require a provenance entry in this file and in

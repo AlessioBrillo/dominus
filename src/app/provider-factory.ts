@@ -101,6 +101,7 @@ export function buildCompsProvider(
   const raw = createCompsProvider(config.COMPS_PROVIDER, {
     csvFilePath: config.COMPS_DATA_PATH,
     namebioApiKey: config.NAMEBIO_API_KEY,
+    namebioEmail: config.NAMEBIO_EMAIL,
   });
 
   const cache = CachedProvider.createJson<ComparableSale[]>(
@@ -113,6 +114,7 @@ export function buildCompsProvider(
   );
   const cached: CompsProvider & { clearCache: () => void; pruneCache: () => void } = {
     getSales: (term: string, signal?: AbortSignal) => cache.get(term, signal),
+    source: raw.source,
     clearCache: () => cache.clearCache(),
     pruneCache: () => cache.pruneCache(),
   };

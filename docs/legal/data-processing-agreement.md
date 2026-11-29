@@ -15,6 +15,12 @@ configuration and can be tightened by the operator in the appendix.
 > See ADR-0090 for why the legal texts ship without a formal review, and
 > `docs/releases/cloud-launch-readiness.md` for the launch blockers.
 
+> **Blocked on the operator and its vendors.** This template stays unfilled
+> until the operator identity (`LEGAL_*`) exists and the written sub-processor
+> agreements, DPF certifications and SCCs in section 4 are actually in place.
+> Do not publish this document as an executed agreement, and do not present it
+> to a customer as one; the `[●]` fields are deliberate, not oversights.
+
 ---
 
 ## Parties

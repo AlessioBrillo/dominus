@@ -81,7 +81,8 @@ export class DropExecutor {
    * Execute all pending drop verdicts.
    * Returns a summary of what was executed, skipped, and errored.
    */
-  async executeAll(): Promise<DropExecutionResult> {
+  async executeAll(options: { dryRun?: boolean } = {}): Promise<DropExecutionResult> {
+    const dryRun = options.dryRun ?? this.#config.dryRun;
     const entries = await this.#portfolioRepo.findAll();
     const dropEntries = entries.filter((e) => e.verdict === Verdict.Drop);
 
@@ -91,7 +92,7 @@ export class DropExecutor {
 
     for (const entry of dropEntries) {
       try {
-        const outcome = await this.#handleDrop(entry);
+        const outcome = await this.#handleDrop(entry, dryRun);
         if (outcome.executed) result.executed.push(entry.domain);
         else result.skipped.push({ domain: entry.domain, reason: outcome.reason! });
       } catch (err: unknown) {
@@ -113,7 +114,10 @@ export class DropExecutor {
     return result;
   }
 
-  async #handleDrop(entry: PortfolioEntry): Promise<{ executed: boolean; reason?: string }> {
+  async #handleDrop(
+    entry: PortfolioEntry,
+    dryRun: boolean = this.#config.dryRun,
+  ): Promise<{ executed: boolean; reason?: string }> {
     // Idempotency guard: check if already dropped within cooldown window.
     const recentDrops = await this.#outcomeRepo.findByDomain(entry.domain);
     const lastDrop = recentDrops.find((o) => o.type === 'dropped');
@@ -127,7 +131,7 @@ export class DropExecutor {
       }
     }
 
-    if (this.#config.dryRun) {
+    if (dryRun) {
       logger.info({ domain: entry.domain }, 'DropExecutor: dry-run — would drop domain');
       return { executed: false, reason: 'dry-run' };
     }

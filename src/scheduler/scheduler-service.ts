@@ -2,6 +2,7 @@
 import cron, { type ScheduledTask } from 'node-cron';
 import type { RenewalAlertEngine } from '../portfolio/renewal-alert-engine.js';
 import type { PortfolioManager } from '../portfolio/portfolio-manager.js';
+import type { DropExecutor } from '../portfolio/drop-executor.js';
 import type { TrademarkRepository } from '../db/repositories/trademark-repository.js';
 import type { PipelineRunsRepository } from '../db/repositories/pipeline-runs-repository.js';
 import type { ProviderCacheRepository } from '../db/repositories/provider-cache-repository.js';
@@ -53,6 +54,11 @@ export interface SchedulerOptions {
   config: Config;
   alertEngine: RenewalAlertEngine;
   portfolioManager?: PortfolioManager;
+  /**
+   * Executes drop verdicts. Registered only when DROP_EXECUTION_ENABLED=true:
+   * by default verdicts stay advisory and no domain is removed by the system.
+   */
+  dropExecutor?: DropExecutor;
   trademarkRepo?: TrademarkRepository;
   providerCacheRepo?: ProviderCacheRepository;
   runsRepo?: PipelineRunsRepository;
@@ -113,6 +119,7 @@ export class SchedulerService {
   private readonly config: Config;
   private readonly alertEngine: RenewalAlertEngine;
   private readonly portfolioManager: PortfolioManager | undefined;
+  private readonly dropExecutor: DropExecutor | undefined;
   private readonly trademarkRepo: TrademarkRepository | undefined;
   private readonly providerCacheRepo: ProviderCacheRepository | undefined;
   private readonly runsRepo: PipelineRunsRepository | undefined;
@@ -138,6 +145,7 @@ export class SchedulerService {
     this.config = options.config;
     this.alertEngine = options.alertEngine;
     this.portfolioManager = options.portfolioManager;
+    this.dropExecutor = options.dropExecutor;
     this.trademarkRepo = options.trademarkRepo;
     this.providerCacheRepo = options.providerCacheRepo;
     this.runsRepo = options.runsRepo;
@@ -228,6 +236,29 @@ export class SchedulerService {
       );
     } else {
       logger.warn('portfolio-rescore job disabled (PortfolioManager not provided)');
+    }
+
+    if (this.dropExecutor) {
+      // Inline, as with renewal-check: the executor touches only local
+      // repositories and notifiers. It runs inside the tenant context via
+      // #runForEachTenant, once per tenant (ADR-0107).
+      this.#register(
+        'drop-execution',
+        this.config.SCHEDULER_DROP_EXECUTION_CRON,
+        'Execute confirmed drop verdicts (opt-in; dry-run until DROP_EXECUTION_DRY_RUN=false)',
+        async () => {
+          const result = await this.dropExecutor!.executeAll();
+          const msg = `Drop execution: ${result.executed.length} executed, ${result.skipped.length} skipped, ${result.errors.length} errors`;
+          logger.info(msg);
+          return msg;
+        },
+        undefined,
+        'tenant',
+      );
+    } else {
+      logger.warn(
+        'drop-execution job disabled (DROP_EXECUTION_ENABLED=false or no DropExecutor provided)',
+      );
     }
 
     if (this.revenueIngestionService) {

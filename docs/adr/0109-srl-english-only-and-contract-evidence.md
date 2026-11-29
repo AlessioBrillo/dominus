@@ -8,7 +8,7 @@
 
 | Field          | Value                                                                   |
 | -------------- | ----------------------------------------------------------------------- |
-| **Status**     | Partially superseded by ADR-0118 (operator form only)                   |
+| **Status**     | Superseded by ADR-0118 (operator form only); other decisions remain in force                   |
 | **Date**       | 2026-11-23                                                              |
 | **Authors**    | Alessio Brillo                                                          |
 | **Deciders**   | Alessio Brillo                                                          |

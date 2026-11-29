@@ -24,6 +24,7 @@ import {
 import { ContractService, setContractService } from './services/contract-service.js';
 import { ContractAcceptanceRepository } from './db/repositories/contract-acceptance-repository.js';
 import { WaitlistService } from './services/waitlist-service.js';
+import { RenewalSavingsService } from './services/renewal-savings-service.js';
 import { WaitlistSignupRepository } from './db/repositories/waitlist-signup-repository.js';
 import { createMailer } from './providers/email/index.js';
 import { TenantDataService } from './services/tenant-data-service.js';
@@ -598,8 +599,15 @@ async function main(): Promise<void> {
       });
     }),
   );
-  protectedRouter.use('/candidates', createCandidatesRouter(deps.runService, deps.candidateRepo));
-  protectedRouter.use('/portfolio', createPortfolioRouter(deps.portfolioManager, deps.outcomeRepo));
+  protectedRouter.use(
+    '/candidates',
+    createCandidatesRouter(deps.runService, deps.candidateRepo, deps.writeProvider),
+  );
+  const renewalSavings = new RenewalSavingsService(deps.outcomeRepo, deps.portfolioRepo);
+  protectedRouter.use(
+    '/portfolio',
+    createPortfolioRouter(deps.portfolioManager, deps.outcomeRepo, renewalSavings),
+  );
   protectedRouter.use(
     '/runs',
     createRunsRouter(
@@ -652,6 +660,7 @@ async function main(): Promise<void> {
       deps.trademarkGate,
       deps.portfolioManager,
       deps.eventRepo,
+      deps.sampleEngine,
     ),
   );
   protectedRouter.use('/purchase', createPurchaseRouter(deps.purchaseService));

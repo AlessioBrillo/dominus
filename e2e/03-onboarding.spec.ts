@@ -35,7 +35,17 @@ test.describe('onboarding', () => {
 
     // The final step is reached only after a real import, never by skipping.
     await expect(page.getByRole('button', { name: /next: turn on alerts/i })).toHaveCount(0);
-    await page.getByLabel(/domains \(one per line\)/i).fill('vintagecoffee.com');
+
+    // A missing/invalid renewal date must be rejected inline: the tool never
+    // invents a date for the renewal clock.
+    await page.getByLabel(/domains \(one per line\)/i).fill('vintagecoffee.com,not-a-date');
+    await page.getByRole('button', { name: /analyze portfolio/i }).click();
+    await expect(page.getByRole('alert')).toContainText(/YYYY-MM-DD/);
+    await expect(page.getByRole('button', { name: /next: turn on alerts/i })).toHaveCount(0);
+
+    await page
+      .getByLabel(/domains \(one per line\)/i)
+      .fill('vintagecoffee.com,2027-04-10,18');
     await page.getByRole('button', { name: /analyze portfolio/i }).click();
     await expect(page.getByRole('button', { name: /next: turn on alerts/i })).toBeVisible();
     await page.getByRole('button', { name: /next: turn on alerts/i }).click();

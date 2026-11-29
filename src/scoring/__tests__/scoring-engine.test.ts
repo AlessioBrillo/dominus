@@ -562,4 +562,39 @@ describe('ScoringEngine', () => {
 
     expect(resultOverride.confidence).toBe(resultDefault.confidence);
   });
+
+  it('labels a synthetic comparable fixture as synthetic, not measured', async () => {
+    const { keyword, comps } = makeProviders(50_000, 5, [2000, 3000]);
+    Object.defineProperty(comps, 'source', { value: 'synthetic-sample' });
+    const engine = new ScoringEngine(keyword, comps);
+    const result = await engine.score({
+      domain: 'nova.com',
+      tld: '.com',
+      sld: 'nova',
+      isCloseout: false,
+    });
+    expect(result.signalStatus.find((s) => s.name === 'market')?.quality).toBe('synthetic');
+    expect(result.signalStatus.find((s) => s.name === 'market')?.source).toBe('synthetic-sample');
+  });
+
+  it('labels Google-Suggest-derived commercial data as estimated', async () => {
+    const { comps } = makeProviders(50_000, 5, [2000]);
+    const keyword: KeywordProvider = {
+      getMetrics: vi.fn().mockResolvedValue({
+        term: 'nova',
+        monthlySearchVolume: 1500,
+        cpc: 2,
+        competition: 0.4,
+        source: 'google-suggest',
+      }),
+    };
+    const engine = new ScoringEngine(keyword, comps);
+    const result = await engine.score({
+      domain: 'nova.com',
+      tld: '.com',
+      sld: 'nova',
+      isCloseout: false,
+    });
+    expect(result.signalStatus.find((s) => s.name === 'commercial')?.quality).toBe('estimated');
+  });
 });

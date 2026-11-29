@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-import { exec } from 'node:child_process';
+import { execFile } from 'node:child_process';
 import { existsSync, mkdirSync, statSync } from 'node:fs';
 import { randomUUID } from 'node:crypto';
 import { resolve, dirname } from 'node:path';
@@ -456,12 +456,39 @@ export class PostgresAdapter implements DatabaseProvider {
     }
 
     const connString = this.#connectionString;
+    const dumpArgs = ['--format=custom', `--file=${absPath}`, '--no-owner', '--no-privileges'];
+    const env = { ...process.env };
+
+    // Keep the password out of argv: process listings are world-readable on
+    // a shared host. Pass structured connection fields and PGPASSWORD instead.
+    // execFile (no shell) also removes command injection through the path.
+    try {
+      const url = new URL(connString);
+      dumpArgs.unshift(
+        '--host',
+        url.hostname,
+        '--port',
+        url.port === '' ? '5432' : url.port,
+        '--username',
+        decodeURIComponent(url.username || 'postgres'),
+        '--dbname',
+        decodeURIComponent(url.pathname.slice(1) || 'postgres'),
+      );
+      if (url.password !== '') env['PGPASSWORD'] = decodeURIComponent(url.password);
+    } catch {
+      // A non-URL connection string is still passed as one argument, never
+      // through a shell.
+      dumpArgs.unshift(connString);
+    }
 
     try {
-      await exec(
-        `pg_dump "${connString}" --format=custom --file="${absPath}" --no-owner --no-privileges`,
-        { timeout: 120_000 },
-      );
+      // Awaiting is essential: the previous callback-style `exec` returned
+      // immediately, reporting a backup complete before pg_dump wrote it.
+      await new Promise<void>((resolve, reject) => {
+        execFile('pg_dump', dumpArgs, { timeout: 120_000, env }, (err) =>
+          err === null ? resolve() : reject(err),
+        );
+      });
     } catch (err) {
       const message = err instanceof Error ? err.message : String(err);
       throw new DatabaseError(`pg_dump backup failed: ${message}`, 'BACKUP_FAILED');

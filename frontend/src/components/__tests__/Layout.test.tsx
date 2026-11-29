@@ -18,6 +18,10 @@ vi.mock('@/hooks/useTheme', () => ({
   useTheme: () => themeState,
 }));
 
+vi.mock('@/hooks/useSettings', () => ({
+  useHealth: () => healthState,
+}));
+
 vi.mock('@/api/legal', () => ({
   getLegalContent: vi.fn().mockResolvedValue({
     mode: 'community',
@@ -42,10 +46,11 @@ vi.mock('@/api/legal', () => ({
   }),
 }));
 
-const { authState, themeState, meState } = vi.hoisted(() => ({
+const { authState, themeState, meState, healthState } = vi.hoisted(() => ({
   meState: { isOperator: false },
   authState: { isAuthenticated: true, isLoading: false, logout: vi.fn(), login: vi.fn() },
   themeState: { theme: 'dark', toggleTheme: vi.fn() },
+  healthState: { data: { status: 'ok' } as { status: string } | undefined, isError: false },
 }));
 
 function renderLayout(initialPath = '/') {
@@ -70,6 +75,8 @@ beforeEach(() => {
   authState.isLoading = false;
   themeState.theme = 'dark';
   meState.isOperator = false;
+  healthState.data = { status: 'ok' };
+  healthState.isError = false;
   vi.clearAllMocks();
 });
 
@@ -220,5 +227,23 @@ describe('Layout', () => {
       'aria-current',
       'page',
     );
+  });
+
+  it('reports Connected only when the health endpoint answers ok', () => {
+    renderLayout();
+    expect(screen.getByRole('status', { name: 'API Connected' })).toBeInTheDocument();
+  });
+
+  it('reports Disconnected when the health query fails', () => {
+    healthState.isError = true;
+    renderLayout();
+    expect(screen.getByRole('status', { name: 'API Disconnected' })).toBeInTheDocument();
+    expect(screen.queryByRole('status', { name: 'API Connected' })).not.toBeInTheDocument();
+  });
+
+  it('reports Connecting while the health query has no answer yet', () => {
+    healthState.data = undefined;
+    renderLayout();
+    expect(screen.getByRole('status', { name: 'API Connecting' })).toBeInTheDocument();
   });
 });

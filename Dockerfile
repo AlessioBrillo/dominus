@@ -132,7 +132,10 @@ FROM ${NODE_IMAGE} AS worker
 WORKDIR /app
 
 # Patched libssl3/libcrypto3 floor — see the comment in the api stage.
-RUN apk add --no-cache --upgrade 'libssl3>=3.5.8-r0' 'libcrypto3>=3.5.8-r0' 'zlib>=1.3.2-r1'
+# `postgresql-client` supplies pg_dump for BackupService in PostgreSQL/Cloud
+# mode. Without it the scheduled backup job dead-letters silently in every
+# shipped Cloud image, and the restore drill has nothing to restore.
+RUN apk add --no-cache --upgrade 'libssl3>=3.5.8-r0' 'libcrypto3>=3.5.8-r0' 'zlib>=1.3.2-r1' postgresql-client
 
 # Runtime strip (ADR-0046): npm/corepack are unused at runtime — see the
 # comment in the api stage. Removes the bundled-npm CVE surface class from
@@ -190,7 +193,8 @@ FROM ${NODE_IMAGE} AS scheduler
 WORKDIR /app
 
 # Patched libssl3/libcrypto3 floor — see the comment in the api stage.
-RUN apk add --no-cache --upgrade 'libssl3>=3.5.8-r0' 'libcrypto3>=3.5.8-r0' 'zlib>=1.3.2-r1'
+# pg_dump is required by the scheduled PostgreSQL backup in this container.
+RUN apk add --no-cache --upgrade 'libssl3>=3.5.8-r0' 'libcrypto3>=3.5.8-r0' 'zlib>=1.3.2-r1' postgresql-client
 
 # Runtime strip (ADR-0046): npm/corepack/npx are never used at runtime —
 # see the comment in the api stage.

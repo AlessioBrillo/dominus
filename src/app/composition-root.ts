@@ -26,8 +26,8 @@ import {
   MobileDeviceRepository,
   PushSubscriptionRepository,
 } from '../db/index.js';
-import type { KeywordProvider } from '../providers/keyword/index.js';
-import type { CompsProvider } from '../providers/comps/index.js';
+import { ManualKeywordProvider, type KeywordProvider } from '../providers/keyword/index.js';
+import { ManualCompsProvider, type CompsProvider } from '../providers/comps/index.js';
 import { ProviderHealthCheck } from '../providers/provider-health.js';
 import type { WhoisProvider } from '../providers/whois/whois-provider.js';
 import { AutoWeightTuner, type ScoringEngine, type ScoringWeights } from '../scoring/index.js';
@@ -45,6 +45,7 @@ import {
 } from '../pipeline/index.js';
 import {
   PortfolioManager,
+  DropExecutor,
   RenewalAlertEngine,
   PortfolioReportService,
   PnlService,
@@ -240,6 +241,8 @@ export interface DominusDependencies {
 
   currentWeights: ScoringWeights;
   engine: ScoringEngine;
+  /** Local-only engine for the synthetic onboarding sample (no network). */
+  sampleEngine: ScoringEngine;
   trademarkGate: TrademarkGate;
 
   orchestrator: PipelineOrchestrator;
@@ -247,6 +250,8 @@ export interface DominusDependencies {
   healthCheck: ProviderHealthCheck;
 
   portfolioManager: PortfolioManager;
+  /** Executes confirmed drop verdicts; disabled by default (opt-in). */
+  dropExecutor: DropExecutor;
 
   notifiers: Notifier[];
   alertEngine: RenewalAlertEngine;
@@ -683,6 +688,7 @@ function buildSchedulerIfEnabled(
   provider: DatabaseProvider,
   alertEngine: RenewalAlertEngine,
   portfolioManager: PortfolioManager,
+  dropExecutor: DropExecutor | undefined,
   trademarkRepo: TrademarkRepository,
   providerCacheRepo: ProviderCacheRepository,
   pipelineRunsRepo: PipelineRunsRepository,
@@ -720,6 +726,7 @@ function buildSchedulerIfEnabled(
     config,
     alertEngine,
     portfolioManager,
+    ...(dropExecutor ? { dropExecutor } : {}),
     trademarkRepo,
     providerCacheRepo,
     runsRepo: pipelineRunsRepo,
@@ -1151,6 +1158,15 @@ export async function createDependencies(config: Config): Promise<DominusDepende
     cachedCompsProvider,
     config,
     metrics,
+  );
+
+  // The onboarding sample must never call a rate-limited third-party API:
+  // three sample domains would otherwise wait 30+ seconds behind the
+  // RetailStats queue. A local-only engine keeps the wizard instant.
+  const { engine: sampleEngine } = buildScoringEngine(
+    new ManualKeywordProvider(),
+    new ManualCompsProvider(),
+    config,
   );
 
   // --- File watcher for SCORING_WEIGHTS_OVERRIDE hot-reload ---
@@ -1624,6 +1640,17 @@ export async function createDependencies(config: Config): Promise<DominusDepende
     config,
     notifiers,
   );
+
+  // DropExecutor was previously orphaned: verdicts said "drop" but nothing
+  // ever executed them. It is now wired, but stays behind two gates — the
+  // scheduler job is registered only with DROP_EXECUTION_ENABLED=true and
+  // execution is dry-run while DROP_EXECUTION_DRY_RUN=true. The CLI can be
+  // used deliberately with `dominus portfolio execute-drops --apply`.
+  const dropExecutor = new DropExecutor(repos.portfolioRepo, repos.outcomeRepo, notifiers, {
+    dryRun: config.DROP_EXECUTION_DRY_RUN,
+    hardDelete: config.DROP_EXECUTION_HARD_DELETE,
+    cooldownDays: config.DROP_EXECUTION_COOLDOWN_DAYS,
+  });
   const accuracyAnalyzer = new PredictionAccuracyAnalyzer(repos.provider, repos.outcomeRepo);
   const reportService = new PortfolioReportService(
     repos.portfolioRepo,
@@ -1771,6 +1798,7 @@ export async function createDependencies(config: Config): Promise<DominusDepende
     repos.provider,
     alertEngine,
     portfolioManager,
+    config.DROP_EXECUTION_ENABLED ? dropExecutor : undefined,
     repos.trademarkRepo,
     repos.providerCacheRepo,
     repos.pipelineRunsRepo,
@@ -1798,12 +1826,14 @@ export async function createDependencies(config: Config): Promise<DominusDepende
     whoisProvider,
     currentWeights,
     engine,
+    sampleEngine,
     trademarkGate,
     orchestrator,
     runService,
     healthCheck,
     bulkWriteProvider,
     portfolioManager,
+    dropExecutor,
     notifiers,
     alertEngine,
     watchlistService,

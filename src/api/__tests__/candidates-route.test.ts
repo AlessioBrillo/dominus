@@ -55,7 +55,10 @@ function buildApp(provider: SqliteProvider): express.Express {
 
   const app = express();
   app.use(express.json());
-  app.use('/api/v1/candidates', createCandidatesRouter(makeStubRunService(), candidateRepo));
+  app.use(
+    '/api/v1/candidates',
+    createCandidatesRouter(makeStubRunService(), candidateRepo, provider),
+  );
   app.use(errorHandler);
   return app;
 }
@@ -139,6 +142,28 @@ describe('Candidates API', () => {
       const res = await request(app).get('/api/v1/candidates?runId=does-not-exist');
       expect(res.status).toBe(200);
       expect(res.body.candidates).toEqual([]);
+    });
+  });
+
+  describe('POST /api/v1/candidates/:domain/pass', () => {
+    it('records the pass decision as a first-party event', async () => {
+      const app = buildApp(provider);
+      const res = await request(app).post('/api/v1/candidates/alpha.com/pass');
+      expect(res.status).toBe(200);
+      expect(res.body).toEqual({ ok: true, domain: 'alpha.com' });
+
+      const row = provider.rawDb
+        .prepare("SELECT type, props FROM events WHERE type = 'candidate_passed'")
+        .get() as { type: string; props: string } | undefined;
+      expect(row?.type).toBe('candidate_passed');
+      expect(JSON.parse(row?.props ?? '{}')).toEqual({ domain: 'alpha.com' });
+    });
+
+    it('refuses an invalid domain', async () => {
+      const app = buildApp(provider);
+      const res = await request(app).post('/api/v1/candidates/not-a-domain/pass');
+      expect(res.status).toBe(400);
+      expect(res.body.error.code).toBe('INVALID_DOMAIN');
     });
   });
 });

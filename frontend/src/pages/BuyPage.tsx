@@ -38,12 +38,9 @@ export function BuyPage() {
   const check = data?.check;
 
   const handleExecute = () => {
-    execute.mutate(
-      { domain, years, operatorApproved: true },
-      {
-        onSuccess: () => {},
-      },
-    );
+    // No approval control is offered here: the operator has not approved an
+    // external registration, so the request must not claim otherwise.
+    execute.mutate({ domain, years, operatorApproved: false });
   };
 
   if (execute.isSuccess && data?.check) {
@@ -53,15 +50,14 @@ export function BuyPage() {
           <Button variant="ghost" size="sm" onClick={() => navigate('/portfolio')}>
             <ArrowLeft className="h-4 w-4 mr-1" /> Back to Portfolio
           </Button>
-          <h2 className="text-2xl font-bold text-text-primary">Purchase Complete</h2>
+          <h2 className="text-2xl font-bold text-text-primary">Purchase Recorded</h2>
         </div>
         <Card>
           <CardContent className="py-8 flex flex-col items-center gap-4">
             <CheckCircle className="h-16 w-16 text-success" />
             <h3 className="text-xl font-semibold font-mono">{domain}</h3>
             <p className="text-text-muted">
-              Purchased for €{data.check.registerPriceEur?.toFixed(2) ?? '?'} via{' '}
-              {execute.data?.purchase?.registrar ?? 'registrar'}
+              Manual purchase recorded. Complete the registration at your registrar.
             </p>
             <Button variant="primary" onClick={() => navigate('/portfolio')}>
               View in Portfolio

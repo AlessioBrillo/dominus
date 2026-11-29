@@ -143,7 +143,10 @@ describe('OnboardingPage', () => {
     const user = userEvent.setup();
     renderWithProviders();
     await scoreFirstDomain(user);
-    await user.type(await screen.findByLabelText(/domains \(one per line\)/i), 'a.com\nb.com');
+    await user.type(
+      await screen.findByLabelText(/domains \(one per line\)/i),
+      'a.com,2027-04-10,18\nb.com,2027-06-01',
+    );
     await user.click(screen.getByRole('button', { name: /analyze portfolio/i }));
 
     expect(
@@ -161,7 +164,10 @@ describe('OnboardingPage', () => {
     const user = userEvent.setup();
     renderWithProviders();
     await scoreFirstDomain(user);
-    await user.type(await screen.findByLabelText(/domains \(one per line\)/i), 'a.com\nb.com');
+    await user.type(
+      await screen.findByLabelText(/domains \(one per line\)/i),
+      'a.com,2027-04-10\nb.com,2027-06-01',
+    );
     await user.click(screen.getByRole('button', { name: /analyze portfolio/i }));
     await user.click(await screen.findByRole('button', { name: /next: turn on alerts/i }));
 
@@ -174,5 +180,49 @@ describe('OnboardingPage', () => {
         expect.objectContaining({ pushEnabled: false, portfolioImported: 2 }),
       );
     });
+  });
+
+  it('imports registrar renewal dates and per-row costs, never invented ones', async () => {
+    vi.mocked(importPortfolio).mockResolvedValueOnce({
+      imported: 2,
+      verdicts: [],
+      summary: { keep: 1, drop: 0, reprice: 1, annualSavingsEur: 0 },
+    });
+    const user = userEvent.setup();
+    renderWithProviders();
+    await scoreFirstDomain(user);
+    await user.type(
+      await screen.findByLabelText(/domains \(one per line\)/i),
+      'VintageCoffee.com,2027-04-10,18\noldmaproom.net,2027-06-01',
+    );
+    await user.click(screen.getByRole('button', { name: /analyze portfolio/i }));
+
+    await waitFor(() => expect(importPortfolio).toHaveBeenCalledTimes(1));
+    const domains = vi.mocked(importPortfolio).mock.calls[0]?.[0];
+    expect(domains).toMatchObject([
+      {
+        domain: 'vintagecoffee.com',
+        renewalDate: '2027-04-10',
+        renewalCost: 18,
+        acquisitionCost: 0,
+      },
+      {
+        domain: 'oldmaproom.net',
+        renewalDate: '2027-06-01',
+        renewalCost: 12,
+      },
+    ]);
+  });
+
+  it('refuses to import a domain without a valid renewal date', async () => {
+    const user = userEvent.setup();
+    renderWithProviders();
+    await scoreFirstDomain(user);
+    await user.type(await screen.findByLabelText(/domains \(one per line\)/i), 'vintagecoffee.com');
+    await user.click(screen.getByRole('button', { name: /analyze portfolio/i }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(/YYYY-MM-DD/);
+    expect(importPortfolio).not.toHaveBeenCalled();
+    expect(screen.queryByRole('button', { name: /next: turn on alerts/i })).toBeNull();
   });
 });

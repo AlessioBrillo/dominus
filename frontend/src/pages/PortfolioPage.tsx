@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-import { Fragment, useMemo, useState } from 'react';
+import { Fragment, useCallback, useMemo, useState } from 'react';
 import {
   useReactTable,
   getCoreRowModel,
@@ -18,7 +18,10 @@ import {
   useRefreshVerdicts,
   useUpdateVerdict,
   useRemoveFromPortfolio,
+  useUpdatePortfolioEntry,
 } from '@/hooks/usePortfolio';
+import type { UpdatePortfolioEntryInput } from '@/api/portfolio';
+import { isValidIsoCalendarDate } from '@/lib/portfolio-import';
 import { Button } from '@/components/ui/button';
 import { CarryCostCard } from '@/components/CarryCostCard';
 import { Card, CardContent, CardHeader } from '@/components/ui/card';
@@ -67,6 +70,114 @@ function daysUntilRenewal(renewalDate: string): number {
   return Math.round((startOfDay(renewal) - startOfDay(now)) / 86400000);
 }
 
+/** Stored values may be YYYY-MM-DD or full ISO timestamps; show a date-input value. */
+function toDateInputValue(value: string | undefined): string {
+  if (!value) return '';
+  if (isValidIsoCalendarDate(value)) return value;
+  const parsed = new Date(value);
+  return Number.isNaN(parsed.getTime()) ? '' : parsed.toISOString().slice(0, 10);
+}
+
+/**
+ * The renewal clock is real data, not a derived guess. Both views show the
+ * saved value and let the user correct it from their registrar's records.
+ */
+interface RenewalDraft {
+  renewalDate?: string;
+  renewalCost?: string;
+}
+
+function RenewalEditor({
+  entry,
+  draft = {},
+  onChange,
+}: {
+  entry: PortfolioEntry;
+  draft?: RenewalDraft;
+  onChange: (domain: string, patch: RenewalDraft) => void;
+}) {
+  const updateEntry = useUpdatePortfolioEntry();
+  // Drafts live in the page, not in this cell component: a table refetch can
+  // recreate cells, and a recreated cell must not throw away what the user
+  // has typed but not saved yet.
+  const renewalDate = draft.renewalDate ?? toDateInputValue(entry.renewalDate);
+  const renewalCost =
+    draft.renewalCost ?? (entry.renewalCost != null ? String(entry.renewalCost) : '');
+  const [dateError, setDateError] = useState<string | null>(null);
+  const [costError, setCostError] = useState<string | null>(null);
+
+  const isSaving = updateEntry.isPending;
+
+  const saveDate = () => {
+    if (!isValidIsoCalendarDate(renewalDate)) {
+      setDateError('Use a real calendar date in YYYY-MM-DD format.');
+      return;
+    }
+    setDateError(null);
+    const input: UpdatePortfolioEntryInput = { renewalDate: renewalDate.trim() };
+    updateEntry.mutate({ domain: entry.domain, input });
+  };
+
+  const saveCost = () => {
+    const value = Number(renewalCost);
+    if (renewalCost.trim() === '' || !Number.isFinite(value) || value < 0) {
+      setCostError('Enter a non-negative renewal cost.');
+      return;
+    }
+    setCostError(null);
+    const input: UpdatePortfolioEntryInput = { renewalCost: value };
+    updateEntry.mutate({ domain: entry.domain, input });
+  };
+
+  return (
+    <div className="flex flex-wrap items-center gap-1.5">
+      <input
+        type="date"
+        aria-label={`Renewal date for ${entry.domain}`}
+        value={renewalDate}
+        onChange={(event) => onChange(entry.domain, { renewalDate: event.target.value })}
+        disabled={isSaving}
+        className="rounded border border-border bg-bg-elevated px-1.5 py-1 text-xs text-text-primary focus:outline-none focus:ring-2 focus:ring-brand-500/50"
+      />
+      <Button
+        variant="outline"
+        size="sm"
+        className="h-7 px-2 text-xs"
+        aria-label={`Save date for ${entry.domain}`}
+        onClick={saveDate}
+        disabled={isSaving}
+      >
+        Save
+      </Button>
+      <input
+        type="number"
+        min={0}
+        step="0.01"
+        aria-label={`Renewal cost for ${entry.domain}`}
+        value={renewalCost}
+        onChange={(event) => onChange(entry.domain, { renewalCost: event.target.value })}
+        disabled={isSaving}
+        className="w-20 rounded border border-border bg-bg-elevated px-1.5 py-1 text-xs text-text-primary focus:outline-none focus:ring-2 focus:ring-brand-500/50"
+      />
+      <Button
+        variant="outline"
+        size="sm"
+        className="h-7 px-2 text-xs"
+        aria-label={`Save cost for ${entry.domain}`}
+        onClick={saveCost}
+        disabled={isSaving}
+      >
+        Save
+      </Button>
+      {(dateError || costError) && (
+        <p role="alert" className="w-full text-xs text-danger">
+          {dateError ?? costError}
+        </p>
+      )}
+    </div>
+  );
+}
+
 export function PortfolioPage() {
   const { data: portfolio = [], isLoading, error } = usePortfolioList();
   const rescore = useRescorePortfolio();
@@ -77,6 +188,10 @@ export function PortfolioPage() {
   const [columnFilters, setColumnFilters] = useState<ColumnFiltersState>([]);
   const [globalFilter, setGlobalFilter] = useState('');
   const [expandedDomain, setExpandedDomain] = useState<string | null>(null);
+  const [renewalDrafts, setRenewalDrafts] = useState<Record<string, RenewalDraft>>({});
+  const setRenewalDraft = useCallback((domain: string, patch: RenewalDraft): void => {
+    setRenewalDrafts((prev) => ({ ...prev, [domain]: { ...prev[domain], ...patch } }));
+  }, []);
 
   const columns = useMemo(() => {
     const col = createColumnHelper<RowData>();
@@ -99,14 +214,22 @@ export function PortfolioPage() {
         header: 'Renewal',
         cell: (info) => {
           const date = info.getValue();
-          if (!date) return <span className="text-sm text-text-secondary">—</span>;
-          const days = daysUntilRenewal(date);
-          const soon = days <= 60;
+          const days = date ? daysUntilRenewal(date) : null;
+          const soon = days !== null && days <= 60;
           return (
-            <span className={`text-sm font-mono ${soon ? 'text-danger' : 'text-text-secondary'}`}>
-              {new Date(date).toLocaleDateString()}
-              {soon && <span className="ml-1">⚠</span>}
-            </span>
+            <div className="space-y-1">
+              <span
+                className={`block text-sm font-mono ${soon ? 'text-danger' : 'text-text-secondary'}`}
+              >
+                {date ? new Date(date).toLocaleDateString() : '—'}
+                {soon && <span className="ml-1">⚠</span>}
+              </span>
+              <RenewalEditor
+                entry={info.row.original}
+                draft={renewalDrafts[info.row.original.domain]}
+                onChange={setRenewalDraft}
+              />
+            </div>
           );
         },
       }),
@@ -245,7 +368,7 @@ export function PortfolioPage() {
         },
       }),
     ];
-  }, [expandedDomain, updateVerdict, removeDomain]);
+  }, [expandedDomain, updateVerdict, removeDomain, renewalDrafts, setRenewalDraft]);
 
   const table = useReactTable({
     data: portfolio,
@@ -367,6 +490,16 @@ export function PortfolioPage() {
                           : `Renews in ${days} days`}
                       </p>
                     )}
+                    <div className="space-y-1">
+                      <p className="text-xs text-text-muted">
+                        Renewal date &amp; annual cost (from your registrar)
+                      </p>
+                      <RenewalEditor
+                        entry={entry}
+                        draft={renewalDrafts[entry.domain]}
+                        onChange={setRenewalDraft}
+                      />
+                    </div>
                     {entry.verdictReason && (
                       <p className="text-xs text-text-muted">{entry.verdictReason}</p>
                     )}

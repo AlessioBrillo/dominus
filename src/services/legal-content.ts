@@ -203,7 +203,7 @@ function vatParagraph(identity: LegalIdentity, paidService: boolean): string {
   if (identity.vatRegime === 'none') {
     return 'The operator is not subject to VAT. Prices are shown as the total payable, and the invoice states the legal basis on which VAT is not charged.';
   }
-  return 'For consumers, the price shown before payment includes VAT at the rate of the consumer’s country of residence (22% in Italy). For business customers, prices are shown excluding VAT; a business in the European Union with a valid VAT identification number is invoiced under the reverse charge, without Italian VAT. The total payable, including any tax, is shown before payment.';
+  return 'One price is published for consumers and businesses: the amount shown before payment is the total payable, VAT included where it applies (22% in Italy). A business in the European Union with a validated VAT identification number is invoiced under the reverse charge, without Italian VAT; the amount paid does not change.';
 }
 
 function legalNotice(

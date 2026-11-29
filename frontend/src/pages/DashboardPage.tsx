@@ -5,6 +5,8 @@ import { useQuery } from '@tanstack/react-query';
 import { Play, RefreshCw, ArrowRight } from 'lucide-react';
 import { BarChart, Bar, XAxis, ResponsiveContainer } from 'recharts';
 import { fetchToday } from '@/api/mobile';
+import { fetchRenewalSavings } from '@/api/portfolio';
+import { queryKeys } from '@/hooks/query-keys';
 import { useDashboardStats } from '@/hooks/useDashboard';
 import { useRunPipeline } from '@/hooks/useCandidates';
 import { useAcknowledgeAlert, useAcknowledgeAllAlerts } from '@/hooks/useAlerts';
@@ -26,6 +28,10 @@ export function DashboardPage() {
   const today = useQuery({
     queryKey: ['mobile', 'today'],
     queryFn: ({ signal }) => fetchToday(signal),
+  });
+  const savings = useQuery({
+    queryKey: queryKeys.portfolio.renewalSavings(),
+    queryFn: ({ signal }) => fetchRenewalSavings(signal),
   });
 
   useEffect(() => {
@@ -184,6 +190,22 @@ export function DashboardPage() {
               </p>
             </div>
           )}
+        </CardContent>
+      </Card>
+
+      <Card data-testid="renewal-roi">
+        <CardHeader className="flex flex-row items-center justify-between gap-2">
+          <CardTitle>Renewal money avoided</CardTitle>
+          <span className="text-[11px] uppercase tracking-wide text-text-muted">Realised only</span>
+        </CardHeader>
+        <CardContent className="space-y-1">
+          <p className="text-2xl font-bold font-mono text-success">
+            €{(savings.data?.realisedAvoidedRenewalEur ?? 0).toFixed(2)}
+          </p>
+          <p className="text-sm text-text-muted" role="note">
+            {savings.data?.count ?? 0} drop{savings.data?.count === 1 ? '' : 's'} completed before
+            the renewal date and not reversed. Projected savings are never counted.
+          </p>
         </CardContent>
       </Card>
 

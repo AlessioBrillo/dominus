@@ -7,6 +7,10 @@ export interface IntrinsicSignalConfig {
 export interface CommercialSignalConfig {
   maxVolume: number;
   maxCpc: number;
+  /** Scales real retail-sales counts when NameBio RetailStats answers. */
+  maxRetailSalesCount?: number;
+  /** Scales average sale price (EUR) for the same real-data path. */
+  maxAverageSalePriceEur?: number;
   /** Enable run degradation when commercial signal has no data for many candidates. */
   degradationEnabled?: boolean;
 }
@@ -68,6 +72,8 @@ export const DEFAULT_INTRINSIC_CONFIG: IntrinsicSignalConfig = {
 export const DEFAULT_COMMERCIAL_CONFIG: CommercialSignalConfig = {
   maxVolume: 1_000_000,
   maxCpc: 50,
+  maxRetailSalesCount: 300,
+  maxAverageSalePriceEur: 10_000,
   degradationEnabled: true,
 };
 

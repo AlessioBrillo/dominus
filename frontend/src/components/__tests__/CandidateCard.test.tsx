@@ -56,11 +56,17 @@ describe('CandidateCard', () => {
     expect(onBuy).toHaveBeenCalledWith('example.com');
   });
 
-  it('shows dismiss button when onDismiss is provided', () => {
+  it('offers an accessible Pass action when onDismiss is provided', () => {
     const onDismiss = vi.fn();
     render(<CandidateCard candidate={baseCandidate} onDismiss={onDismiss} />);
-    const dismissButton = document.querySelector('button.text-text-muted');
-    expect(dismissButton).toBeTruthy();
+    const passButton = screen.getByRole('button', { name: 'Pass on example.com' });
+    fireEvent.click(passButton);
+    expect(onDismiss).toHaveBeenCalledWith('example.com');
+  });
+
+  it('disables the Pass action while a pass request is in flight', () => {
+    render(<CandidateCard candidate={baseCandidate} onDismiss={vi.fn()} dismissDisabled />);
+    expect(screen.getByRole('button', { name: 'Pass on example.com' })).toBeDisabled();
   });
 
   it('renders without score gracefully', () => {

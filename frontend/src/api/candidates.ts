@@ -29,6 +29,15 @@ export async function runPipeline(input: RunPipelineRequest): Promise<RunPipelin
   return api.post<RunPipelineResponse>('/candidates/run', input);
 }
 
+export interface PassCandidateResponse {
+  ok: boolean;
+}
+
+/** Records a first-party pass decision; it does not delete the candidate. */
+export async function passCandidate(domain: string): Promise<PassCandidateResponse> {
+  return api.post<PassCandidateResponse>(`/candidates/${encodeURIComponent(domain)}/pass`);
+}
+
 export async function fetchRuns(): Promise<PipelineRun[]> {
   const data = await api.get<{ runs: PipelineRun[] }>('/runs');
   return data.runs;
