@@ -240,14 +240,19 @@ describe('FallbackResolver', () => {
     });
   });
 
-  describe('Primary failed (throws) — fallback for non-Available', () => {
-    it('uses fallback when primary throws', async () => {
+  describe('Primary failed (throws) — fail-closed', () => {
+    it('returns Unknown when primary throws instead of delegating to a non-DNSSEC fallback', async () => {
       mockPrimary.checkAvailability.mockRejectedValue(new Error('Primary down'));
       mockPrimary.isHealthy.mockReturnValue(false); // Primary is unhealthy when it throws
 
       const result = await resolver.checkAvailability('example.com');
+      expect(result.status).toBe(DomainStatus.Unknown);
       expect(result.dnssecSource).toBe('unchecked');
-      expect(onFallbackActive).toHaveBeenCalledWith(true, 'primary failed');
+      expect(mockFallback.checkAvailability).not.toHaveBeenCalled();
+      expect(onFallbackActive).toHaveBeenCalledWith(
+        true,
+        'primary failed — no unvalidated fallback verdict',
+      );
     });
 
     it('blocks fallback for Available when primary throws', async () => {

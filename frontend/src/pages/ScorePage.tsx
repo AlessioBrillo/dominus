@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { useState } from 'react';
 import { Search, AlertTriangle, Share2 } from 'lucide-react';
-import { scoreDomain } from '@/api/score';
+import { scoreDomain, type ScoreQuery } from '@/api/score';
 import { ScoreGauge } from '@/components/ScoreGauge';
 import { PageHeader } from '@/components/PageHeader';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -16,6 +16,10 @@ export function ScorePage() {
   const [scoring, setScoring] = useState(false);
   const [result, setResult] = useState<ScoreResponse | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [isCloseout, setIsCloseout] = useState(false);
+  const [age, setAge] = useState('');
+  const [backlinks, setBacklinks] = useState('');
+  const [wayback, setWayback] = useState('');
 
   const handleScore = async () => {
     const domain = domainInput.trim();
@@ -24,7 +28,23 @@ export function ScorePage() {
     setError(null);
     setResult(null);
     try {
-      const res = await scoreDomain(domain);
+      const query: ScoreQuery = {};
+      if (isCloseout) query.closeout = true;
+      const numberOrUndefined = (value: string): number | undefined => {
+        if (value.trim() === '') return undefined;
+        const parsed = Number(value);
+        return Number.isFinite(parsed) ? parsed : undefined;
+      };
+      const parsedAge = numberOrUndefined(age);
+      const parsedBacklinks = numberOrUndefined(backlinks);
+      const parsedWayback = numberOrUndefined(wayback);
+      if (parsedAge !== undefined) query.age = parsedAge;
+      if (parsedBacklinks !== undefined) query.backlinks = parsedBacklinks;
+      if (parsedWayback !== undefined) query.wayback = parsedWayback;
+      const res =
+        Object.keys(query).length > 0
+          ? await scoreDomain(domain, query)
+          : await scoreDomain(domain);
       setResult(res);
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : 'Failed to score domain');
@@ -55,6 +75,44 @@ export function ScorePage() {
               {scoring ? 'Scoring...' : 'Score'}
             </Button>
           </div>
+          <div className="mt-4 space-y-3">
+            <label className="flex items-center gap-2 text-xs text-text-secondary">
+              <input
+                type="checkbox"
+                checked={isCloseout}
+                onChange={(event) => setIsCloseout(event.target.checked)}
+              />
+              Closeout / expired domain — include age, backlinks and archive history
+            </label>
+            {isCloseout && (
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <Input
+                  aria-label="Domain age in years"
+                  type="number"
+                  min={0}
+                  placeholder="Age (years)"
+                  value={age}
+                  onChange={(event) => setAge(event.target.value)}
+                />
+                <Input
+                  aria-label="Backlinks"
+                  type="number"
+                  min={0}
+                  placeholder="Backlinks"
+                  value={backlinks}
+                  onChange={(event) => setBacklinks(event.target.value)}
+                />
+                <Input
+                  aria-label="Wayback snapshots"
+                  type="number"
+                  min={0}
+                  placeholder="Archive snapshots"
+                  value={wayback}
+                  onChange={(event) => setWayback(event.target.value)}
+                />
+              </div>
+            )}
+          </div>
         </CardContent>
       </Card>
 
@@ -83,6 +141,63 @@ export function ScorePage() {
 
       {result && !scoring && (
         <>
+          <Card data-testid="decision-card">
+            <CardHeader>
+              <CardTitle>Decision and evidence</CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-3">
+              <div className="flex flex-wrap items-center gap-3">
+                <Badge
+                  variant={
+                    result.score.recommended && result.trademark?.verdict === 'clear'
+                      ? 'success'
+                      : 'outline'
+                  }
+                  className="text-sm px-3 py-1"
+                >
+                  {result.score.recommended && result.trademark?.verdict === 'clear'
+                    ? 'BUY'
+                    : 'PASS'}
+                </Badge>
+                <span className="text-sm text-text-secondary">
+                  Range:{' '}
+                  {result.score.valueRange?.basis === 'comps'
+                    ? `€${result.score.valueRange.lowEur} / €${result.score.valueRange.likelyEur} / €${result.score.valueRange.highEur} (low / likely / high, ${result.score.valueRange.compsCount} sales)`
+                    : `not calculable (fewer than 3 comparable sales)`}
+                </span>
+              </div>
+              <p className="text-sm text-text-muted">{result.score.rationale}</p>
+              {(result.score.missingEvidence ?? []).length > 0 && (
+                <p className="text-xs text-warning">
+                  Missing evidence: {(result.score.missingEvidence ?? []).join('; ')}
+                </p>
+              )}
+              {(result.score.comps ?? []).length > 0 && (
+                <ul className="space-y-1 text-xs text-text-secondary">
+                  {(result.score.comps ?? []).slice(0, 5).map((comp) => (
+                    <li key={`${comp.domain}-${comp.saleDate}`}>
+                      {comp.domain}: €{comp.priceEur.toFixed(0)} · {comp.saleDate} · {comp.venue} —{' '}
+                      {comp.reasons.join('; ')}
+                      {comp.sourceUrl !== undefined && (
+                        <>
+                          {' '}
+                          <a
+                            href={comp.sourceUrl}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="underline"
+                          >
+                            source
+                          </a>
+                        </>
+                      )}
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </CardContent>
+          </Card>
+
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
             <Card className="lg:col-span-1">
               <CardContent className="py-6 space-y-4">
@@ -103,14 +218,14 @@ export function ScorePage() {
               </Card>
               <Card>
                 <CardHeader>
-                  <CardTitle>Recommendation</CardTitle>
+                  <CardTitle>Score alone</CardTitle>
                 </CardHeader>
                 <CardContent>
                   <Badge
                     variant={result.score.recommended ? 'success' : 'outline'}
                     className="text-sm px-3 py-1"
                   >
-                    {result.score.recommended ? 'BUY' : 'PASS'}
+                    {result.score.recommended ? 'YES' : 'NO'}
                   </Badge>
                 </CardContent>
               </Card>

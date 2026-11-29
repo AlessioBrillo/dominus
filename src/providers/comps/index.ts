@@ -3,13 +3,17 @@ import { ProviderError } from '../../types/errors.js';
 import type { ComparableSale, CompsProvider } from './comps-provider.js';
 import { ManualCompsProvider } from './manual-comps-provider.js';
 import { NameBioProvider } from './namebio-provider.js';
-export { ManualCompsProvider, NameBioProvider };
+import { PublicReportsCompsProvider } from './public-reports-comps-provider.js';
+export { ManualCompsProvider, NameBioProvider, PublicReportsCompsProvider };
 export type { ComparableSale, CompsProvider };
 
 export interface CompsProviderConfig {
   csvFilePath: string | undefined;
   namebioApiKey: string | undefined;
   namebioEmail?: string | undefined;
+  publicCompsUrl?: string | undefined;
+  publicCompsAttribution?: string | undefined;
+  publicCompsSourceUrl?: string | undefined;
 }
 
 export function createCompsProvider(type: string, config: CompsProviderConfig): CompsProvider {
@@ -21,9 +25,15 @@ export function createCompsProvider(type: string, config: CompsProviderConfig): 
         apiKey: config.namebioApiKey,
         email: config.namebioEmail,
       });
+    case 'public-reports':
+      return new PublicReportsCompsProvider({
+        url: config.publicCompsUrl ?? '',
+        attribution: config.publicCompsAttribution ?? '',
+        sourceUrl: config.publicCompsSourceUrl ?? '',
+      });
     default:
       throw new ProviderError(
-        `Unknown comps provider type: '${type}'. Valid types: manual, namebio`,
+        `Unknown comps provider type: '${type}'. Valid types: manual, namebio, public-reports`,
         'comps',
       );
   }

@@ -8,7 +8,6 @@ import { fetchToday } from '@/api/mobile';
 import { fetchRenewalSavings } from '@/api/portfolio';
 import { queryKeys } from '@/hooks/query-keys';
 import { useDashboardStats } from '@/hooks/useDashboard';
-import { useRunPipeline } from '@/hooks/useCandidates';
 import { useAcknowledgeAlert, useAcknowledgeAllAlerts } from '@/hooks/useAlerts';
 import { getOnboardingState } from '@/api/onboarding';
 import { RunProgress } from '@/components/RunProgress';
@@ -20,7 +19,6 @@ import { useState } from 'react';
 export function DashboardPage() {
   const navigate = useNavigate();
   const { data: result, isLoading, error, refetch } = useDashboardStats();
-  const runPipeline = useRunPipeline();
   const ackAlert = useAcknowledgeAlert();
   const ackAll = useAcknowledgeAllAlerts();
   const [runId, setRunId] = useState<string | null>(null);
@@ -48,14 +46,11 @@ export function DashboardPage() {
       });
   }, [navigate]);
 
-  const startPipeline = async () => {
+  // A pipeline run needs input. The Candidates page owns the form; this
+  // dashboard button is only an on-ramp, not an empty POST.
+  const startPipeline = () => {
     setRunId(null);
-    try {
-      const result = await runPipeline.mutateAsync();
-      setRunId(result.runId);
-    } catch {
-      /* error handled by mutation */
-    }
+    navigate('/candidates');
   };
 
   if (error && !result) {
@@ -217,14 +212,8 @@ export function DashboardPage() {
           </p>
         </div>
         <div className="flex items-center gap-2">
-          <Button onClick={startPipeline} disabled={runPipeline.isPending}>
-            {runPipeline.isPending ? (
-              <span className="animate-pulse">Starting...</span>
-            ) : (
-              <>
-                <Play className="h-4 w-4" /> Run Pipeline
-              </>
-            )}
+          <Button onClick={startPipeline}>
+            <Play className="h-4 w-4" /> Run Pipeline
           </Button>
           <Button variant="outline" aria-label="Refresh dashboard" onClick={() => refetch()}>
             <RefreshCw className="h-4 w-4" aria-hidden="true" />

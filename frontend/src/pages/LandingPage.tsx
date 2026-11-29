@@ -148,6 +148,9 @@ export function LandingPage() {
   // A store build never shows a price or a purchase path (ADR-0114).
   const isPaid = status === 'cloud_paid' && !IS_STORE_BUILD;
   const isWaitlist = status === 'cloud_waitlist';
+  // A community deployment has no tenant provisioning: sending a first-time
+  // self-hoster to /signup produces a form that cannot succeed.
+  const isCommunity = status === 'community';
   const waitlistHref = legal?.waitlistUrl ?? REPOSITORY_URL;
   const waitlistLabel = legal?.waitlistUrl ? 'Join the waitlist' : 'Follow the project';
   const firstPartyWaitlist = isWaitlist && !legal?.waitlistUrl && legal?.waitlistAvailable === true;
@@ -249,6 +252,15 @@ export function LandingPage() {
                     {waitlistLabel}
                     <ArrowRight className="h-4 w-4" aria-hidden="true" />
                   </a>
+                ) : isCommunity ? (
+                  <a
+                    href={REPOSITORY_URL}
+                    rel="noreferrer"
+                    className="inline-flex items-center gap-2 rounded-lg bg-brand-700 px-4 py-2.5 text-sm font-semibold text-white hover:opacity-90"
+                  >
+                    Self-host the community edition
+                    <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                  </a>
                 ) : (
                   <Link
                     to="/signup"
@@ -285,7 +297,10 @@ export function LandingPage() {
                 </CardDescription>
               </CardHeader>
               <CardContent>
-                <LoginForm embedded signupHref={IS_STORE_BUILD || isWaitlist ? null : '/signup'} />
+                <LoginForm
+                  embedded
+                  signupHref={IS_STORE_BUILD || isWaitlist || isCommunity ? null : '/signup'}
+                />
               </CardContent>
             </Card>
           </div>

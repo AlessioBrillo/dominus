@@ -272,10 +272,12 @@ export function AdminPage() {
           <CardContent>
             <div className="text-sm font-mono">
               {data.funnel.signup} → {data.funnel.verified} → {data.funnel.firstScore} →{' '}
-              {data.funnel.portfolioImport} → {data.funnel.checkoutCompleted}
+              {data.funnel.firstReceipt ?? 0} → {data.funnel.portfolioImport} →{' '}
+              {data.funnel.firstKeepDrop ?? 0} → {data.funnel.checkoutCompleted}
             </div>
             <p className="mt-1 text-xs text-text-muted">
-              signup → verified → first score → portfolio → checkout
+              signup → verified → first score → first receipts → portfolio → first keep/drop →
+              checkout
             </p>
           </CardContent>
         </Card>

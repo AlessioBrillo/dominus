@@ -4,6 +4,8 @@ export interface ComparableSale {
   salePrice: number;
   saleDate: string;
   venue: string;
+  /** Link to the public report the sale was read from, when available. */
+  sourceUrl?: string | undefined;
 }
 
 export interface CompsProvider {
@@ -14,4 +16,12 @@ export interface CompsProvider {
    * demo fixture as market evidence.
    */
   readonly source?: string | undefined;
+  /**
+   * Set when the provider failed to answer. An unanswered source must never
+   * be reported to the score as "no comparable sales exist": the two states
+   * have different decision meaning.
+   */
+  readonly lastError?: string | undefined;
+  /** Attribution required by the source's terms, when applicable. */
+  readonly attribution?: string | undefined;
 }

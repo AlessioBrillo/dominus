@@ -36,6 +36,12 @@ export function BuyPage() {
   }
 
   const check = data?.check;
+  // A known price above the evidence-backed ceiling is a hard stop
+  // (architecture principle 4). An unknown price is not a pass.
+  const aboveBuyMax =
+    check?.registerPriceEur != null &&
+    check.suggestedBuyMax != null &&
+    check.registerPriceEur > check.suggestedBuyMax;
 
   const handleExecute = () => {
     // No approval control is offered here: the operator has not approved an
@@ -103,6 +109,18 @@ export function BuyPage() {
 
           {check && (
             <div className="space-y-6">
+              {check.registerPriceEur !== null &&
+                check.suggestedBuyMax !== null &&
+                check.registerPriceEur > check.suggestedBuyMax && (
+                  <div
+                    role="alert"
+                    className="rounded-md border border-danger/40 bg-danger/10 p-3 text-sm text-danger"
+                  >
+                    The price (€{check.registerPriceEur.toFixed(2)}) is above the advised buy max (€
+                    {check.suggestedBuyMax.toFixed(2)}). The trademark check alone is not a reason
+                    to pay more.
+                  </div>
+                )}
               <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
                 <div className="bg-bg-muted rounded-lg p-3">
                   <div className="text-xs text-text-muted uppercase tracking-wider">
@@ -190,7 +208,10 @@ export function BuyPage() {
                   onChange={(e) => setYears(Number(e.target.value))}
                   className="bg-bg-muted border border-border rounded px-2 py-1 text-sm"
                   disabled={
-                    check.available === false || check.trademarkClear === false || execute.isPending
+                    check.available === false ||
+                    check.trademarkClear === false ||
+                    aboveBuyMax ||
+                    execute.isPending
                   }
                 >
                   {[1, 2, 3, 5, 10].map((y) => (
@@ -211,7 +232,10 @@ export function BuyPage() {
                   variant="success"
                   onClick={handleExecute}
                   disabled={
-                    check.available === false || check.trademarkClear === false || execute.isPending
+                    check.available === false ||
+                    check.trademarkClear === false ||
+                    aboveBuyMax ||
+                    execute.isPending
                   }
                 >
                   {execute.isPending ? (

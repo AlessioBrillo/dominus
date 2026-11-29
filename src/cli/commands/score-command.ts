@@ -4,6 +4,7 @@ import type { ScoringEngine } from '../../scoring/scoring-engine.js';
 import type { TrademarkGate } from '../../trademark/trademark-gate.js';
 import { GateVerdict } from '../../trademark/trademark-gate.js';
 import { isValidDomain } from '../../utils/domain.js';
+import { formatDecisionText } from '../../scoring/decision-contract.js';
 
 export function registerScoreCommand(
   program: Command,
@@ -102,39 +103,17 @@ export function registerScoreCommand(
         }
 
         // The decision first (Principle 2: one question, buy or pass), then
-        // the evidence behind it.
-        process.stdout.write(`\nScore: ${domain}\n`);
-        process.stdout.write(`  Expected value:    \u20ac${result.expectedValue.toFixed(2)}\n`);
-        process.stdout.write(`  Suggested buy max: \u20ac${result.suggestedBuyMax.toFixed(2)}\n`);
+        // the evidence behind it. One serializer serves every surface.
         process.stdout.write(
-          `  List price:        \u20ac${result.suggestedListPrice.toFixed(2)}\n`,
+          '\n' +
+            formatDecisionText(result, {
+              verdict: gateVerdict,
+              sources: gateSources,
+              partial: gatePartial,
+              ...(gateMark !== undefined ? { matchedMark: gateMark } : {}),
+              ...(gateMarkSource !== undefined ? { matchSource: gateMarkSource } : {}),
+            }),
         );
-        process.stdout.write(`  Confidence:        ${(result.confidence * 100).toFixed(1)}%\n`);
-        process.stdout.write(
-          `  Recommended:       ${recommended ? 'YES' : 'NO'} (TM ${gateVerdict})\n`,
-        );
-        process.stdout.write(`\n  Trademark gate:\n`);
-        process.stdout.write(`    Verdict:   ${gateVerdict}\n`);
-        process.stdout.write(`    Sources:   ${gateSources.join(', ') || 'none'}\n`);
-        if (gateMark !== undefined) {
-          process.stdout.write(`    Mark:      ${gateMark}\n`);
-          process.stdout.write(`    Source:    ${gateMarkSource ?? 'unknown'}\n`);
-        }
-        if (gatePartial) {
-          process.stdout.write(
-            `    (partial result - one trademark source did not respond; the verdict is the clear one, not a verified one)\n`,
-          );
-        }
-        if (gateVerdict === GateVerdict.Unverified) {
-          process.stdout.write(
-            `    (unverified - no trademark source answered; a domain in this state is never recommended)\n`,
-          );
-        }
-        if (!recommended && result.recommended) {
-          process.stdout.write(
-            `    (the score alone recommends this domain; the trademark gate does not clear it)\n`,
-          );
-        }
       },
     );
 }

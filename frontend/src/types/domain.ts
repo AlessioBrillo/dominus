@@ -22,6 +22,26 @@ export interface ScoreResult {
     quality?: 'measured' | 'estimated' | 'synthetic' | 'unavailable';
     source?: string;
   }>;
+  /** Evidence-backed range: derived from comparable sales, never a multiplier. */
+  valueRange?: {
+    basis: 'comps' | 'unavailable';
+    compsCount: number;
+    lowEur: number;
+    likelyEur: number;
+    highEur: number;
+  };
+  comps?: Array<{
+    domain: string;
+    priceEur: number;
+    saleDate: string;
+    venue: string;
+    reasons: string[];
+    source: string;
+    attribution?: string;
+    sourceUrl?: string;
+  }>;
+  missingEvidence?: string[];
+  rationale?: string;
   breakdown: {
     intrinsic: { score: number; weight: number };
     commercial: { score: number; weight: number };

@@ -18,6 +18,8 @@ export interface FunnelCounts {
   signup: number;
   verified: number;
   firstScore: number;
+  firstReceipt: number;
+  firstKeepDrop: number;
   portfolioImport: number;
   checkoutCompleted: number;
 }
@@ -26,6 +28,8 @@ const FUNNEL_TYPES = [
   'signup',
   'verified',
   'first_score',
+  'first_receipt',
+  'first_keep_drop',
   'portfolio_import',
   'checkout_completed',
 ] as const;
@@ -64,7 +68,7 @@ export class EventRepository {
     // context, so the aggregate must run inside it (P1 review, PR #564).
     const rows = await runWithTenant('public', () =>
       this.db.query<{ type: string; count: number }>(
-        `SELECT type, COUNT(*) AS count FROM events WHERE type IN (?, ?, ?, ?, ?) GROUP BY type`,
+        `SELECT type, COUNT(*) AS count FROM events WHERE type IN (?, ?, ?, ?, ?, ?, ?) GROUP BY type`,
         [...FUNNEL_TYPES],
       ),
     );
@@ -73,6 +77,8 @@ export class EventRepository {
       signup: byType.get('signup') ?? 0,
       verified: byType.get('verified') ?? 0,
       firstScore: byType.get('first_score') ?? 0,
+      firstReceipt: byType.get('first_receipt') ?? 0,
+      firstKeepDrop: byType.get('first_keep_drop') ?? 0,
       portfolioImport: byType.get('portfolio_import') ?? 0,
       checkoutCompleted: byType.get('checkout_completed') ?? 0,
     };

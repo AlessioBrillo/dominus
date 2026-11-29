@@ -7,6 +7,8 @@ import {
   updateVerdict,
   removeFromPortfolio,
   updatePortfolioEntry,
+  importPortfolio,
+  type PortfolioImportRow,
   type PortfolioListResponse,
   type RescoreResponse,
   type UpdateVerdictInput,
@@ -22,6 +24,23 @@ export function usePortfolioList() {
     queryFn: fetchPortfolio,
     staleTime: 15_000,
     select: (data: PortfolioListResponse) => data.portfolio,
+  });
+}
+
+export function useImportPortfolio() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (domains: PortfolioImportRow[]) => importPortfolio(domains),
+    onSuccess: (data) => {
+      queryClient.invalidateQueries({ queryKey: queryKeys.portfolio.all });
+      toast.success(`Imported ${data.imported} domains`);
+      for (const failure of data.errors) {
+        toast.error(`${failure.domain}: ${failure.error}`);
+      }
+    },
+    onError: () => {
+      toast.error('Failed to import domains');
+    },
   });
 }
 

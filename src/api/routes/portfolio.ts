@@ -5,6 +5,8 @@ import { z } from 'zod';
 import type { PortfolioManager } from '../../portfolio/portfolio-manager.js';
 import type { OutcomeRepository } from '../../db/repositories/outcome-repository.js';
 import type { RenewalSavingsService } from '../../services/renewal-savings-service.js';
+import type { EventRepository } from '../../db/repositories/event-repository.js';
+import { getLogger } from '../../logger.js';
 import { type Verdict } from '../../types/portfolio.js';
 import { isOutcomeType } from '../../types/outcome.js';
 import { ConfigError } from '../../types/errors.js';
@@ -19,6 +21,23 @@ const portfolioInputSchema = z.object({
   renewalCost: z.number().nonnegative(),
   registrar: z.string().min(1).max(255),
   notes: z.string().optional(),
+});
+
+/**
+ * The renewal-clock import contract: only the fields the registrar actually
+ * knows are required. Missing or invalid renewal dates are refused, never
+ * invented (First Receipts).
+ */
+const portfolioImportSchema = z.object({
+  domains: z
+    .array(
+      z.object({
+        domain: z.string().min(1).max(255),
+        renewalDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/u),
+        renewalCost: z.number().nonnegative(),
+      }),
+    )
+    .min(1),
 });
 
 const outcomeInputSchema = z.object({
@@ -46,6 +65,7 @@ export function createPortfolioRouter(
   manager: PortfolioManager,
   outcomeRepo: OutcomeRepository,
   renewalSavingsService?: RenewalSavingsService,
+  eventRepo?: EventRepository,
 ): Router {
   const router = Router();
 
@@ -97,6 +117,55 @@ export function createPortfolioRouter(
     }
   });
 
+  router.post('/import', async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+    try {
+      const parsed = portfolioImportSchema.safeParse(req.body);
+      if (!parsed.success) {
+        res.status(400).json({ error: parseZodError(parsed.error) });
+        return;
+      }
+      const invalidDate = parsed.data.domains.find((item) => {
+        const date = new Date(`${item.renewalDate}T00:00:00.000Z`);
+        return Number.isNaN(date.getTime()) || date.toISOString().slice(0, 10) !== item.renewalDate;
+      });
+      if (invalidDate !== undefined) {
+        res.status(400).json({
+          error: {
+            code: 'INVALID_RENEWAL_DATE',
+            message: `Renewal date '${invalidDate.renewalDate}' is not a real calendar date`,
+            issues: [{ domain: invalidDate.domain }],
+          },
+        });
+        return;
+      }
+
+      const errors: Array<{ domain: string; error: string }> = [];
+      let imported = 0;
+      for (const item of parsed.data.domains) {
+        try {
+          await manager.add({
+            domain: item.domain,
+            tld: item.domain.split('.').at(-1) ?? '',
+            acquiredAt: new Date().toISOString().slice(0, 10),
+            renewalDate: item.renewalDate,
+            acquisitionCost: 0,
+            renewalCost: item.renewalCost,
+            registrar: 'manual',
+          });
+          imported++;
+        } catch (err: unknown) {
+          errors.push({
+            domain: item.domain,
+            error: err instanceof Error ? err.message : String(err),
+          });
+        }
+      }
+      res.status(201).json({ imported, errors });
+    } catch (err: unknown) {
+      next(err);
+    }
+  });
+
   const verdictUpdateSchema = z.object({
     verdict: z.enum(['keep', 'drop', 'reprice']),
     notes: z.string().optional(),
@@ -117,6 +186,19 @@ export function createPortfolioRouter(
           return;
         }
         await manager.updateVerdict(domain, parsed.data.verdict as Verdict, parsed.data.notes);
+        if (eventRepo !== undefined && parsed.data.verdict !== 'reprice') {
+          // The first real keep/drop decision is the activation outcome the
+          // design-partner cohort is measured on (ADR-0117).
+          try {
+            await eventRepo.recordOnce({
+              tenantId: req.tenantId ?? 'default',
+              type: 'first_keep_drop',
+              props: { domain, verdict: parsed.data.verdict },
+            });
+          } catch (err: unknown) {
+            getLogger().warn({ err }, 'Funnel event first_keep_drop could not be recorded');
+          }
+        }
         res.json({ ok: true });
       } catch (err: unknown) {
         next(err);

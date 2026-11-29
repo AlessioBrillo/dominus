@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-import { describe, it, expect, beforeEach } from 'vitest';
+import { describe, it, expect, beforeEach, vi } from 'vitest';
 import express from 'express';
 import request from 'supertest';
 import Database from 'better-sqlite3';
@@ -20,6 +20,7 @@ import { PortfolioManager } from '../../portfolio/portfolio-manager.js';
 import { RenewalSavingsService } from '../../services/renewal-savings-service.js';
 import { createPortfolioRouter } from '../routes/portfolio.js';
 import { errorHandler } from '../middleware/error-handler.js';
+import type { EventRepository } from '../../db/repositories/event-repository.js';
 
 function openTestDb(): SqliteProvider {
   const provider = new SqliteProvider(new Database(':memory:'));
@@ -29,7 +30,10 @@ function openTestDb(): SqliteProvider {
   return provider;
 }
 
-function buildApp(provider: SqliteProvider): {
+function buildApp(
+  provider: SqliteProvider,
+  eventRepo?: EventRepository,
+): {
   app: express.Express;
   outcomeRepo: OutcomeRepository;
   manager: PortfolioManager;
@@ -42,7 +46,7 @@ function buildApp(provider: SqliteProvider): {
 
   const app = express();
   app.use(express.json());
-  app.use('/api/v1/portfolio', createPortfolioRouter(manager, outcomeRepo));
+  app.use('/api/v1/portfolio', createPortfolioRouter(manager, outcomeRepo, undefined, eventRepo));
   app.use(errorHandler);
   return { app, outcomeRepo, manager };
 }
@@ -60,6 +64,40 @@ describe('Portfolio API', () => {
       const res = await request(app).get('/api/v1/portfolio');
       expect(res.status).toBe(200);
       expect(res.body).toEqual({ portfolio: [] });
+    });
+  });
+
+  describe('POST /api/v1/portfolio/import', () => {
+    it('imports registrar renewal dates without inventing them', async () => {
+      const { app } = buildApp(provider);
+      const res = await request(app)
+        .post('/api/v1/portfolio/import')
+        .send({
+          domains: [
+            { domain: 'alpha.com', renewalDate: '2027-04-12', renewalCost: 10 },
+            { domain: 'beta.io', renewalDate: '2027-09-01', renewalCost: 42 },
+          ],
+        });
+
+      expect(res.status).toBe(201);
+      expect(res.body.imported).toBe(2);
+      expect(res.body.errors).toEqual([]);
+      const listed = await request(app).get('/api/v1/portfolio');
+      expect(listed.body.portfolio).toHaveLength(2);
+      expect(JSON.stringify(listed.body.portfolio)).toContain('2027-04-12');
+    });
+
+    it('refuses an impossible renewal date instead of creating a guessed entry', async () => {
+      const { app } = buildApp(provider);
+      const res = await request(app)
+        .post('/api/v1/portfolio/import')
+        .send({
+          domains: [{ domain: 'alpha.com', renewalDate: '2027-02-31', renewalCost: 10 }],
+        });
+
+      expect(res.status).toBe(400);
+      const listed = await request(app).get('/api/v1/portfolio');
+      expect(listed.body.portfolio).toEqual([]);
     });
   });
 
@@ -136,6 +174,37 @@ describe('Portfolio API', () => {
       const res = await request(app).post('/api/v1/portfolio/verdicts');
       expect(res.status).toBe(200);
       expect(res.body).toEqual({ ok: true });
+    });
+  });
+
+  describe('PATCH /api/v1/portfolio/:domain/verdict', () => {
+    it('records the first real keep/drop decision as an activation milestone', async () => {
+      const recordOnce = vi.fn().mockResolvedValue(true);
+      const eventRepo = {
+        recordOnce,
+      } as unknown as EventRepository;
+      const { app, manager } = buildApp(provider, eventRepo);
+      await manager.add({
+        domain: 'alpha.com',
+        tld: '.com',
+        acquiredAt: '2025-01-01T00:00:00.000Z',
+        renewalDate: '2026-12-31T00:00:00.000Z',
+        acquisitionCost: 12,
+        renewalCost: 12,
+        registrar: 'namecheap',
+      });
+
+      const res = await request(app)
+        .patch('/api/v1/portfolio/alpha.com/verdict')
+        .send({ verdict: 'drop' });
+
+      expect(res.status).toBe(200);
+      expect(recordOnce).toHaveBeenCalledWith(
+        expect.objectContaining({
+          type: 'first_keep_drop',
+          props: { domain: 'alpha.com', verdict: 'drop' },
+        }),
+      );
     });
   });
 

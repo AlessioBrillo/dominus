@@ -70,7 +70,7 @@ All five stages are implemented and running. See [ADR-0003](docs/adr/0003-pipeli
 ## Scoring engine signals
 
 - **Intrinsic**: length, pronounceability, hyphens/numbers (penalty), TLD
-- **Commercial**: keyword search volume × CPC from Google Keyword Planner
+- **Commercial**: a real Keyword Planner export when supplied; otherwise attributed NameBio RetailStats retail-sale counts (not search volume or CPC)
 - **Market**: comparables from NameBio sales for similar names
 - **For expired/closeout domains**: domain age, backlinks, Wayback history.
   Wayback is fetched automatically (CDX provider); age and backlinks come from

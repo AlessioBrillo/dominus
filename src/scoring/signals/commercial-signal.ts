@@ -43,7 +43,9 @@ export async function computeCommercialScore(
   // is none. It is carried into signalStatus so a redistributed weight is
   // visible to the reader instead of being inferred from a zero score.
   const estimatedSource =
-    metricsData.source === 'fallback' || metricsData.source === 'google-suggest';
+    metricsData.source === 'fallback' ||
+    metricsData.source === 'google-suggest' ||
+    metricsData.source === 'synthetic-sample';
   const coverage =
     metricsData.covered === false || providerError !== undefined
       ? 0
@@ -100,6 +102,16 @@ export async function computeCommercialScore(
     });
   }
 
+  // The basis is a claim about what was measured. Never call a synthetic
+  // fixture or a suggestion-count estimate a Keyword Planner measurement.
+  const signalBasis = hasRetailData
+    ? 'retail-sales'
+    : metricsData.source === 'synthetic-sample'
+      ? 'synthetic'
+      : metricsData.source === 'google-suggest' || metricsData.source === 'fallback'
+        ? 'estimated'
+        : 'keyword-planner';
+
   return {
     score,
     weight,
@@ -111,7 +123,7 @@ export async function computeCommercialScore(
       cpc: metricsData.cpc,
       coverage,
       ...(metricsData.source ? { source: metricsData.source } : {}),
-      signalBasis: hasRetailData ? 'retail-sales' : 'keyword-planner',
+      signalBasis,
       ...(retailSales !== undefined ? { monthlySalesCount: retailSales } : {}),
       ...(metricsData.averageSalePriceEur !== undefined
         ? { averageSalePriceEur: metricsData.averageSalePriceEur }

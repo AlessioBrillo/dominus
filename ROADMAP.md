@@ -63,6 +63,21 @@ count, a dedicated mobile Playwright project with WCAG scans, and the
 zero-precondition [PWA operations runbook](docs/releases/pwa-launch-operations.md).
 It prepares the activation gate of ADR-0117; it does not open the stores or the
 paid tiers.
+## In the tree after v1.8.0 — "First Receipts" (untagged)
+
+The decision contract now leads with a verdict, an evidence-backed range and
+the comparable sales behind it (ADR-0118). With fewer than three real sales the
+range is explicitly "not calculable" instead of a number built from a €500
+constant. The default keyword path is no longer a synthetic fixture wearing a
+"measured" label, and comparables can come from a public sales report read at
+runtime with attribution. DNS falls back to `Unknown` when the validating
+resolver fails, never to an unvalidated `Available`. The browser can generate
+candidates from keywords or a closeout CSV, pass closeout metadata to the score,
+and import registrar renewal dates; a known price above the buy ceiling blocks
+purchase. The backtest report now counts what it excluded and measures realised
+profit. No paid tier is opened and no tag is cut: the operator prerequisites of
+ADR-0112 still apply.
+
 ## In the tree after v1.8.0 — "First Value" (untagged)
 
 The next increment turns the product from an evidence-first estimator into a

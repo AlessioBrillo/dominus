@@ -15,12 +15,16 @@ async function recordFunnelMilestone(
   repo: EventRepository | undefined,
   tenantId: string,
   domain: string,
+  hasReceipts: boolean,
 ): Promise<void> {
   if (!repo) return;
   try {
     await repo.recordOnce({ tenantId, type: 'first_score', props: { domain } });
+    if (hasReceipts) {
+      await repo.recordOnce({ tenantId, type: 'first_receipt', props: { domain } });
+    }
   } catch (err) {
-    logger.warn({ err, type: 'first_score' }, 'Funnel event could not be recorded');
+    logger.warn({ err, type: 'funnel' }, 'Funnel event could not be recorded');
   }
 }
 
@@ -88,7 +92,12 @@ export function createScoreRouter(
           trademarkBuyBlocked = true;
         }
 
-        await recordFunnelMilestone(eventRepo, req.tenantId ?? 'default', domain);
+        await recordFunnelMilestone(
+          eventRepo,
+          req.tenantId ?? 'default',
+          domain,
+          scoreResult.valueRange?.basis === 'comps',
+        );
         res.json({
           domain,
           score: { ...scoreResult, recommended: scoreResult.recommended && !trademarkBuyBlocked },

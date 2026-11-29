@@ -248,6 +248,65 @@ The \`/public\` and \`/api/health\` endpoints are unauthenticated.`,
         },
       },
     },
+    '/api/v1/portfolio/import': {
+      post: {
+        tags: ['Portfolio'],
+        summary: 'Import registrar renewal dates and costs',
+        description:
+          'Accepts domain, YYYY-MM-DD renewalDate and renewalCost. Missing or invalid dates are refused, never invented.',
+        requestBody: {
+          required: true,
+          content: {
+            'application/json': {
+              schema: {
+                type: 'object',
+                required: ['domains'],
+                properties: {
+                  domains: {
+                    type: 'array',
+                    items: {
+                      type: 'object',
+                      required: ['domain', 'renewalDate', 'renewalCost'],
+                      properties: {
+                        domain: { type: 'string' },
+                        renewalDate: { type: 'string', format: 'date' },
+                        renewalCost: { type: 'number', minimum: 0 },
+                      },
+                    },
+                  },
+                },
+              },
+            },
+          },
+        },
+        responses: {
+          '201': {
+            description: 'Import result with per-row errors',
+            content: {
+              'application/json': {
+                schema: {
+                  type: 'object',
+                  properties: {
+                    imported: { type: 'integer' },
+                    errors: {
+                      type: 'array',
+                      items: {
+                        type: 'object',
+                        properties: {
+                          domain: { type: 'string' },
+                          error: { type: 'string' },
+                        },
+                      },
+                    },
+                  },
+                },
+              },
+            },
+          },
+          '400': { $ref: '#/components/responses/ValidationError' },
+        },
+      },
+    },
     '/api/v1/portfolio/renewal-savings': {
       get: {
         tags: ['Portfolio'],

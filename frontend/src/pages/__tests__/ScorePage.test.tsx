@@ -89,4 +89,90 @@ describe('ScorePage', () => {
     fireEvent.click(screen.getByRole('button', { name: /score/i }));
     expect(scoreDomain).not.toHaveBeenCalled();
   });
+
+  it('passes closeout metadata from the form to the API', async () => {
+    vi.mocked(scoreDomain).mockResolvedValueOnce(scoreResponse as never);
+    render(<ScorePage />);
+
+    fireEvent.change(screen.getByPlaceholderText('example.com'), {
+      target: { value: 'vintagecoffee.com' },
+    });
+    fireEvent.click(screen.getByRole('checkbox'));
+    fireEvent.change(screen.getByLabelText('Domain age in years'), { target: { value: '12' } });
+    fireEvent.change(screen.getByLabelText('Backlinks'), { target: { value: '45' } });
+    fireEvent.change(screen.getByLabelText('Wayback snapshots'), { target: { value: '120' } });
+    fireEvent.click(screen.getByRole('button', { name: /score/i }));
+
+    await waitFor(() =>
+      expect(scoreDomain).toHaveBeenCalledWith('vintagecoffee.com', {
+        closeout: true,
+        age: 12,
+        backlinks: 45,
+        wayback: 120,
+      }),
+    );
+  });
+
+  it('shows the evidence-backed range and the comparable sales behind it', async () => {
+    vi.mocked(scoreDomain).mockResolvedValueOnce({
+      ...scoreResponse,
+      score: {
+        ...scoreResponse.score,
+        valueRange: {
+          basis: 'comps',
+          compsCount: 4,
+          lowEur: 200,
+          likelyEur: 500,
+          highEur: 900,
+        },
+        comps: [
+          {
+            domain: 'coffee.com',
+            priceEur: 500,
+            saleDate: '2026-01-10',
+            venue: 'Dan',
+            reasons: ['Same .com extension', 'Shares word coffee'],
+            source: 'public-reports',
+            attribution: 'Public daily sales report',
+            sourceUrl: 'https://example.org/report/1',
+          },
+        ],
+        missingEvidence: ['measured keyword volume and CPC'],
+        rationale: 'Range from 4 comparable sales; buy ceiling stays below the low end.',
+      },
+    } as never);
+    render(<ScorePage />);
+
+    fireEvent.change(screen.getByPlaceholderText('example.com'), {
+      target: { value: 'example.com' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: /score/i }));
+
+    expect(await screen.findByText(/€200 \/ €500 \/ €900/)).toBeInTheDocument();
+    expect(screen.getByText(/coffee\.com: €500/)).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'source' })).toHaveAttribute(
+      'href',
+      'https://example.org/report/1',
+    );
+    expect(
+      screen.getByText(/Missing evidence: measured keyword volume and CPC/),
+    ).toBeInTheDocument();
+  });
+
+  it('does not recommend a domain whose trademark is unverified', async () => {
+    vi.mocked(scoreDomain).mockResolvedValueOnce({
+      ...scoreResponse,
+      trademark: { verdict: 'unverified', verifiedSources: [] },
+    } as never);
+    render(<ScorePage />);
+
+    fireEvent.change(screen.getByPlaceholderText('example.com'), {
+      target: { value: 'example.com' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: /score/i }));
+
+    expect(await screen.findByText('PASS')).toBeInTheDocument();
+    expect(screen.getByText('unverified')).toBeInTheDocument();
+    expect(screen.getByText('Score alone')).toBeInTheDocument();
+  });
 });

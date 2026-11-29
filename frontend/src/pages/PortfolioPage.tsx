@@ -19,6 +19,7 @@ import {
   useUpdateVerdict,
   useRemoveFromPortfolio,
   useUpdatePortfolioEntry,
+  useImportPortfolio,
 } from '@/hooks/usePortfolio';
 import type { UpdatePortfolioEntryInput } from '@/api/portfolio';
 import { isValidIsoCalendarDate } from '@/lib/portfolio-import';
@@ -178,6 +179,76 @@ function RenewalEditor({
   );
 }
 
+/**
+ * Import on-ramps belong on the Portfolio page, not only inside onboarding.
+ * The contract is the registrar's own data: domain, renewal date, cost.
+ */
+function ImportPanel({ onClose }: { onClose: () => void }) {
+  const [csv, setCsv] = useState('');
+  const [error, setError] = useState<string | null>(null);
+  const importMutation = useImportPortfolio();
+
+  const handleImport = () => {
+    const rows = csv
+      .split(/\r?\n/u)
+      .map((line) => line.trim())
+      .filter((line) => line !== '' && !line.toLowerCase().startsWith('domain'))
+      .map((line) => {
+        const [domain = '', renewalDate = '', renewalCost = ''] = line
+          .split(',')
+          .map((cell) => cell.trim());
+        return { domain, renewalDate, renewalCost: Number(renewalCost) };
+      })
+      .filter((row) => row.domain !== '');
+
+    if (rows.length === 0) {
+      setError('Enter at least one row: domain,YYYY-MM-DD,renewalCost');
+      return;
+    }
+    if (rows.some((row) => !isValidIsoCalendarDate(row.renewalDate))) {
+      setError('Every renewal date must be a real YYYY-MM-DD date from your registrar.');
+      return;
+    }
+    if (rows.some((row) => !Number.isFinite(row.renewalCost) || row.renewalCost < 0)) {
+      setError('Every renewal cost must be a non-negative number.');
+      return;
+    }
+    setError(null);
+    importMutation.mutate(rows, { onSuccess: onClose });
+  };
+
+  return (
+    <Card>
+      <CardHeader>
+        <h3 className="text-sm font-semibold text-text-primary">Import domains</h3>
+      </CardHeader>
+      <CardContent className="space-y-3">
+        <p className="text-xs text-text-muted">
+          One row per domain: <code>domain,YYYY-MM-DD,renewalCost</code>. Missing or invalid renewal
+          dates are refused — the renewal clock is never invented.
+        </p>
+        <textarea
+          aria-label="Portfolio import CSV"
+          rows={5}
+          value={csv}
+          onChange={(event) => setCsv(event.target.value)}
+          placeholder="example.com,2027-04-12,10"
+          className="w-full rounded-md border border-border bg-bg-primary p-2 text-sm text-text-primary"
+        />
+        {error !== null && <p className="text-xs text-danger">{error}</p>}
+        <div className="flex gap-2">
+          <Button size="sm" onClick={handleImport} disabled={importMutation.isPending}>
+            {importMutation.isPending ? 'Importing...' : 'Import'}
+          </Button>
+          <Button size="sm" variant="outline" onClick={onClose}>
+            Cancel
+          </Button>
+        </div>
+      </CardContent>
+    </Card>
+  );
+}
+
 export function PortfolioPage() {
   const { data: portfolio = [], isLoading, error } = usePortfolioList();
   const rescore = useRescorePortfolio();
@@ -187,6 +258,7 @@ export function PortfolioPage() {
   const [sorting, setSorting] = useState<SortingState>([]);
   const [columnFilters, setColumnFilters] = useState<ColumnFiltersState>([]);
   const [globalFilter, setGlobalFilter] = useState('');
+  const [showImport, setShowImport] = useState(false);
   const [expandedDomain, setExpandedDomain] = useState<string | null>(null);
   const [renewalDrafts, setRenewalDrafts] = useState<Record<string, RenewalDraft>>({});
   const setRenewalDraft = useCallback((domain: string, patch: RenewalDraft): void => {
@@ -431,6 +503,13 @@ export function PortfolioPage() {
           <Button
             variant="outline"
             size="sm"
+            onClick={() => setShowImport((previous) => !previous)}
+          >
+            Import domains
+          </Button>
+          <Button
+            variant="outline"
+            size="sm"
             onClick={() => rescore.mutate()}
             disabled={rescore.isPending}
           >
@@ -451,10 +530,13 @@ export function PortfolioPage() {
 
       <CarryCostCard />
 
+      {showImport && <ImportPanel onClose={() => setShowImport(false)} />}
+
       {portfolio.length === 0 ? (
         <Card>
           <CardContent className="py-12 text-center text-sm text-text-muted">
-            No domains in portfolio. Use the CLI to add domains.
+            No domains in portfolio. Import your registrar's renewal list above to start the
+            keep/drop decision.
           </CardContent>
         </Card>
       ) : (

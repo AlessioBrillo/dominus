@@ -102,6 +102,9 @@ export function buildCompsProvider(
     csvFilePath: config.COMPS_DATA_PATH,
     namebioApiKey: config.NAMEBIO_API_KEY,
     namebioEmail: config.NAMEBIO_EMAIL,
+    publicCompsUrl: config.PUBLIC_COMPS_URL,
+    publicCompsAttribution: config.PUBLIC_COMPS_ATTRIBUTION,
+    publicCompsSourceUrl: config.PUBLIC_COMPS_SOURCE_URL,
   });
 
   const cache = CachedProvider.createJson<ComparableSale[]>(
