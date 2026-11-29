@@ -23,6 +23,13 @@ export interface SignalStatusItem {
    * rather than silent.
    */
   coverage?: number | undefined;
+  /**
+   * What the evidence actually is. A synthetic demo fixture must never be
+   * presented as a measured market signal (ADR-0115).
+   */
+  quality?: 'measured' | 'estimated' | 'synthetic' | 'unavailable' | undefined;
+  /** Provider provenance, when the provider declares it. */
+  source?: string | undefined;
 }
 
 export interface SignalOutput {

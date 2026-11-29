@@ -97,6 +97,7 @@ async function main(): Promise<void> {
     db: deps.db,
     runService: deps.runService,
     manager: deps.portfolioManager,
+    dropExecutor: deps.dropExecutor,
     engine: deps.engine,
     outcomeRepo: deps.outcomeRepo,
     config: deps.config,

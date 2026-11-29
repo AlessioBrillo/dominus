@@ -18,6 +18,7 @@ export const queryKeys = {
   portfolio: {
     all: ['portfolio'] as const,
     list: () => [...queryKeys.portfolio.all, 'list'] as const,
+    renewalSavings: () => [...queryKeys.portfolio.all, 'renewal-savings'] as const,
   },
   analytics: {
     all: ['analytics'] as const,

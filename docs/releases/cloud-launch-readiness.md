@@ -5,13 +5,18 @@ roadmap entry. It records what was verified, what is missing, and who
 decides what. It is written to be read by someone joining the effort, so it
 states facts with file paths rather than intentions.
 
-Everything below was checked against the repository on 2026-11-25, at
-v1.7.0 (the trust-boundary work of ADR-0107 shipped with v1.7.0).
+Everything below was checked against the repository at v1.7.0 (the released
+tag, on 2026-11-25; the trust-boundary work of ADR-0107 shipped with it). The v1.8.0 work described here, and the mobile Phase A records
+ADR-0114 through ADR-0117, have landed in the tree but are untagged and not
+released. The real-world gates below have not been executed: no staging apply,
+no live Stripe verification, no external audit, no published PWA.
 
-## What v1.8.0 changed in the code
+## What v1.8.0 changed in the code (landed, untagged)
 
 The launch scope is now "the first real customer" (ADR-0112): the
-real-service defects are fixed before the first staging apply.
+real-service defects are fixed before the first staging apply. These are code
+changes only; the operator prerequisites in the blockers below are still
+missing, so the fixes are not evidence of a launchable deployment.
 
 - The PostgreSQL adapter RESETs `app.tenant_id` instead of leaving the string
   `'default'` on a recycled pooled connection. Migration 0070 denies only a
@@ -47,7 +52,7 @@ follow-up ADR; the repository boundary remains the current enforcement point.
 - The backend and frontend suites are green; 19 CI jobs including a
   PostgreSQL matrix, Docker smoke, OpenAPI contract coverage and a WCAG 2.1
   AA a11y gate.
-- 108 ADR records at v1.7.0. The architecture record is genuinely current -
+- 113 ADR records in the working tree. The architecture record is genuinely current -
   `check-doc-drift` derives route/repository/handler/CLI counts from the
   source tree, so the documents cannot silently rot.
 - Fail-closed posture on the parts that matter: DNS consensus (ADR-0039,
@@ -347,7 +352,7 @@ independent second source, and are optional.
 | Ingress                      | Closed by default; the operator writes the decision down at apply time (ADR-0094)                     |
 | Plan granted on checkout     | Derived from the Stripe price id, never from the session metadata (ADR-0093)                          |
 | Release                      | The published artifact is installed and run before and after the publish (ADR-0091)                   |
-| Version                      | v1.7.0 (v1.6.0 ships with it); the Cloud launch waits for v1.8.0                                      |
+| Version                      | v1.7.0 is the released tag; v1.8.0 + mobile Phase A are implemented in the tree but untagged; the Cloud launch waits on operator prerequisites, not on more code |
 
 ## Recommended sequence
 
@@ -384,7 +389,7 @@ it is `npm run launch:check`.
    the VAT ID, and the paid terms state the 14-day withdrawal right with
    pro-rata charging under art. 57(3), without an art. 59(1)(o) waiver.
    **Left for a human**: the operator identity (`LEGAL_*`, assumed to be an
-   Italian S.r.l. with `ordinary` VAT), the fiscal position (accountant's
+   Italian registered sole trader with `ordinary` VAT, ADR-0118), the fiscal position (accountant's
    sign-off on OSS and reverse charge), the review of the texts, and the
    three Stripe verification scenarios.
 3. **Provision the infrastructure for real** — the step-by-step runbook is

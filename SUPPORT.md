@@ -25,18 +25,19 @@ offering. Here's how to get help.
 
 | Plan | Channel | First response |
 | --- | --- | --- |
-| Community (self-hosted) | GitHub Issues and Discussions | best effort, typically within 7 business days |
-| DOMINUS Cloud — Pro | Email | 1 business day |
-| DOMINUS Cloud — Team | Email + Slack | 1 business day |
-| DOMINUS Cloud — Enterprise | named address in your order form | 4 business hours for severity 1 — see the [SLA](docs/operations/sla.md) |
+| Community (self-hosted) | GitHub Issues and Discussions | best effort, no commitment |
+| DOMINUS Cloud — Pro | Email | best effort — no staffed queue yet |
+| DOMINUS Cloud — Team | Email + Slack | best effort — no staffed queue yet |
+| DOMINUS Cloud — Enterprise | named address in your order form | best effort — the figures in the draft [SLA](docs/operations/sla.md) are not in force |
 
 There is no paid support tier for the community edition, and no SLA attaches
 to it. Community support is what maintainers and users volunteer.
 
-> The response times are a commitment to a person, not to a queue. The
-> Enterprise first-response time is contractual; the Cloud tiers promise
-> what a single maintainer can actually keep. If a paid tier ever needs a
-> faster answer than the team can give, the answer is more people, not a
+> No support queue is staffed and no tier is on sale. Nothing above is a
+> contractual response time. The [SLA](docs/operations/sla.md) is a draft: its
+> figures become binding only if they are countersigned in an order form and
+> there is a queue to answer. Until then every channel is best effort. If a
+> paid tier ever needs a faster answer, the answer is more people, not a
 > smaller number in the table.
 
 ## Before Opening an Issue

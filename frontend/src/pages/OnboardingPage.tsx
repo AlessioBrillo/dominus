@@ -29,6 +29,7 @@ import { fetchUsageHistory } from '@/api/usage';
 import { createDevice, fetchPushStatus, subscribePush, type PushStatus } from '@/api/mobile';
 import { IS_STORE_BUILD, getStoredDeviceToken, storeDeviceToken } from '@/api/client';
 import { toApplicationServerKey } from '@/lib/web-push';
+import { parsePortfolioImport } from '@/lib/portfolio-import';
 import { SavingsCallout } from '@/components/SavingsCallout';
 import { ScoreGauge } from '@/components/ScoreGauge';
 import { Button } from '@/components/ui/button';
@@ -68,7 +69,16 @@ function SignalStatus({ signals }: { signals: ScoreResponse['score']['signalStat
             signal.available ? 'border-success/40 text-success' : 'border-border text-text-muted',
           )}
         >
-          {signal.name}: {signal.available ? 'available' : 'not available'}
+          {signal.name}:{' '}
+          {signal.quality === 'synthetic'
+            ? 'synthetic demo data'
+            : signal.quality === 'estimated'
+              ? 'estimated'
+              : signal.quality === 'unavailable'
+                ? 'not available'
+                : signal.available
+                  ? 'available'
+                  : 'not available'}
         </li>
       ))}
     </ul>
@@ -165,23 +175,24 @@ export function OnboardingPage() {
   }, []);
 
   const handleImport = useCallback(async () => {
-    setImportLoading(true);
     setImportError(null);
 
-    const lines = importData.domains
-      .split('\n')
-      .map((line) => line.trim())
-      .filter(Boolean);
-    const renewalCost = Number(importData.renewalCost) || 12;
-    const now = new Date().toISOString();
-    const nextYear = new Date(Date.now() + 365 * 24 * 60 * 60 * 1000).toISOString();
-    const domains: PortfolioImportDomain[] = lines.map((domain) => ({
-      domain: domain.toLowerCase(),
-      tld: domain.includes('.') ? `.${domain.split('.').pop()}` : '.com',
-      acquiredAt: now,
-      renewalDate: nextYear,
-      acquisitionCost: 0,
-      renewalCost,
+    // Refuse the import on any missing or invalid date: a guessed renewal
+    // date would silently corrupt the renewal clock and the keep/drop verdicts.
+    const parsed = parsePortfolioImport(importData.domains, importData.renewalCost);
+    if (!parsed.ok) {
+      setImportError(parsed.error);
+      return;
+    }
+
+    setImportLoading(true);
+    // The CSV has no acquisition-date column. This is the timestamp at which
+    // the user added the entries to their portfolio, not a guessed renewal
+    // date and not a claim about when the domain was originally bought.
+    const addedAt = new Date().toISOString();
+    const domains: PortfolioImportDomain[] = parsed.rows.map((row) => ({
+      ...row,
+      acquiredAt: addedAt,
       registrar: 'manual',
     }));
 
@@ -409,14 +420,14 @@ export function OnboardingPage() {
                 <Upload className="mx-auto h-10 w-10 text-brand-400" />
                 <h2 className="text-xl font-semibold text-text-primary">Import your portfolio</h2>
                 <p className="text-sm text-text-muted">
-                  Paste your domains (one per line) for a real keep/drop/reprice decision.
+                  Paste your domains and their renewal dates for a real keep/drop/reprice decision.
                 </p>
               </div>
 
               <div className="space-y-4">
                 <div>
                   <label htmlFor="import-domains" className="mb-1.5 block text-sm font-medium">
-                    Domains (one per line)
+                    Domains (one per line) — domain,YYYY-MM-DD,renewalCost
                   </label>
                   <textarea
                     id="import-domains"
@@ -424,14 +435,24 @@ export function OnboardingPage() {
                     onChange={(event) =>
                       setImportData((prev) => ({ ...prev, domains: event.target.value }))
                     }
-                    placeholder={'vintagecoffee.com\noldmaproom.net\ngreenharvest.io'}
+                    placeholder={
+                      'vintagecoffee.com,2027-04-10,18\noldmaproom.net,2027-06-01\ngreenharvest.io,2027-09-30,12'
+                    }
+                    aria-describedby="import-domains-help"
                     rows={6}
                     className="w-full resize-none rounded-lg border border-border bg-bg-elevated px-3 py-2 text-sm text-text-primary placeholder:text-text-muted focus:outline-none focus:ring-2 focus:ring-brand-500/50"
                   />
+                  <p id="import-domains-help" className="mt-1.5 text-xs text-text-muted">
+                    One domain per line: <code>domain,YYYY-MM-DD[,renewalCost]</code>. Copy the
+                    renewal date from your registrar — we never guess it, and an invalid or missing
+                    date stops the import. An optional header line (
+                    <code>domain,renewalDate,renewalCost</code>) is skipped. Acquisition cost
+                    defaults to €0 because the CSV does not include it.
+                  </p>
                 </div>
                 <div>
                   <label htmlFor="import-renewal-cost" className="mb-1.5 block text-sm font-medium">
-                    Annual renewal cost per domain (€)
+                    Default annual renewal cost per domain (€)
                   </label>
                   <input
                     id="import-renewal-cost"
@@ -441,8 +462,13 @@ export function OnboardingPage() {
                     onChange={(event) =>
                       setImportData((prev) => ({ ...prev, renewalCost: event.target.value }))
                     }
+                    aria-describedby="import-renewal-cost-help"
                     className="w-full rounded-lg border border-border bg-bg-elevated px-3 py-2 text-sm text-text-primary focus:outline-none focus:ring-2 focus:ring-brand-500/50"
                   />
+                  <p id="import-renewal-cost-help" className="mt-1.5 text-xs text-text-muted">
+                    Used only for lines without a third column. A per-domain renewal cost overrides
+                    this value.
+                  </p>
                 </div>
               </div>
 

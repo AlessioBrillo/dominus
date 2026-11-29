@@ -63,6 +63,52 @@ count, a dedicated mobile Playwright project with WCAG scans, and the
 zero-precondition [PWA operations runbook](docs/releases/pwa-launch-operations.md).
 It prepares the activation gate of ADR-0117; it does not open the stores or the
 paid tiers.
+## In the tree after v1.8.0 — "First Value" (untagged)
+
+The next increment turns the product from an evidence-first estimator into a
+renewal-decision tool. It does not add features for their own sake: the
+feature freeze lasts until twenty design partners have made a real keep/drop
+decision (ADR-0117).
+
+- **Renewal ROI, realised only** — a drop counts as avoided renewal money only
+  when it happened before the recorded renewal date and was not reversed by a
+  later renewal. `GET /api/v1/portfolio/renewal-savings` and the dashboard card
+  report that figure, never a projection.
+- **No invented renewal dates** — portfolio import accepts
+  `domain,YYYY-MM-DD,renewalCost` from the registrar and refuses a missing or
+  invalid date; the renewal date and cost are editable in the dashboard.
+- **Data health everywhere** — every score says whether a signal is
+  `measured`, `estimated`, `synthetic` or `unavailable`. The bundled comparable
+  fixture is no longer a default; a Cloud deployment refuses to boot on it
+  without an explicit rehearsal opt-in.
+- **BYOK that actually works** — the NameBio provider now speaks the current
+  Paid API (`email` + `key`, envelope with `comps` tuples). The operator owns
+  the credentials, the permission and the attribution; DOMINUS bundles no
+  third-party sales data.
+- **An honest buy/pass loop** — candidates now have a recorded Pass action,
+  and the manual registrar reports a recorded purchase rather than claiming a
+  registration it did not perform.
+- **A backup that can run** — the shipped worker and scheduler images include
+  `pg_dump`, and the backup call is awaited and no longer shells through a
+  quoted connection string.
+- **Drop verdicts can be executed** — `DropExecutor` is no longer orphaned:
+  `dominus portfolio execute-drops` runs a deliberate dry-run, and `--apply`
+  is refused unless `DROP_EXECUTION_ENABLED=true`. A per-tenant scheduler
+  job exists but is registered only after the opt-in; `DROP_EXECUTION_DRY_RUN`
+  stays true until the operator turns it off. This is how the realised-renewal
+  figure gets real outcomes without removing the human gate.
+- **A real keyword source by default** — `KEYWORD_PROVIDER=composite` uses a
+  real Keyword Planner export when present and otherwise the free NameBio
+  RetailStats endpoint (real retail-sales counts and prices, attributed).
+  Google Suggest is no longer a silent default: it fabricates volume from
+  suggestion counts and is an explicit, estimated-only opt-in.
+
+Still blocked by operator prerequisites, not by code: a canonical domain,
+SMTP, Hetzner/B2 accounts, a registered sole-trader identity, a fiscal
+position, a live Stripe test-mode scenario and the third-party audit. Paid
+mode stays off in production; a staging checkout with a test card is the
+definition of done for v1.8.0 (ADR-0112).
+
 This roadmap outlines the planned releases and their scope. Timelines are
 estimates and subject to change.
 

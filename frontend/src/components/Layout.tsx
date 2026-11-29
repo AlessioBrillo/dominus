@@ -33,6 +33,7 @@ import {
 import { useAuth } from '@/hooks/useAuth';
 import { useMe } from '@/hooks/useMe';
 import { useTheme } from '@/hooks/useTheme';
+import { useHealth } from '@/hooks/useSettings';
 import { LandingPage } from '@/pages/LandingPage';
 import { Button } from '@/components/ui/button';
 import { LegalFooter } from '@/components/LegalFooter';
@@ -88,6 +89,14 @@ export function Layout() {
   const { isAuthenticated, isLoading, logout: authLogout } = useAuth();
   const { theme, toggleTheme } = useTheme();
   const { isOperator } = useMe(isAuthenticated);
+  // The badge reports the health endpoint, never a cosmetic constant.
+  const health = useHealth();
+  const healthy = health.data?.status === 'ok';
+  const healthFailed = health.isError || (health.data !== undefined && !healthy);
+  // A failed check wins over a stale cached "ok": a green dot must never
+  // outlive the request that proved the API is reachable.
+  const healthLabel = healthFailed ? 'Disconnected' : healthy ? 'Connected' : 'Connecting';
+  const healthDot = healthFailed ? 'bg-red-500' : healthy ? 'bg-green-500' : 'bg-amber-500';
   const visibleNav = isOperator ? [...navItems, ...operatorNavItems] : navItems;
   const navigate = useNavigate();
   const { pathname } = useLocation();
@@ -197,10 +206,16 @@ export function Layout() {
           </button>
 
           <div
+            role="status"
+            aria-label={`API ${healthLabel}`}
+            title={`API ${healthLabel}`}
             className={cn('flex items-center gap-2', sidebarOpen ? 'px-3 py-1' : 'justify-center')}
           >
-            <span className="inline-block w-1.5 h-1.5 rounded-full bg-green-500 shrink-0" />
-            {sidebarOpen && <span className="text-[11px] text-text-muted">Connected</span>}
+            <span
+              aria-hidden="true"
+              className={cn('inline-block w-1.5 h-1.5 rounded-full shrink-0', healthDot)}
+            />
+            {sidebarOpen && <span className="text-[11px] text-text-muted">{healthLabel}</span>}
           </div>
 
           {sidebarOpen && (

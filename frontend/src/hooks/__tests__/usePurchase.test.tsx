@@ -69,7 +69,7 @@ describe('usePreflight', () => {
 });
 
 describe('useExecutePurchase', () => {
-  it('notifies success with the purchased domain', async () => {
+  it('notifies exactly what the backend recorded, never an invented registration', async () => {
     mockedExecute.mockResolvedValueOnce({
       success: true,
       purchase: {
@@ -85,7 +85,7 @@ describe('useExecutePurchase', () => {
     act(() => result.current.mutate({ domain: 'a.com' }));
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
     expect(executePurchase).toHaveBeenCalledWith('a.com', undefined, undefined);
-    expect(toast.success).toHaveBeenCalledWith('a.com purchased successfully');
+    expect(toast.success).toHaveBeenCalledWith('a.com recorded in portfolio');
   });
 
   it('notifies an error message when the purchase reports a failure', async () => {

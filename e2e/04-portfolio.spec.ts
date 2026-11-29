@@ -27,7 +27,9 @@ test.describe('portfolio', () => {
     const row = portfolio.locator('tr').filter({ hasText: 'keep-domain.com' });
     await expect(row.getByText('keep', { exact: true })).toBeVisible();
 
-    await row.getByRole('button').nth(1).click();
+    // The renewal cell now has inline Save buttons, so target the row menu by
+    // its accessible name instead of by position.
+    await row.getByRole('button', { name: /Verdict actions for keep-domain\.com/i }).click();
     await page.getByRole('menuitem', { name: 'Drop' }).click();
 
     await expect(row.getByText('drop', { exact: true })).toBeVisible({ timeout: 5_000 });
@@ -35,5 +37,48 @@ test.describe('portfolio', () => {
     await page.reload();
     const rowAfterReload = portfolio.locator('tr').filter({ hasText: 'keep-domain.com' });
     await expect(rowAfterReload.getByText('drop', { exact: true })).toBeVisible();
+  });
+
+  test('the renewal date and cost can be corrected inline and persist', async ({ page }) => {
+    await login(page);
+    await page.goto('/portfolio');
+
+    const portfolio = page.getByTestId('portfolio-table');
+    const row = portfolio.locator('tr').filter({ hasText: 'keep-domain.com' });
+    const dateInput = row.getByLabel(/Renewal date for keep-domain\.com/i);
+    const costInput = row.getByLabel(/Renewal cost for keep-domain\.com/i);
+
+    // Values come from the saved entry; the page never invents them. Do not
+    // assert the seed's exact date: a retry of this test may already have
+    // persisted an earlier edit into the shared E2E database.
+    await expect(dateInput).toHaveValue(/^\d{4}-\d{2}-\d{2}$/);
+    await expect(costInput).toHaveValue(/^\d+(\.\d+)?$/);
+
+    await dateInput.fill('2029-05-20');
+    const dateSaved = page.waitForResponse(
+      (response) =>
+        response.request().method() === 'PATCH' && response.url().includes('/portfolio/'),
+    );
+    await row.getByRole('button', { name: /Save date for keep-domain\.com/i }).click();
+    await dateSaved;
+    await expect(dateInput).toHaveValue('2029-05-20');
+
+    await costInput.fill('14.5');
+    const costSaved = page.waitForResponse(
+      (response) =>
+        response.request().method() === 'PATCH' && response.url().includes('/portfolio/'),
+    );
+    await row.getByRole('button', { name: /Save cost for keep-domain\.com/i }).click();
+    await costSaved;
+    await expect(costInput).toHaveValue('14.5');
+
+    await page.reload();
+    const rowAfterReload = portfolio.locator('tr').filter({ hasText: 'keep-domain.com' });
+    await expect(rowAfterReload.getByLabel(/Renewal date for keep-domain\.com/i)).toHaveValue(
+      '2029-05-20',
+    );
+    await expect(rowAfterReload.getByLabel(/Renewal cost for keep-domain\.com/i)).toHaveValue(
+      '14.5',
+    );
   });
 });

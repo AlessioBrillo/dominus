@@ -1,7 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { useMutation } from '@tanstack/react-query';
+import { toast } from 'sonner';
 import { Play } from 'lucide-react';
+import { passCandidate } from '@/api/candidates';
 import { useCandidatesList, useRunsList, useRunPipeline } from '@/hooks/useCandidates';
 import { CandidateCard } from '@/components/CandidateCard';
 import { Button } from '@/components/ui/button';
@@ -17,6 +20,32 @@ export function CandidatesPage() {
   const { data: runs = [] } = useRunsList();
   const runPipeline = useRunPipeline();
   const autoSelectedRun = useRef(false);
+  // A pass is recorded server-side but the card is removed only in this
+  // session: the server keeps the candidate for history and backtests.
+  const [passedDomains, setPassedDomains] = useState<string[]>([]);
+  const [passingDomain, setPassingDomain] = useState<string | null>(null);
+
+  const passMutation = useMutation({
+    mutationFn: (domain: string) => passCandidate(domain),
+    onMutate: (domain) => setPassingDomain(domain),
+    onSuccess: (_result, domain) => {
+      setPassedDomains((previous) =>
+        previous.includes(domain) ? previous : [...previous, domain],
+      );
+      toast.success(`Passed on ${domain}`);
+    },
+    onError: (error: Error, domain) => {
+      toast.error(error.message || `Could not pass on ${domain}`);
+    },
+    onSettled: () => setPassingDomain(null),
+  });
+
+  // A domain is submitted at most once: the card is hidden on success and the
+  // button is disabled while its request is in flight (idempotent UI).
+  const handlePass = (domain: string) => {
+    if (passingDomain !== null || passedDomains.includes(domain)) return;
+    passMutation.mutate(domain);
+  };
 
   // The candidates API requires a runId; default to the most recent run on
   // first load so the page does not error out before the user picks a tab.
@@ -30,8 +59,9 @@ export function CandidatesPage() {
     }
   }, [runs]);
 
-  const recommended = candidates.filter((c) => c.status === 'recommended');
-  const scored = candidates.filter((c) => c.status !== 'recommended');
+  const visible = candidates.filter((c) => !passedDomains.includes(c.domain));
+  const recommended = visible.filter((c) => c.status === 'recommended');
+  const scored = visible.filter((c) => c.status !== 'recommended');
 
   return (
     <div className="space-y-6">
@@ -108,6 +138,8 @@ export function CandidatesPage() {
                     key={c.domain}
                     candidate={c}
                     onBuy={(domain) => navigate(`/buy?domain=${encodeURIComponent(domain)}`)}
+                    onDismiss={handlePass}
+                    dismissDisabled={passingDomain === c.domain}
                   />
                 ))}
               </div>
@@ -121,7 +153,12 @@ export function CandidatesPage() {
               </h3>
               <div className="grid grid-cols-1 lg:grid-cols-2 xl:grid-cols-3 gap-4">
                 {scored.map((c) => (
-                  <CandidateCard key={c.domain} candidate={c} />
+                  <CandidateCard
+                    key={c.domain}
+                    candidate={c}
+                    onDismiss={handlePass}
+                    dismissDisabled={passingDomain === c.domain}
+                  />
                 ))}
               </div>
             </div>

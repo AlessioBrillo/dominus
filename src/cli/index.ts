@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { Command } from 'commander';
 import type Database from 'better-sqlite3';
 import type { PortfolioManager } from '../portfolio/portfolio-manager.js';
+import type { DropExecutor } from '../portfolio/drop-executor.js';
 import type { ScoringEngine } from '../scoring/scoring-engine.js';
 import type { TrademarkGate } from '../trademark/trademark-gate.js';
 import { buildCliSubscriptionCanceller } from './subscription-canceller.js';
@@ -75,6 +76,7 @@ export interface CreateCliOptions {
   db: Database.Database | null;
   runService: PipelineRunService;
   manager: PortfolioManager;
+  dropExecutor?: DropExecutor;
   engine: ScoringEngine;
   outcomeRepo: OutcomeRepository;
   config: Config;
@@ -270,7 +272,13 @@ function registerCommands(program: Command, options: CreateCliOptions, catalog: 
     runsRepo,
   });
   registerCandidatesCommand(program, { candidateRepo });
-  registerPortfolioCommand(program, { manager, alertEngine, alertRepo, jobQueueService });
+  registerPortfolioCommand(program, {
+    manager,
+    dropExecutor: options.dropExecutor,
+    alertEngine,
+    alertRepo,
+    jobQueueService,
+  });
   registerScoreCommand(program, engine, gate);
   registerOutcomeCommand(program, outcomeRepo);
   registerBacktestCommand(program, { db, outcomeRepo, currentWeights });

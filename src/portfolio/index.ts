@@ -3,6 +3,8 @@ export { PortfolioManager } from './portfolio-manager.js';
 export type { PortfolioSummary } from './portfolio-manager.js';
 export { computeRenewalClock, isRenewalImminent } from './renewal-clock.js';
 export { computeDropVerdict, DEFAULT_DROP_VERDICT_CONFIG } from './drop-verdict-engine.js';
+export { DropExecutor, DEFAULT_DROP_EXECUTOR_CONFIG } from './drop-executor.js';
+export type { DropExecutionResult } from './drop-executor.js';
 export type { DropVerdictResult, DropVerdictConfig, DropMethod } from './drop-verdict-engine.js';
 export { computeNpv } from './npv-calculator.js';
 export type { NpvInput, NpvResult } from './npv-calculator.js';

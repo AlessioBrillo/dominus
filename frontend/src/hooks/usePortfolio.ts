@@ -10,6 +10,7 @@ import {
   type PortfolioListResponse,
   type RescoreResponse,
   type UpdateVerdictInput,
+  type UpdatePortfolioEntryInput,
 } from '@/api/portfolio';
 import { toast } from 'sonner';
 import { queryKeys } from './query-keys';
@@ -84,15 +85,24 @@ export function useRemoveFromPortfolio() {
 export function useUpdatePortfolioEntry() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: ({
-      domain,
-      input,
-    }: {
-      domain: string;
-      input: { notes?: string; acquisitionCost?: number; renewalCost?: number };
-    }) => updatePortfolioEntry(domain, input),
+    mutationFn: ({ domain, input }: { domain: string; input: UpdatePortfolioEntryInput }) =>
+      updatePortfolioEntry(domain, input),
     onSuccess: (_data, variables) => {
-      queryClient.invalidateQueries({ queryKey: queryKeys.portfolio.all });
+      // Put the saved values straight into the cache. A refetch that replaces
+      // the row with older values makes inline editors reset mid-edit and
+      // silently persist a stale cost.
+      queryClient.setQueryData<PortfolioListResponse>(queryKeys.portfolio.list(), (old) =>
+        old === undefined
+          ? old
+          : {
+              portfolio: old.portfolio.map((entry) =>
+                entry.domain === variables.domain ? { ...entry, ...variables.input } : entry,
+              ),
+            },
+      );
+      // No invalidateQueries here: a refetch mid-edit replaces the row and
+      // makes the inline editor reset to the old value. The server accepted
+      // exactly these fields, so the cache is authoritative for this row.
       toast.success(`${variables.domain} updated`);
     },
     onError: (_err, variables) => {

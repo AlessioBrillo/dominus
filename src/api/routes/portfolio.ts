@@ -4,6 +4,7 @@ import type { Request, Response, NextFunction } from 'express';
 import { z } from 'zod';
 import type { PortfolioManager } from '../../portfolio/portfolio-manager.js';
 import type { OutcomeRepository } from '../../db/repositories/outcome-repository.js';
+import type { RenewalSavingsService } from '../../services/renewal-savings-service.js';
 import { type Verdict } from '../../types/portfolio.js';
 import { isOutcomeType } from '../../types/outcome.js';
 import { ConfigError } from '../../types/errors.js';
@@ -44,6 +45,7 @@ function parseZodError(err: z.ZodError): { code: string; message: string; issues
 export function createPortfolioRouter(
   manager: PortfolioManager,
   outcomeRepo: OutcomeRepository,
+  renewalSavingsService?: RenewalSavingsService,
 ): Router {
   const router = Router();
 
@@ -55,6 +57,31 @@ export function createPortfolioRouter(
       next(err);
     }
   });
+
+  /**
+   * Money already saved, never a projection. A missing service means the
+   * deployment has no verified outcome history yet: answer with zeros rather
+   * than a guess.
+   */
+  router.get(
+    '/renewal-savings',
+    async (_req: Request, res: Response, next: NextFunction): Promise<void> => {
+      try {
+        if (renewalSavingsService === undefined) {
+          res.json({
+            realisedAvoidedRenewalEur: 0,
+            count: 0,
+            events: [],
+            available: false,
+          });
+          return;
+        }
+        res.json({ ...(await renewalSavingsService.getRealised()), available: true });
+      } catch (err: unknown) {
+        next(err);
+      }
+    },
+  );
 
   router.post('/', async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     try {
@@ -109,6 +136,10 @@ export function createPortfolioRouter(
         const parsed = z
           .object({
             notes: z.string().optional(),
+            renewalDate: z
+              .string()
+              .regex(/^\d{4}-\d{2}-\d{2}$/, 'renewalDate must be YYYY-MM-DD')
+              .optional(),
             acquisitionCost: z.number().nonnegative().optional(),
             renewalCost: z.number().nonnegative().optional(),
           })
@@ -119,6 +150,19 @@ export function createPortfolioRouter(
         }
         if (parsed.data.notes !== undefined) {
           await manager.updateNotes(domain, parsed.data.notes);
+        }
+        if (parsed.data.renewalDate !== undefined) {
+          const date = new Date(`${parsed.data.renewalDate}T00:00:00Z`);
+          if (
+            !Number.isFinite(date.getTime()) ||
+            date.toISOString().slice(0, 10) !== parsed.data.renewalDate
+          ) {
+            res.status(400).json({
+              error: { code: 'VALIDATION_ERROR', message: 'renewalDate is not a real date' },
+            });
+            return;
+          }
+          await manager.updateRenewalDate(domain, parsed.data.renewalDate);
         }
         if (parsed.data.acquisitionCost !== undefined || parsed.data.renewalCost !== undefined) {
           await manager.updateCosts(domain, parsed.data.acquisitionCost, parsed.data.renewalCost);

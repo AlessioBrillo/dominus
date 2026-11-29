@@ -12,6 +12,14 @@ export interface KeywordMetrics {
   covered?: boolean | undefined;
   /** Which leg of a composite provider produced the metrics, when known. */
   source?: string | undefined;
+  /**
+   * Real retail-sales evidence from NameBio RetailStats. Kept separate from
+   * search volume/CPC: a sale count is not a search count, and the engine must
+   * never present one as the other.
+   */
+  monthlySalesCount?: number | undefined;
+  averageSalePriceEur?: number | undefined;
+  maxSalePriceEur?: number | undefined;
 }
 
 export interface KeywordProvider {

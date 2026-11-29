@@ -8,7 +8,7 @@ import {
 } from '@/hooks/useBilling';
 import { useState } from 'react';
 import { useLegalContent } from '@/hooks/useLegalContent';
-import type { BillingInterval, BillingPlan } from '@/api/billing';
+import type { BillingPlan } from '@/api/billing';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -23,53 +23,18 @@ const PLAN_LABELS: Record<string, string> = {
   enterprise: 'Enterprise',
 };
 
-const PLAN_NET_EUR: Record<BillingPlan, { month: number; year: number }> = {
-  pro: { month: 29, year: 290 },
-  team: { month: 79, year: 790 },
-  enterprise: { month: 0, year: 0 },
-};
-
-type VatRegime = 'ordinary' | 'forfettario' | 'none';
-
-function planUnit(interval: BillingInterval): string {
-  return interval === 'month' ? 'mo' : 'yr';
-}
-
-/** The displayed price follows the operator's configured VAT regime. */
-function planPrice(plan: BillingPlan, interval: BillingInterval, regime: VatRegime): string {
-  if (plan === 'enterprise') return 'Custom';
-  const net = PLAN_NET_EUR[plan][interval];
-  return `€${regime === 'ordinary' ? (net * 1.22).toFixed(2) : net}/${planUnit(interval)}`;
-}
-
-function planNote(
-  plan: BillingPlan,
-  interval: BillingInterval,
-  regime: VatRegime,
-): string | undefined {
-  if (plan === 'enterprise') return undefined;
-  if (regime === 'ordinary') {
-    return `€${PLAN_NET_EUR[plan][interval]}/${planUnit(interval)} + VAT for business`;
-  }
-  return regime === 'forfettario' ? 'VAT not applicable (flat-rate regime)' : 'VAT not charged';
-}
-
-function vatExplainer(regime: VatRegime): string {
-  if (regime === 'ordinary') {
-    return 'Prices include VAT; the rate for your country of residence is applied before payment. Business customers need a valid VAT identification number for the reverse charge.';
-  }
-  if (regime === 'forfettario') {
-    return 'The operator applies the Italian flat-rate regime: prices are outside the scope of VAT.';
-  }
-  return 'The operator is not subject to VAT: prices are shown as the total payable.';
-}
+/**
+ * One hosted self-service plan (ADR-0111). The published figure is the total
+ * payable — VAT included where applicable — and never a net figure plus VAT.
+ */
+const PRO_PRICE_LABEL = '€29/mo';
 
 const PLAN_FEATURES: Record<BillingPlan, string[]> = {
   pro: [
-    '500 candidates/month',
-    '250 domains tracked',
+    '500 candidates scored per month',
+    '500 domains tracked',
     '3 people, 5 machine keys',
-    'Priority support',
+    'Email support',
   ],
   team: [
     '2,500 candidates/month',
@@ -91,12 +56,10 @@ const STATUS_VARIANTS: Record<string, 'success' | 'warning' | 'danger' | 'defaul
 export function BillingPage() {
   const { data, isLoading } = useSubscription();
   const { data: legal } = useLegalContent();
-  const vatRegime: VatRegime = legal?.identity.vatRegime ?? 'ordinary';
   const checkoutMutation = useCreateCheckoutSession();
   const portalMutation = useCreatePortalSession();
   const changeMutation = useChangeSubscription();
   const cancelMutation = useCancelSubscription();
-  const [interval, setInterval] = useState<BillingInterval>('month');
 
   // The contract is formed in the app, before Stripe. A checkout is never
   // opened until the customer has accepted a specific version of the terms,
@@ -158,12 +121,12 @@ export function BillingPage() {
     };
     try {
       if (hasSubscription) {
-        changeMutation.mutate({ plan: pendingPlan, interval, contract });
+        changeMutation.mutate({ plan: pendingPlan, interval: 'month', contract });
       } else {
         const baseUrl = `${window.location.protocol}//${window.location.host}`;
         checkoutMutation.mutate({
           plan: pendingPlan,
-          interval,
+          interval: 'month',
           successUrl: `${baseUrl}/billing`,
           cancelUrl: `${baseUrl}/billing`,
           contract,
@@ -385,27 +348,10 @@ export function BillingPage() {
       {isStripeConfigured && (
         <Card>
           <CardHeader>
-            <div className="flex items-center justify-between">
-              <div>
-                <CardTitle>Plans</CardTitle>
-                <CardDescription>Choose a plan that fits your needs</CardDescription>
-              </div>
-              <div className="flex rounded-lg border border-border overflow-hidden">
-                {(['month', 'year'] as BillingInterval[]).map((iv) => (
-                  <button
-                    key={iv}
-                    onClick={() => setInterval(iv)}
-                    className={`px-3 py-1.5 text-sm font-medium capitalize ${
-                      interval === iv
-                        ? 'bg-brand-500 text-white'
-                        : 'bg-bg-elevated text-text-muted hover:text-text-primary'
-                    }`}
-                  >
-                    {iv === 'year' ? 'Yearly' : 'Monthly'}
-                  </button>
-                ))}
-              </div>
-            </div>
+            <CardTitle>Plans</CardTitle>
+            <CardDescription>
+              One hosted self-service plan — €29 per month, VAT included where applicable
+            </CardDescription>
           </CardHeader>
           <CardContent>
             <div className="grid gap-4 sm:grid-cols-2">
@@ -414,24 +360,24 @@ export function BillingPage() {
                 price="Free"
                 features={[
                   // Cloud Free limits from src/types/team.ts (TEAM_PLAN_LIMITS.free).
+                  '25 candidates scored per month',
+                  '5 domains tracked',
                   '1 seat, 1 machine key',
-                  '50 candidates scored per month',
-                  '25 domains tracked',
                   'Managed hosting',
                 ]}
                 current={subscription?.plan === 'free'}
               />
+              {/* Team and Enterprise are arranged by agreement, not sold here (ADR-0111). */}
               {plans
-                .filter((p) => p.available)
+                .filter((plan) => plan.available && plan.id === 'pro')
                 .map((plan) => (
                   <PlanCard
                     key={plan.id}
                     name={PLAN_LABELS[plan.id] ?? plan.id}
-                    price={planPrice(plan.id as BillingPlan, interval, vatRegime)}
-                    netPrice={planNote(plan.id as BillingPlan, interval, vatRegime)}
+                    price={PRO_PRICE_LABEL}
                     features={PLAN_FEATURES[plan.id]}
                     current={subscription?.plan === plan.id}
-                    highlighted={plan.id === 'pro'}
+                    highlighted
                     onUpgrade={
                       subscription?.plan === plan.id
                         ? undefined
@@ -445,7 +391,8 @@ export function BillingPage() {
                 ))}
             </div>
             <p className="mt-4 text-xs text-text-muted">
-              {vatExplainer(vatRegime)} The total payable is shown before payment.
+              €29 per month is the total payable — VAT included where applicable. A validated
+              business VAT ID moves the invoice to reverse charge without changing the amount paid.
             </p>
           </CardContent>
         </Card>
@@ -457,7 +404,6 @@ export function BillingPage() {
 function PlanCard({
   name,
   price,
-  netPrice,
   features,
   current,
   highlighted,
@@ -467,7 +413,6 @@ function PlanCard({
 }: {
   name: string;
   price: string;
-  netPrice?: string;
   features: string[];
   current?: boolean;
   highlighted?: boolean;
@@ -483,7 +428,6 @@ function PlanCard({
     >
       <h3 className="font-semibold text-text-primary">{name}</h3>
       <p className="text-2xl font-bold text-text-primary mt-1">{price}</p>
-      {netPrice && <p className="text-xs text-text-muted">{netPrice}</p>}
       <ul className="mt-3 space-y-1.5">
         {features.map((f) => (
           <li key={f} className="text-sm text-text-muted flex items-center gap-2">

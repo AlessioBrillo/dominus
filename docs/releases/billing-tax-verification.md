@@ -106,9 +106,11 @@ The code computes and collects the tax. It does not file anything:
 
 - the **OSS return** (periodic EU B2C sales) and the domestic VAT return;
 - the invoice series and the wording of the reverse-charge mention;
-- the choice of tax regime for the operator (sole trader with the flat-rate
-  regime, S.r.l., ordinary) and its consequences for the registered address,
-  the social-security contributions and the prices published;
+- the confirmation of the chosen posture for the operator (registered sole
+  trader under the ordinary VAT regime, ADR-0113 and ADR-0118) and its
+  consequences for the registered address, the social-security contributions
+  and the prices published; a change of operator form needs a new ADR, not a
+  config edit;
 - the data processing agreement (GDPR art. 28) with Stripe, the identity
   provider, the backup provider and the SMTP provider.
 

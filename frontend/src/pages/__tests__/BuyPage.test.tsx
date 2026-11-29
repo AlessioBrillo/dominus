@@ -145,10 +145,11 @@ describe('BuyPage', () => {
     });
   });
 
-  it('shows the purchase complete screen after a successful execution', async () => {
+  it('records a manual purchase without claiming a registration happened', async () => {
     vi.mocked(preflightPurchase).mockResolvedValueOnce(availableCheck);
     vi.mocked(executePurchase).mockResolvedValueOnce({
       success: true,
+      message: 'Manual purchase recorded in portfolio.',
       purchase: {
         domain: 'example.com',
         registrar: 'manual',
@@ -166,12 +167,29 @@ describe('BuyPage', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Purchase example.com' }));
 
     await waitFor(() => {
-      expect(screen.getByText('Purchase Complete')).toBeInTheDocument();
+      expect(screen.getByText('Purchase Recorded')).toBeInTheDocument();
     });
 
+    expect(executePurchase).toHaveBeenCalledWith('example.com', 1, false);
     expect(
-      screen.getByText((content) => content === 'Purchased for €12.50 via manual'),
+      screen.getByText('Manual purchase recorded. Complete the registration at your registrar.'),
     ).toBeInTheDocument();
+    expect(screen.queryByText(/Purchased for/)).not.toBeInTheDocument();
+  });
+
+  it('never claims operator approval for an external purchase', async () => {
+    vi.mocked(preflightPurchase).mockResolvedValueOnce({
+      check: { ...availableCheck.check, operatorApprovalRequired: true },
+    });
+    vi.mocked(executePurchase).mockResolvedValueOnce({ success: false, error: 'not approved' });
+    renderPage();
+
+    await waitFor(() => {
+      expect(screen.getByText('Approval Required')).toBeInTheDocument();
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Purchase example.com' }));
+
+    await waitFor(() => expect(executePurchase).toHaveBeenCalledWith('example.com', 1, false));
   });
 
   it('shows an error message when execution fails', async () => {

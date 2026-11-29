@@ -36,7 +36,9 @@ export function useExecutePurchase() {
       if (result.success) {
         queryClient.invalidateQueries({ queryKey: queryKeys.portfolio.all });
         queryClient.invalidateQueries({ queryKey: queryKeys.candidates.all });
-        toast.success(`${result.purchase?.domain} purchased successfully`);
+        toast.success(
+          result.message ?? `${result.purchase?.domain ?? 'Domain'} recorded in portfolio`,
+        );
       } else {
         toast.error(result.message ?? result.error ?? 'Purchase failed');
       }

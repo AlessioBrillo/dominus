@@ -353,6 +353,22 @@ describe('PurchaseService', () => {
       await expect(svc.execute('example.com', 1, true)).rejects.toThrow(PurchaseTrademarkError);
     });
 
+    it('reports an unverified trademark as unverified, not as a match', async () => {
+      const reg = createMockRegistrar();
+      reg.checkPrice.mockResolvedValue([makePriceCheck()]);
+      const gate = createMockGate();
+      gate.check.mockResolvedValue({ verdict: GateVerdict.Unverified });
+      const svc = new PurchaseService({
+        registrar: reg,
+        portfolioManager: createMockPortfolioManager(),
+        outcomeRepo: createMockOutcomeRepo(),
+        gate,
+        autoApproval: AutoApprovalPolicy.Always,
+      });
+
+      await expect(svc.execute('example.com', 1, true)).rejects.toThrow(/verdict: unverified/);
+    });
+
     it('passes expectedPriceEur to registrar purchase', async () => {
       const reg = createMockRegistrar();
       reg.checkPrice.mockResolvedValue([makePriceCheck({ registerPriceEur: 9.77 })]);

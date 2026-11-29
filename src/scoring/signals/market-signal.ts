@@ -107,7 +107,12 @@ export async function computeMarketScore(
     weight,
     dataAvailable: true,
     providerError,
-    details: { comparables: sales.length, medianSalePrice: median, dataDensity },
+    details: {
+      comparables: sales.length,
+      medianSalePrice: median,
+      dataDensity,
+      ...(provider.source !== undefined ? { source: provider.source } : {}),
+    },
     medianSalePrice: median,
     comparables: sales.length,
     dataDensity,

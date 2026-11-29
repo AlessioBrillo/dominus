@@ -51,6 +51,17 @@ The \`/public\` and \`/api/health\` endpoints are unauthenticated.`,
         },
       },
     },
+    '/api/v1/candidates/{domain}/pass': {
+      post: {
+        tags: ['Candidates'],
+        summary: 'Record a pass decision for a candidate',
+        parameters: [{ name: 'domain', in: 'path', required: true, schema: { type: 'string' } }],
+        responses: {
+          '200': { description: 'Pass decision recorded' },
+          '400': { $ref: '#/components/responses/ValidationError' },
+        },
+      },
+    },
     '/api/v1/candidates/run': {
       post: {
         tags: ['Candidates'],
@@ -234,6 +245,43 @@ The \`/public\` and \`/api/health\` endpoints are unauthenticated.`,
         responses: {
           '201': { description: 'Portfolio entry created' },
           '400': { $ref: '#/components/responses/ValidationError' },
+        },
+      },
+    },
+    '/api/v1/portfolio/renewal-savings': {
+      get: {
+        tags: ['Portfolio'],
+        summary: 'Renewal money actually avoided (never projected)',
+        description:
+          'Counts a drop only when it happened before the recorded renewal date and was not reversed by a later renewal.',
+        responses: {
+          '200': {
+            description: 'Realised savings summary',
+            content: {
+              'application/json': {
+                schema: {
+                  type: 'object',
+                  properties: {
+                    realisedAvoidedRenewalEur: { type: 'number' },
+                    count: { type: 'integer' },
+                    available: { type: 'boolean' },
+                    events: {
+                      type: 'array',
+                      items: {
+                        type: 'object',
+                        properties: {
+                          domain: { type: 'string' },
+                          occurredAt: { type: 'string' },
+                          renewalDate: { type: 'string' },
+                          amountEur: { type: 'number' },
+                        },
+                      },
+                    },
+                  },
+                },
+              },
+            },
+          },
         },
       },
     },

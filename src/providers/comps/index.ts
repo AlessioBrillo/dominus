@@ -9,6 +9,7 @@ export type { ComparableSale, CompsProvider };
 export interface CompsProviderConfig {
   csvFilePath: string | undefined;
   namebioApiKey: string | undefined;
+  namebioEmail?: string | undefined;
 }
 
 export function createCompsProvider(type: string, config: CompsProviderConfig): CompsProvider {
@@ -16,7 +17,10 @@ export function createCompsProvider(type: string, config: CompsProviderConfig): 
     case 'manual':
       return new ManualCompsProvider(config.csvFilePath);
     case 'namebio':
-      return new NameBioProvider({ apiKey: config.namebioApiKey });
+      return new NameBioProvider({
+        apiKey: config.namebioApiKey,
+        email: config.namebioEmail,
+      });
     default:
       throw new ProviderError(
         `Unknown comps provider type: '${type}'. Valid types: manual, namebio`,

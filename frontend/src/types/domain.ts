@@ -19,6 +19,8 @@ export interface ScoreResult {
     coverage?: number;
     dataDensity?: number;
     error?: string;
+    quality?: 'measured' | 'estimated' | 'synthetic' | 'unavailable';
+    source?: string;
   }>;
   breakdown: {
     intrinsic: { score: number; weight: number };

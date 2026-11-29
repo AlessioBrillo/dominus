@@ -33,8 +33,9 @@ decisions (superseded by ADR-0026, ADR-0027 for the SaaS era).
 | **CLI**            | Commander (23 commands)                                        |
 | **API**            | Express REST (37 route modules)                                |
 | **Frontend**       | React 19 + Vite 8 + Tailwind CSS 4 + Recharts + TanStack Table |
+| **Mobile**         | Mobile-first PWA (Phase A); Capacitor shell only after evidence (ADR-0114, ADR-0117) |
 | **Trademark**      | USPTO public API (no key) + EUIPO OAuth2                       |
-| **Infrastructure** | Docker, Docker Compose, Terraform (Hetzner), GitHub Actions    |
+| **Infrastructure** | Docker, Docker Compose, Terraform (Hetzner); GitHub Actions is a billing-blocked mirror, not the gate |
 
 See [ADR-0001](docs/adr/0001-project-architecture.md) for the original rationale
 behind the technology choices. ADR-0025 through ADR-0028 document the SaaS
@@ -125,10 +126,13 @@ and a real staging deployment ([first-apply.md](docs/deployment/first-apply.md))
 Before it: the verified install channel, the legal surface, the
 data-subject rights and a release state checked against the world. v1.0.0
 introduced the DOMINUS Cloud MVP.
-Next: v1.8.0 (billing typed against the real Stripe SDK, fail-closed
-isolation, an honest availability and trademark engine, an infrastructure
-that can be applied), then the first staging apply, the audit, and the
-fiscal position.
+v1.8.0 is implemented in the tree but not tagged; it carries the billing typed
+against the real Stripe SDK, fail-closed isolation, an honest availability and
+trademark engine, and an infrastructure that can be applied. The mobile Phase A
+PWA work (ADR-0114 through ADR-0117) is in the same untagged tree. None of it is
+released. Its real-world gates are blocked by missing operator prerequisites:
+a domain, SMTP, Hetzner/B2 accounts, a legal identity and the third-party audit.
+Code landing is not a staging apply, an audit or a fiscal position.
 See the [ADR series](docs/adr/README.md) for the full architecture documentation,
 and [ROADMAP.md](ROADMAP.md) for planned releases.
 
@@ -179,11 +183,14 @@ Resolved design decisions:
 8. **Database abstraction**: SQLite for community, PostgreSQL for cloud.
    See [ADR-0027](docs/adr/0027-saas-architecture-multi-tenant.md).
 
-Providers default to free/manual data: `KeywordProvider` reads an optional
-local file (`KEYWORD_DATA_PATH`) or uses Google Suggest; `CompsProvider` reads
-an optional local file (`COMPS_DATA_PATH`). Google Ads (keywords) and NameBio
-(comparables) are optional API implementations. Adding a provider means one new
-implementation file — no core logic changes. Providers that cannot be verified
+Providers default to free/real data: `KeywordProvider` is composite — a real
+Keyword Planner export (`KEYWORD_DATA_PATH`) when present, otherwise the free
+NameBio RetailStats endpoint (real retail-sales counts, attributed). Google
+Suggest is an explicit, estimated-only opt-in, never the default.
+`CompsProvider` reads an optional local file (`COMPS_DATA_PATH`); the bundled
+sample is synthetic demo data and is refused in Cloud mode without an opt-in.
+NameBio BYOK and Google Ads are optional implementations. Adding a provider
+means one new implementation file — no core logic changes. Providers that cannot be verified
 against the real service are not shipped (see
 [ADR-0082](docs/adr/0082-removal-of-unimplemented-features.md)).
 See [ADR-0004](docs/adr/0004-provider-abstraction-pattern.md).
@@ -205,14 +212,16 @@ is absent, and it is not part of the merge gate.
   bind mount makes every Node start inside the container take ~30 s: the
   `frontend` step (Vitest workers time out) does not pass there, so run the
   same commands natively (`npm --prefix frontend test`) and say so in the PR.
-- **The local gate (`npm run gate`)** runs typecheck → build →
-  db:sync:check → lint → format:check → check:migration-compat →
-  check:sql-portability → notices:check → adr:index:check →
-  check:pack → release:verify --pack → test:installers →
-  check:doc-drift → check:release-consistency → **check:quickstart** →
-  check:workflows → check:legal-placeholders → backend tests with coverage →
-  frontend typecheck/lint/test-with-coverage/build → the end-to-end smoke
-  gate (`npm run test:e2e:smoke`).
+- **The local gate (`npm run gate`)** runs the `scripts.gate` sequence in
+  `package.json`, in this exact order: typecheck → build:frontend → build →
+  test:artifact → db:sync:check → lint → format:check →
+  check:migration-compat → check:sql-portability → notices:check →
+  adr:index:check → check:pack → release:verify --pack → test:installers →
+  check:doc-drift → check:version-consistency → check:release-consistency →
+  **check:quickstart** → check:workflows → check:legal-placeholders →
+  check:public-claims → check:cla → backend tests with coverage
+  (`npm test -- --coverage`) → frontend typecheck → frontend lint → frontend
+  tests with coverage → the end-to-end smoke gate (`npm run test:e2e:smoke`).
 - **The quickstart gate:** `npm run check:quickstart` runs the command the
   README advertises, in a throwaway directory, and asserts the contract a
   reader is entitled to: exit 0, no log lines on stdout, the five numbers,

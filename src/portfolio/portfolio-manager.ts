@@ -114,6 +114,10 @@ export class PortfolioManager {
     await this.repo.updateNotes(domain, notes);
   }
 
+  async updateRenewalDate(domain: string, renewalDate: string): Promise<void> {
+    await this.repo.updateRenewalDate(domain, renewalDate);
+  }
+
   async remove(domain: string): Promise<void> {
     await this.repo.delete(domain);
   }

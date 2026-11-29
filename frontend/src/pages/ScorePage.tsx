@@ -172,10 +172,35 @@ export function ScorePage() {
                         : 'border-border text-text-muted'
                     }`}
                   >
-                    {signal.name}: {signal.available ? 'available' : 'not available'}
+                    {signal.name}:{' '}
+                    {signal.quality === 'synthetic'
+                      ? 'synthetic demo data'
+                      : signal.quality === 'estimated'
+                        ? 'estimated'
+                        : signal.quality === 'unavailable'
+                          ? 'not available'
+                          : signal.available
+                            ? 'available'
+                            : 'not available'}
                   </li>
                 ))}
               </ul>
+              {(result.score.signalStatus ?? []).some(
+                (signal) => signal.source === 'namebio-retailstats',
+              ) && (
+                <p className="text-xs text-text-muted" role="note">
+                  Commercial demand from retail sales:{' '}
+                  <a
+                    href="https://namebio.com"
+                    target="_blank"
+                    rel="noreferrer"
+                    className="underline"
+                  >
+                    NameBio RetailStats
+                  </a>
+                  . Sale counts are not search volume.
+                </p>
+              )}
             </CardContent>
           </Card>
 

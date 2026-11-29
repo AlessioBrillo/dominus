@@ -8,4 +8,10 @@ export interface ComparableSale {
 
 export interface CompsProvider {
   getSales(term: string, signal?: AbortSignal): Promise<ComparableSale[]>;
+  /**
+   * Where the sales came from. Surfaced in `signalStatus` so a score can say
+   * "measured", "estimated" or "synthetic" instead of silently treating a
+   * demo fixture as market evidence.
+   */
+  readonly source?: string | undefined;
 }

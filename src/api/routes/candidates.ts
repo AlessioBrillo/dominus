@@ -4,7 +4,10 @@ import type { Request, Response, NextFunction } from 'express';
 import { z } from 'zod';
 import type { PipelineRunService } from '../../app/pipeline-run-service.js';
 import type { CandidateRepository } from '../../db/repositories/candidate-repository.js';
+import type { DatabaseProvider } from '../../db/provider/interface.js';
 import type { CloseoutEntry } from '../../types/candidate.js';
+import { isValidDomain } from '../../utils/domain.js';
+import { getRouteParam } from '../route-utils.js';
 import { validate } from '../middleware/validate.js';
 
 const runBodySchema = z.object({
@@ -26,6 +29,7 @@ const runBodySchema = z.object({
 export function createCandidatesRouter(
   runService: PipelineRunService,
   candidateRepo: CandidateRepository,
+  db?: DatabaseProvider,
 ): Router {
   const router = Router();
 
@@ -66,6 +70,38 @@ export function createCandidatesRouter(
           totalDurationMs: result.totalDurationMs,
           persistence: result.persistence,
         });
+      } catch (err: unknown) {
+        next(err);
+      }
+    },
+  );
+
+  /**
+   * The 'pass' half of the buy/pass decision. It is a first-party event, not
+   * a portfolio mutation: a passed candidate is still available, we simply
+   * decided not to act on it. Telemetry is best-effort only when the
+   * deployment has no database wired; in the application it is an INSERT
+   * inside the tenant context.
+   */
+  router.post(
+    '/:domain/pass',
+    async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+      try {
+        const domain = getRouteParam(req, 'domain');
+        if (domain === undefined || !isValidDomain(domain)) {
+          res.status(400).json({
+            error: { code: 'INVALID_DOMAIN', message: 'a valid domain is required' },
+          });
+          return;
+        }
+        if (db !== undefined) {
+          await db.exec('INSERT INTO events (tenant_id, type, props) VALUES (?, ?, ?)', [
+            req.tenantId ?? 'default',
+            'candidate_passed',
+            JSON.stringify({ domain }),
+          ]);
+        }
+        res.json({ ok: true, domain });
       } catch (err: unknown) {
         next(err);
       }

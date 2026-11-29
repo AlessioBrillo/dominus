@@ -122,7 +122,7 @@ Diagrams: [pipeline architecture](diagrams/pipeline-architecture.md),
 - [Configuration reference](customization/configuration.md) — every
   environment variable, its default and its consequence
 - [Data sources](data-sources.md) — which provider is free, which needs a
-  key, which is Google Suggest or a local file
+  key, which is a real measurement, an estimate or a synthetic demo fixture
 - [Trademark checklist](trademark-checklist.md) — what the gate checks and
   what it cannot
 

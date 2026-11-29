@@ -79,6 +79,11 @@ export function createOnboardingRouter(
   trademarkGate: TrademarkGate | undefined,
   portfolioManager: PortfolioManager,
   eventRepo?: EventRepository,
+  /**
+   * Engine for the synthetic sample run. It must use local providers: a
+   * demo must never wait on a rate-limited third-party API (ADR-0115).
+   */
+  sampleEngine: ScoringEngine = engine,
 ): Router {
   const router = Router();
 
@@ -89,7 +94,7 @@ export function createOnboardingRouter(
         const tid = req.tenantId ?? 'default';
         const results = await Promise.all(
           SAMPLE_DOMAINS.map(async (d) => {
-            const score = await engine.score({
+            const score = await sampleEngine.score({
               domain: d.domain,
               tld: d.tld,
               sld: d.sld,

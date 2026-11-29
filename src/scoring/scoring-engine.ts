@@ -18,6 +18,30 @@ import { DEFAULT_SCORING_CONFIG } from './scoring-config.js';
 import { resolveEffectiveWeights, computeEffectiveThresholds } from './weights-loader.js';
 import type { MetricsCollector } from '../app/metrics-collector.js';
 
+/**
+ * Turns provider provenance into a plain-language evidence class. A synthetic
+ * fixture is never "measured", and a suggestion-count estimate is never
+ * presented as a Keyword Planner measurement.
+ */
+function signalQuality(
+  available: boolean,
+  source: string | undefined,
+  coverage: number | undefined,
+): SignalStatusItem['quality'] {
+  if (!available) return 'unavailable';
+  if (source === 'synthetic-sample') return 'synthetic';
+  if (source === 'google-suggest' || source === 'fallback') return 'estimated';
+  if (coverage !== undefined && coverage < 1) return 'estimated';
+  // Unknown provenance is not proof of measurement.
+  if (source === undefined) return 'estimated';
+  return 'measured';
+}
+
+function providerSource(details: Record<string, unknown>): string | undefined {
+  const source = details['source'];
+  return typeof source === 'string' ? source : undefined;
+}
+
 export class ScoringEngine {
   #weights: ScoringWeights;
   #tldBonuses: Record<string, number>;
@@ -129,6 +153,11 @@ export class ScoringEngine {
       market.score * densityAdjustedWeights.market +
       expiry.score * densityAdjustedWeights.expiry;
 
+    const commercialSource = providerSource(commercial.details);
+    const commercialCoverage =
+      typeof commercial.details.coverage === 'number' ? commercial.details.coverage : undefined;
+    const marketSource = providerSource(market.details);
+
     const signalStatus: SignalStatusItem[] = [
       { name: 'intrinsic', available: true },
       {
@@ -138,12 +167,16 @@ export class ScoringEngine {
         ...(typeof commercial.details.coverage === 'number'
           ? { coverage: commercial.details.coverage }
           : {}),
+        ...(commercialSource !== undefined ? { source: commercialSource } : {}),
+        quality: signalQuality(hasCommercialData, commercialSource, commercialCoverage),
       },
       {
         name: 'market',
         available: hasMarketData,
         ...(market.providerError ? { error: market.providerError } : {}),
         ...(hasMarketData ? { dataDensity: market.dataDensity } : {}),
+        ...(marketSource !== undefined ? { source: marketSource } : {}),
+        quality: signalQuality(hasMarketData, marketSource, undefined),
       },
       {
         name: 'expiry',

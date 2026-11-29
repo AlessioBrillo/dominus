@@ -124,9 +124,7 @@ function ok(message) {
 }
 
 if (!existsSync(cli)) {
-  console.error(
-    '[FAIL] dist/cli.js is missing — run `npm run build` before this check.',
-  );
+  console.error('[FAIL] dist/cli.js is missing — run `npm run build` before this check.');
   process.exit(1);
 }
 
@@ -154,6 +152,7 @@ try {
           ...process.env,
           KEYWORD_DATA_PATH: join(root, 'examples', 'keywords-sample.json'),
           COMPS_DATA_PATH: join(root, 'examples', 'comps-sample.csv'),
+          KEYWORD_PROVIDER: 'manual',
           LOG_PRETTY: 'false',
           USPTO_SEARCH_URL: url,
         },
@@ -210,9 +209,7 @@ try {
 
   // ── 4. nothing written to the disk ───────────────────────────────────
   const leftovers = existsSync(workdir) ? readdirSync(workdir) : [];
-  const databaseFiles = leftovers.filter(
-    (entry) => entry.endsWith('.db') || entry === 'data',
-  );
+  const databaseFiles = leftovers.filter((entry) => entry.endsWith('.db') || entry === 'data');
   if (databaseFiles.length === 0) {
     ok('the command writes nothing to the disk');
   } else {
@@ -249,8 +246,14 @@ try {
       } else {
         fail(
           `the README documents output that does not match the command's output.\n` +
-            `  documented:\n${documented.split('\n').map((l) => `    ${l}`).join('\n')}\n` +
-            `  produced:\n${actual.split('\n').map((l) => `    ${l}`).join('\n')}`,
+            `  documented:\n${documented
+              .split('\n')
+              .map((l) => `    ${l}`)
+              .join('\n')}\n` +
+            `  produced:\n${actual
+              .split('\n')
+              .map((l) => `    ${l}`)
+              .join('\n')}`,
         );
       }
     }

@@ -35,6 +35,8 @@ export interface PurchaseCheckResult {
   confidence: number | null;
   suggestedBuyMax: number | null;
   trademarkClear: boolean;
+  /** The gate verdict itself, so 'unverified' is not reported as a match. */
+  trademarkVerdict?: string | undefined;
   operatorApprovalRequired: boolean;
 }
 
@@ -104,6 +106,7 @@ export class PurchaseService {
         confidence: null,
         suggestedBuyMax: null,
         trademarkClear: false,
+        trademarkVerdict: 'unavailable',
         operatorApprovalRequired: true,
       };
     }
@@ -112,6 +115,7 @@ export class PurchaseService {
     let confidence: number | null = null;
     let suggestedBuyMax: number | null = null;
     let trademarkClear = false;
+    let trademarkVerdict = 'unverified';
 
     if (this.#engine) {
       try {
@@ -133,8 +137,10 @@ export class PurchaseService {
     if (this.#gate) {
       try {
         const result = await this.#gate.check(domain);
+        trademarkVerdict = result.verdict;
         trademarkClear = result.verdict === GateVerdict.Clear;
       } catch {
+        trademarkVerdict = 'unverified';
         trademarkClear = false;
       }
     }
@@ -166,6 +172,7 @@ export class PurchaseService {
       confidence,
       suggestedBuyMax,
       trademarkClear,
+      trademarkVerdict,
       operatorApprovalRequired,
     };
   }
@@ -184,7 +191,7 @@ export class PurchaseService {
         throw new PurchaseTrademarkError(
           domain,
           this.#registrar.name,
-          check.trademarkClear === false ? 'Blocked' : 'Unverified',
+          check.trademarkVerdict ?? 'unverified',
         );
       }
 
