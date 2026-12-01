@@ -1,0 +1,93 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+import { describe, it, expect, vi } from 'vitest';
+import { RenewalDigestService } from '../renewal-digest-service.js';
+import type { PortfolioManager } from '../../portfolio/portfolio-manager.js';
+import type { Mailer } from '../../providers/email/mailer.js';
+
+interface Entry {
+  domain: string;
+  renewalDate: string;
+  verdict: string;
+  renewalCost: number;
+  tld: string;
+  acquiredAt: string;
+  acquisitionCost: number;
+  registrar: string;
+  verdictReason: string | null;
+  verdictUpdatedAt: string | null;
+}
+
+function entry(
+  domain: string,
+  renewalDate: string,
+  verdict: string,
+): { entry: Entry; renewalClock: Record<string, never> } {
+  return {
+    entry: {
+      domain,
+      renewalDate,
+      verdict,
+      renewalCost: 12,
+      tld: '.com',
+      acquiredAt: '2025-01-01T00:00:00.000Z',
+      acquisitionCost: 0,
+      registrar: 'manual',
+      verdictReason: null,
+      verdictUpdatedAt: null,
+    },
+    renewalClock: {},
+  };
+}
+
+const soon = new Date(Date.now() + 10 * 86_400_000).toISOString().slice(0, 10);
+
+describe('RenewalDigestService', () => {
+  it('emails the domains renewing soon and the realised saving only', async () => {
+    const send = vi.fn();
+    const configured = new RenewalDigestService({
+      portfolioManager: {
+        list: vi
+          .fn()
+          .mockResolvedValue([
+            entry('alpha.com', soon, 'drop'),
+            entry('old.com', '2020-01-01', 'keep'),
+          ]),
+      } as unknown as PortfolioManager,
+      savings: {
+        getRealised: vi.fn().mockResolvedValue({ realisedAvoidedRenewalEur: 18, count: 1 }),
+      },
+      mailer: { configured: true, send } as unknown as Mailer,
+      ownerEmail: vi.fn().mockResolvedValue('owner@example.com'),
+    });
+
+    const result = await configured.sendForTenant('tenant-a');
+
+    expect(result.sent).toBe(true);
+    expect(result.renewingSoon).toBe(1);
+    expect(send).toHaveBeenCalledWith(expect.objectContaining({ to: 'owner@example.com' }));
+    const message = send.mock.calls[0]?.[0] as { text: string };
+    expect(message.text).toContain('alpha.com');
+    expect(message.text).not.toContain('old.com');
+    expect(message.text).toContain('€18.00');
+    expect(message.text).not.toContain('projected saving');
+  });
+
+  it('does not send when no mailer is configured but still reports the counts', async () => {
+    const digest = new RenewalDigestService({
+      portfolioManager: {
+        list: vi.fn().mockResolvedValue([entry('alpha.com', soon, 'drop')]),
+      } as unknown as PortfolioManager,
+      savings: {
+        getRealised: vi.fn().mockResolvedValue({ realisedAvoidedRenewalEur: 18, count: 1 }),
+      },
+      mailer: undefined,
+      ownerEmail: vi.fn().mockResolvedValue('owner@example.com'),
+    });
+
+    const result = await digest.sendForTenant('tenant-a');
+
+    expect(result.sent).toBe(false);
+    expect(result.renewingSoon).toBe(1);
+    expect(result.realisedAvoidedRenewalEur).toBe(18);
+  });
+});

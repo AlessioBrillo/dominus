@@ -1,0 +1,92 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { render, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+
+vi.mock('@/hooks/usePortfolio', () => ({
+  usePortfolioList: vi.fn(),
+  useUpdateVerdict: vi.fn(),
+}));
+
+vi.mock('@/api/portfolio', () => ({
+  fetchRenewalSavings: vi.fn().mockResolvedValue({
+    realisedAvoidedRenewalEur: 18,
+    count: 1,
+    available: true,
+    events: [],
+  }),
+}));
+
+import { RenewalReviewPage } from '../RenewalReviewPage';
+import { usePortfolioList, useUpdateVerdict } from '@/hooks/usePortfolio';
+import { createWrapper } from '@/hooks/__tests__/test-utils';
+
+const today = new Date();
+const soon = new Date(today.getTime() + 20 * 86_400_000).toISOString().slice(0, 10);
+
+function entry(renewalDate: string) {
+  return {
+    id: 1,
+    domain: 'alpha.com',
+    tld: 'com',
+    acquiredAt: '2025-01-01T00:00:00Z',
+    renewalDate,
+    acquisitionCost: 10,
+    renewalCost: 12,
+    registrar: 'namecheap',
+    currentScore: 0.5,
+    suggestedListPrice: 100,
+    verdict: 'keep',
+  };
+}
+
+describe('RenewalReviewPage', () => {
+  const mutate = vi.fn();
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.mocked(useUpdateVerdict).mockReturnValue({ mutate, isPending: false } as never);
+  });
+
+  it('shows only domains renewing within 60 days and the realised saving', async () => {
+    vi.mocked(usePortfolioList).mockReturnValue({
+      data: [entry(soon), entry('2030-01-01')],
+      isLoading: false,
+    } as never);
+
+    render(<RenewalReviewPage />, { wrapper: createWrapper() });
+
+    const table = await screen.findByTestId('renewal-review-table');
+    expect(within(table).getByText('alpha.com')).toBeInTheDocument();
+    expect(within(table).queryByText('2030-01-01')).not.toBeInTheDocument();
+    expect(await screen.findByTestId('realised-savings')).toHaveTextContent('€18.00');
+  });
+
+  it('requires an explanation when the drop overrules the engine', async () => {
+    vi.mocked(usePortfolioList).mockReturnValue({
+      data: [entry(soon)],
+      isLoading: false,
+    } as never);
+
+    render(<RenewalReviewPage />, { wrapper: createWrapper() });
+    const table = await screen.findByTestId('renewal-review-table');
+    await userEvent.click(within(table).getByRole('button', { name: 'drop' }));
+
+    const prompt = await screen.findByTestId('disagreement-reason');
+    expect(mutate).not.toHaveBeenCalled();
+    await userEvent.type(
+      within(prompt).getByLabelText('Reason for disagreeing with the verdict'),
+      'Renewal cost doubled',
+    );
+    await userEvent.click(within(prompt).getByRole('button', { name: 'Save decision' }));
+    await waitFor(() =>
+      expect(mutate).toHaveBeenCalledWith(
+        {
+          domain: 'alpha.com',
+          input: { verdict: 'drop', notes: 'Renewal cost doubled' },
+        },
+        expect.anything(),
+      ),
+    );
+  });
+});

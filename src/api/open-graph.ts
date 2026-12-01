@@ -5,7 +5,7 @@ const CACHE_MAX = 100;
 
 interface OgScoreData {
   domain: string;
-  expectedValue: number;
+  expectedValue?: number | undefined;
   confidence: number;
   weightedScore: number;
   recommended: boolean;
@@ -48,8 +48,8 @@ function renderOgSvg(data: OgScoreData): string {
 
   <!-- Metrics row -->
   <rect x="48" y="260" width="250" height="100" rx="8" fill="#27272a"/>
-  <text x="68" y="290" font-family="system-ui, -apple-system, sans-serif" font-size="14" fill="#a1a1aa" font-weight="500">EXPECTED VALUE</text>
-  <text x="68" y="335" font-family="system-ui, -apple-system, sans-serif" font-size="36" fill="#e4e4e7" font-weight="700">€${data.expectedValue.toFixed(0)}</text>
+  <text x="68" y="290" font-family="system-ui, -apple-system, sans-serif" font-size="14" fill="#a1a1aa" font-weight="500">COMPARABLE-BACKED VALUE</text>
+  <text x="68" y="335" font-family="system-ui, -apple-system, sans-serif" font-size="${data.expectedValue === undefined ? 22 : 36}" fill="#e4e4e7" font-weight="700">${data.expectedValue === undefined ? 'not calculable' : `€${data.expectedValue.toFixed(0)}`}</text>
 
   <rect x="326" y="260" width="250" height="100" rx="8" fill="#27272a"/>
   <text x="346" y="290" font-family="system-ui, -apple-system, sans-serif" font-size="14" fill="#a1a1aa" font-weight="500">CONFIDENCE</text>

@@ -35,6 +35,7 @@ function makeScoreResult(overrides: Partial<ScoreResult> = {}): ScoreResult {
     effectiveWeights: { intrinsic: 0.3, commercial: 0.35, market: 0.25, expiry: 0.1 },
     effectiveRecommendThreshold: 0.4,
     effectiveConfidenceThreshold: 0.3,
+    valueRange: { basis: 'comps', compsCount: 4, lowEur: 100, likelyEur: 200, highEur: 300 },
     ...overrides,
   } as ScoreResult;
 }
@@ -72,6 +73,49 @@ describe('GET /api/v1/score/:domain', () => {
     expect(res.body.score).toHaveProperty('recommended');
   });
 
+  it('omits every monetary figure when there is no comparable-sales range', async () => {
+    const internal = makeScoreResult({
+      valueRange: { basis: 'unavailable', compsCount: 2, lowEur: 0, likelyEur: 0, highEur: 0 },
+    });
+    const engine = { score: vi.fn().mockResolvedValue(internal) } as unknown as ScoringEngine;
+    const app = express();
+    app.use('/api/v1/score', createScoreRouter(engine));
+    app.use(errorHandler);
+
+    const res = await request(app).get('/api/v1/score/example.com');
+
+    expect(res.status).toBe(200);
+    expect(res.body.score).not.toHaveProperty('expectedValue');
+    expect(res.body.score).not.toHaveProperty('suggestedBuyMax');
+    expect(res.body.score).not.toHaveProperty('suggestedListPrice');
+    expect(res.body.score).not.toHaveProperty('bidRange');
+    expect(res.body.score).toHaveProperty('confidence');
+    expect(res.body.score).toHaveProperty('valueRange');
+    // Analytics keep the internal ScoreResult; only the response is stripped.
+    expect(internal.expectedValue).toBe(100);
+    expect(internal.bidRange).toEqual({ conservative: 25, aggressive: 50 });
+  });
+
+  it('omits the buy signal when the trademark gate does not clear', async () => {
+    const gate = {
+      check: vi.fn().mockResolvedValue({
+        domain: 'test.com',
+        verdict: GateVerdict.Blocked,
+        verifiedSources: ['USPTO'],
+        partial: false,
+      }),
+    } as unknown as TrademarkGate;
+    const app = express();
+    app.use('/api/v1/score', createScoreRouter(makeStubEngine(), gate));
+    app.use(errorHandler);
+
+    const res = await request(app).get('/api/v1/score/example.com');
+
+    expect(res.status).toBe(200);
+    expect(res.body.score).not.toHaveProperty('suggestedBuyMax');
+    expect(res.body.score).toHaveProperty('expectedValue');
+  });
+
   it('returns 400 for an invalid domain', async () => {
     const app = express();
     app.use('/api/v1/score', createScoreRouter(makeStubEngine()));
@@ -87,8 +131,11 @@ describe('GET /api/v1/score/:domain', () => {
     const eventRepo = {
       recordOnce,
     } as unknown as EventRepository;
+    const engineWithoutEvidence = {
+      score: vi.fn().mockResolvedValue(makeScoreResult({ valueRange: undefined })),
+    } as unknown as ScoringEngine;
     const app = express();
-    app.use('/api/v1/score', createScoreRouter(makeStubEngine(), undefined, eventRepo));
+    app.use('/api/v1/score', createScoreRouter(engineWithoutEvidence, undefined, eventRepo));
     app.use(errorHandler);
 
     await request(app).get('/api/v1/score/example.com');

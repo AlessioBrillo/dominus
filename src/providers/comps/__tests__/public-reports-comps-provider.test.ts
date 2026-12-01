@@ -35,7 +35,21 @@ describe('PublicReportsCompsProvider', () => {
     expect(sales.map((sale) => sale.domain)).toEqual(['cloud.com', 'my-cloud.net']);
     expect(sales[0]?.sourceUrl).toBe('https://example.org/report/1');
     expect(provider.attribution).toBe('Public daily sales report');
+    expect(provider.sourceUrl).toBe('https://example.org/report');
+    expect(provider.source).toBe('public-report');
+    expect(provider.provenance).toBe('public-report');
     expect(provider.lastError).toBeUndefined();
+  });
+
+  it('declares measured provenance only when the operator says so', () => {
+    const measured = new PublicReportsCompsProvider({
+      url: 'https://example.org/sales.csv',
+      attribution: 'Verified public report',
+      sourceUrl: 'https://example.org/report',
+      provenance: 'measured',
+    });
+
+    expect(measured.provenance).toBe('measured');
   });
 
   it('refreshes an expired public report instead of serving stale comparables', async () => {

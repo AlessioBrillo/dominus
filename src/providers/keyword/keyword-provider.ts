@@ -1,4 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+import type { ProviderProvenance } from '../provenance.js';
+
 export interface KeywordMetrics {
   term: string;
   monthlySearchVolume: number;
@@ -12,6 +14,8 @@ export interface KeywordMetrics {
   covered?: boolean | undefined;
   /** Which leg of a composite provider produced the metrics, when known. */
   source?: string | undefined;
+  /** Structured provenance declared by the provider, not inferred from a name. */
+  provenance?: ProviderProvenance | undefined;
   /**
    * Real retail-sales evidence from NameBio RetailStats. Kept separate from
    * search volume/CPC: a sale count is not a search count, and the engine must

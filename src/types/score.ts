@@ -30,6 +30,12 @@ export interface SignalStatusItem {
   quality?: 'measured' | 'estimated' | 'synthetic' | 'unavailable' | undefined;
   /** Provider provenance, when the provider declares it. */
   source?: string | undefined;
+  /**
+   * Structured provenance ('synthetic', 'estimated', 'operator-file',
+   * 'public-report' or 'measured'). Unlike `source`, this is a classification
+   * the provider declares rather than a label a reader has to interpret.
+   */
+  provenance?: string | undefined;
 }
 
 export interface SignalOutput {

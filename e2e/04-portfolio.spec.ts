@@ -32,6 +32,14 @@ test.describe('portfolio', () => {
     await row.getByRole('button', { name: /Verdict actions for keep-domain\.com/i }).click();
     await page.getByRole('menuitem', { name: 'Drop' }).click();
 
+    // Overruling the engine verdict now requires a recorded reason.
+    const prompt = page.getByTestId('disagreement-reason');
+    await expect(prompt).toBeVisible();
+    await prompt
+      .getByLabel('Reason for disagreeing with the verdict')
+      .fill('Renewal cost doubled this year');
+    await prompt.getByRole('button', { name: 'Save decision' }).click();
+
     await expect(row.getByText('drop', { exact: true })).toBeVisible({ timeout: 5_000 });
 
     await page.reload();

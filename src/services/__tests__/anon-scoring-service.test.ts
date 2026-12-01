@@ -46,6 +46,7 @@ function createMockEngine(): ScoringEngine {
     score: vi.fn().mockResolvedValue({
       domain: 'example.com',
       expectedValue: 150,
+      valueRange: { basis: 'comps', compsCount: 3, lowEur: 100, likelyEur: 150, highEur: 300 },
       confidence: 0.65,
       suggestedBuyMax: 75,
       suggestedListPrice: 300,
@@ -353,6 +354,7 @@ describe('AnonScoringService', () => {
       score_json: JSON.stringify({
         domain: 'example.com',
         expectedValue: 150,
+        valueRange: { basis: 'comps', compsCount: 3, lowEur: 100, likelyEur: 150, highEur: 300 },
         confidence: 0.65,
         suggestedBuyMax: 75,
         suggestedListPrice: 300,
@@ -412,6 +414,29 @@ describe('AnonScoringService', () => {
       expect(result).not.toBeNull();
       expect(result!.score1.score.suggestedBuyMax).toBe(75);
       expect(result!.score2.score.suggestedBuyMax).toBeUndefined();
+    });
+
+    it('strips monetary figures from a stored score that has no comparable range', async () => {
+      const repo = makeFakeRepo();
+      repo.findBySlug.mockResolvedValue({
+        ...legacyRow,
+        score_json: JSON.stringify({
+          domain: 'example.com',
+          expectedValue: 150,
+          confidence: 0.65,
+          suggestedBuyMax: 75,
+          suggestedListPrice: 300,
+          weightedScore: 0.55,
+        }),
+        trademark_json: JSON.stringify({ verdict: 'clear', verifiedSources: ['USPTO'] }),
+      });
+      service = new AnonScoringService(engine, undefined, 5000, 100, repo);
+
+      const data = await service.getScoreBySlug('abc123def456');
+
+      expect(data!.score.expectedValue).toBeUndefined();
+      expect(data!.score.suggestedBuyMax).toBeUndefined();
+      expect(data!.score.suggestedListPrice).toBeUndefined();
     });
   });
 

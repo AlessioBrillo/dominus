@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { readFileSync, existsSync } from 'node:fs';
 import type { ComparableSale, CompsProvider } from './comps-provider.js';
+import { resolveProviderProvenance, type ProviderProvenance } from '../provenance.js';
 
 interface CsvRow {
   domain: string;
@@ -60,12 +61,12 @@ function tokenize(label: string): string[] {
 export class ManualCompsProvider implements CompsProvider {
   private readonly sales: ComparableSale[];
   readonly source: string;
+  readonly provenance: ProviderProvenance;
   lastError: string | undefined;
 
-  constructor(csvFilePath?: string) {
-    this.source = csvFilePath?.replace(/\\/g, '/').includes('examples/comps-sample.csv')
-      ? 'synthetic-sample'
-      : 'manual-csv';
+  constructor(csvFilePath?: string, declaredProvenance?: string) {
+    this.provenance = resolveProviderProvenance(declaredProvenance, csvFilePath);
+    this.source = this.provenance === 'synthetic' ? 'synthetic-sample' : 'manual-csv';
     this.sales = [];
     if (csvFilePath !== undefined && csvFilePath !== '' && !existsSync(csvFilePath)) {
       this.lastError = `Comparable sales file not found: ${csvFilePath}`;

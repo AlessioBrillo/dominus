@@ -1,4 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+import type { ProviderProvenance } from '../provenance.js';
+
 export interface ComparableSale {
   domain: string;
   salePrice: number;
@@ -17,6 +19,11 @@ export interface CompsProvider {
    */
   readonly source?: string | undefined;
   /**
+   * The provider's own statement of what the data is. Structured provenance
+   * replaces guessing from a filename (ADR-0120).
+   */
+  readonly provenance?: ProviderProvenance | undefined;
+  /**
    * Set when the provider failed to answer. An unanswered source must never
    * be reported to the score as "no comparable sales exist": the two states
    * have different decision meaning.
@@ -24,4 +31,6 @@ export interface CompsProvider {
   readonly lastError?: string | undefined;
   /** Attribution required by the source's terms, when applicable. */
   readonly attribution?: string | undefined;
+  /** Link to the report or terms the sales were read from, when applicable. */
+  readonly sourceUrl?: string | undefined;
 }

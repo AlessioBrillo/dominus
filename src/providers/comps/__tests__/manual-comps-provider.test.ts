@@ -24,6 +24,22 @@ describe('ManualCompsProvider', () => {
     const sales = await provider.getSales('xyzqwerty');
     expect(sales).toEqual([]);
   });
+
+  it('keeps a renamed sample synthetic because the examples path is the contract', () => {
+    const provider = new ManualCompsProvider('examples/renamed-comps.csv');
+
+    expect(provider.provenance).toBe('synthetic');
+    expect(provider.source).toBe('synthetic-sample');
+  });
+
+  it('honours a declared synthetic tag and an explicit measured declaration', () => {
+    const fixture = new ManualCompsProvider('/opt/data/comps.csv', 'demo');
+    const declared = new ManualCompsProvider('examples/comps-sample.csv', 'measured');
+
+    expect(fixture.provenance).toBe('synthetic');
+    expect(declared.provenance).toBe('measured');
+    expect(declared.source).toBe('manual-csv');
+  });
 });
 
 describe('ManualCompsProvider — word-boundary matching', () => {

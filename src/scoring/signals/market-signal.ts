@@ -7,6 +7,11 @@ import { DEFAULT_MARKET_CONFIG } from '../scoring-config.js';
 export interface MarketSignalDetails {
   comparables: number;
   medianSalePrice: number;
+  /** Structured provenance declared by the provider (ADR-0120). */
+  provenance?: string | undefined;
+  /** Attribution and report link required by a public source's terms. */
+  attribution?: string | undefined;
+  sourceUrl?: string | undefined;
   /** The individual sales with the reasons they were treated as comparable. */
   comparableEvidence: ComparableEvidence[];
   /** 0-1 measure of how much evidence the market signal has.
@@ -80,6 +85,9 @@ export async function computeMarketScore(
         dataDensity: 0,
         ...(sourceError !== undefined ? { sourceUnavailable: true } : {}),
         ...(provider.source !== undefined ? { source: provider.source } : {}),
+        ...(provider.provenance !== undefined ? { provenance: provider.provenance } : {}),
+        ...(provider.attribution !== undefined ? { attribution: provider.attribution } : {}),
+        ...(provider.sourceUrl !== undefined ? { sourceUrl: provider.sourceUrl } : {}),
       },
       medianSalePrice: 0,
       comparables: 0,
@@ -161,6 +169,9 @@ export async function computeMarketScore(
       medianSalePrice: median,
       dataDensity,
       ...(provider.source !== undefined ? { source: provider.source } : {}),
+      ...(provider.provenance !== undefined ? { provenance: provider.provenance } : {}),
+      ...(provider.attribution !== undefined ? { attribution: provider.attribution } : {}),
+      ...(provider.sourceUrl !== undefined ? { sourceUrl: provider.sourceUrl } : {}),
     },
     medianSalePrice: median,
     comparables: sales.length,

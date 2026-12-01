@@ -173,6 +173,12 @@ const configSchema = z
     /** Link to the report or terms of the chosen public source. */
     PUBLIC_COMPS_SOURCE_URL: z.string().default(''),
     /**
+     * Provenance declared for a public report. A public report is an estimate
+     * by default; only an operator who has verified the report may declare it
+     * measured (ADR-0120).
+     */
+    PUBLIC_COMPS_PROVENANCE: z.enum(['public-report', 'measured']).optional(),
+    /**
      * USPTO public trademark search base URL (no API key required).
      * Default: the official US tmsearch.uspto.gov JSON backend.
      *
@@ -1418,6 +1424,9 @@ const configSchema = z
 
     /** Cron expression for daily renewal checks. Default: daily at 08:00. */
     SCHEDULER_RENEWAL_CHECK_CRON: z.string().default('0 8 * * *'),
+
+    /** Cron expression for the monthly renewal digest. Default: 1st at 09:00. */
+    SCHEDULER_RENEWAL_DIGEST_CRON: z.string().default('0 9 1 * *'),
 
     /** Cron expression for weekly portfolio rescore. Default: Monday 09:00. */
     SCHEDULER_RESCORE_CRON: z.string().default('0 9 * * 1'),

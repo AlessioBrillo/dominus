@@ -4,7 +4,7 @@ import { escapeHtml } from './escape.js';
 
 export interface JsonLdScoreData {
   domain: string;
-  expectedValue: number;
+  expectedValue?: number | undefined;
   confidence: number;
   suggestedBuyMax?: number | undefined;
   weightedScore: number;

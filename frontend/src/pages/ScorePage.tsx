@@ -21,6 +21,9 @@ export function ScorePage() {
   const [backlinks, setBacklinks] = useState('');
   const [wayback, setWayback] = useState('');
 
+  const valueRange = result?.score.valueRange;
+  const hasMonetaryEvidence = valueRange?.basis === 'comps' && valueRange.compsCount >= 3;
+
   const handleScore = async () => {
     const domain = domainInput.trim();
     if (!domain) return;
@@ -149,20 +152,24 @@ export function ScorePage() {
               <div className="flex flex-wrap items-center gap-3">
                 <Badge
                   variant={
-                    result.score.recommended && result.trademark?.verdict === 'clear'
+                    result.score.recommended &&
+                    result.trademark?.verdict === 'clear' &&
+                    !result.trademark.partial
                       ? 'success'
                       : 'outline'
                   }
                   className="text-sm px-3 py-1"
                 >
-                  {result.score.recommended && result.trademark?.verdict === 'clear'
+                  {result.score.recommended &&
+                  result.trademark?.verdict === 'clear' &&
+                  !result.trademark.partial
                     ? 'BUY'
                     : 'PASS'}
                 </Badge>
                 <span className="text-sm text-text-secondary">
                   Range:{' '}
-                  {result.score.valueRange?.basis === 'comps'
-                    ? `€${result.score.valueRange.lowEur} / €${result.score.valueRange.likelyEur} / €${result.score.valueRange.highEur} (low / likely / high, ${result.score.valueRange.compsCount} sales)`
+                  {valueRange !== undefined && hasMonetaryEvidence
+                    ? `€${valueRange.lowEur} / €${valueRange.likelyEur} / €${valueRange.highEur} (low / likely / high, ${valueRange.compsCount} sales)`
                     : `not calculable (fewer than 3 comparable sales)`}
                 </span>
               </div>
@@ -202,59 +209,61 @@ export function ScorePage() {
             </CardContent>
           </Card>
 
-          <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
-            <Card className="lg:col-span-1">
-              <CardContent className="py-6 space-y-4">
-                <ScoreGauge label="Confidence" value={result.score.confidence} max={1} />
-                <ScoreGauge label="Weighted Score" value={result.score.weightedScore} max={1} />
-              </CardContent>
-            </Card>
-            <div className="lg:col-span-2 grid grid-cols-2 gap-4">
-              <Card>
-                <CardHeader>
-                  <CardTitle>Expected Value (estimate)</CardTitle>
-                </CardHeader>
-                <CardContent>
-                  <div className="text-2xl font-bold font-mono text-accent">
-                    €{result.score.expectedValue.toFixed(0)}
-                  </div>
+          {hasMonetaryEvidence && (
+            <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+              <Card className="lg:col-span-1">
+                <CardContent className="py-6 space-y-4">
+                  <ScoreGauge label="Confidence" value={result.score.confidence} max={1} />
+                  <ScoreGauge label="Weighted Score" value={result.score.weightedScore} max={1} />
                 </CardContent>
               </Card>
-              <Card>
-                <CardHeader>
-                  <CardTitle>Score alone</CardTitle>
-                </CardHeader>
-                <CardContent>
-                  <Badge
-                    variant={result.score.recommended ? 'success' : 'outline'}
-                    className="text-sm px-3 py-1"
-                  >
-                    {result.score.recommended ? 'YES' : 'NO'}
-                  </Badge>
-                </CardContent>
-              </Card>
-              <Card>
-                <CardHeader>
-                  <CardTitle>Suggested Buy Max</CardTitle>
-                </CardHeader>
-                <CardContent>
-                  <div className="text-2xl font-bold font-mono text-brand-400">
-                    €{result.score.suggestedBuyMax.toFixed(0)}
-                  </div>
-                </CardContent>
-              </Card>
-              <Card>
-                <CardHeader>
-                  <CardTitle>Suggested List Price</CardTitle>
-                </CardHeader>
-                <CardContent>
-                  <div className="text-2xl font-bold font-mono text-success">
-                    €{result.score.suggestedListPrice.toFixed(0)}
-                  </div>
-                </CardContent>
-              </Card>
+              <div className="lg:col-span-2 grid grid-cols-2 gap-4">
+                <Card>
+                  <CardHeader>
+                    <CardTitle>Expected Value (estimate)</CardTitle>
+                  </CardHeader>
+                  <CardContent>
+                    <div className="text-2xl font-bold font-mono text-accent">
+                      €{result.score.expectedValue.toFixed(0)}
+                    </div>
+                  </CardContent>
+                </Card>
+                <Card>
+                  <CardHeader>
+                    <CardTitle>Score alone</CardTitle>
+                  </CardHeader>
+                  <CardContent>
+                    <Badge
+                      variant={result.score.recommended ? 'success' : 'outline'}
+                      className="text-sm px-3 py-1"
+                    >
+                      {result.score.recommended ? 'YES' : 'NO'}
+                    </Badge>
+                  </CardContent>
+                </Card>
+                <Card>
+                  <CardHeader>
+                    <CardTitle>Suggested Buy Max</CardTitle>
+                  </CardHeader>
+                  <CardContent>
+                    <div className="text-2xl font-bold font-mono text-brand-400">
+                      €{result.score.suggestedBuyMax.toFixed(0)}
+                    </div>
+                  </CardContent>
+                </Card>
+                <Card>
+                  <CardHeader>
+                    <CardTitle>Suggested List Price</CardTitle>
+                  </CardHeader>
+                  <CardContent>
+                    <div className="text-2xl font-bold font-mono text-success">
+                      €{result.score.suggestedListPrice.toFixed(0)}
+                    </div>
+                  </CardContent>
+                </Card>
+              </div>
             </div>
-          </div>
+          )}
 
           <Card data-testid="evidence-card">
             <CardHeader className="flex flex-row items-center justify-between gap-2">
@@ -267,7 +276,9 @@ export function ScorePage() {
                     void navigator
                       .share({
                         title: `DOMINUS — ${result.domain}`,
-                        text: `Buy max €${result.score.suggestedBuyMax.toFixed(0)} · trademark ${result.trademark?.verdict ?? 'unverified'}. Estimate, not an appraisal.`,
+                        text: hasMonetaryEvidence
+                          ? `Buy max €${result.score.suggestedBuyMax.toFixed(0)} · trademark ${result.trademark?.verdict ?? 'unverified'}. Estimate, not an appraisal.`
+                          : `No comparable-sales range, so no buy figure · trademark ${result.trademark?.verdict ?? 'unverified'}. Estimate, not an appraisal.`,
                         url: `${window.location.origin}/public/domain/${encodeURIComponent(result.domain)}`,
                       })
                       .catch(() => undefined);
@@ -353,20 +364,22 @@ export function ScorePage() {
                 <div className="flex items-center gap-3">
                   <Badge
                     variant={
-                      result.trademark.verdict === 'clear'
+                      result.trademark.verdict === 'clear' && !result.trademark.partial
                         ? 'success'
                         : result.trademark.verdict === 'blocked'
                           ? 'danger'
                           : 'warning'
                     }
                   >
-                    {result.trademark.verdict}
+                    {result.trademark.partial ? 'not clear (partial)' : result.trademark.verdict}
                   </Badge>
                   <span className="text-sm text-text-secondary">
                     Verified sources: {result.trademark.verifiedSources.join(', ') || 'none'}
                   </span>
                   {result.trademark.partial && (
-                    <span className="text-xs text-warning">(partial — one source unavailable)</span>
+                    <span className="text-xs text-warning">
+                      (partial - US/EU coverage only; not clear, buy not authorized)
+                    </span>
                   )}
                 </div>
                 {result.trademark.matchedMark && (

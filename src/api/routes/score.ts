@@ -2,6 +2,7 @@
 import { Router } from 'express';
 import type { Request, Response, NextFunction } from 'express';
 import type { ScoringEngine } from '../../scoring/scoring-engine.js';
+import { hasMonetaryEvidence } from '../../scoring/decision-contract.js';
 import type { TrademarkGate } from '../../trademark/trademark-gate.js';
 import { isValidDomain, parseDomain } from '../../utils/domain.js';
 import { getRouteParam } from '../route-utils.js';
@@ -96,14 +97,28 @@ export function createScoreRouter(
           eventRepo,
           req.tenantId ?? 'default',
           domain,
-          scoreResult.valueRange?.basis === 'comps',
+          hasMonetaryEvidence(scoreResult),
         );
-        res.json({
-          domain,
-          score: { ...scoreResult, recommended: scoreResult.recommended && !trademarkBuyBlocked },
-          trademark,
-          trademarkBuyBlocked,
-        });
+
+        // Defense in depth: the engine keeps its internal figures for
+        // analytics, but the response never exposes money without a
+        // comparable-sales range (ADR-0120). The buy signal is additionally
+        // removed when the trademark gate did not positively clear.
+        const responseScore: Record<string, unknown> = {
+          ...scoreResult,
+          recommended: scoreResult.recommended && !trademarkBuyBlocked,
+        };
+        if (!hasMonetaryEvidence(scoreResult)) {
+          delete responseScore['expectedValue'];
+          delete responseScore['suggestedBuyMax'];
+          delete responseScore['suggestedListPrice'];
+          delete responseScore['bidRange'];
+        }
+        if (trademarkBuyBlocked) {
+          delete responseScore['suggestedBuyMax'];
+        }
+
+        res.json({ domain, score: responseScore, trademark, trademarkBuyBlocked });
       })
       .catch(next);
   });

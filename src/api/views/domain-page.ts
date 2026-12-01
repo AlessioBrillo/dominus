@@ -9,9 +9,15 @@ import {
 } from './page-template.js';
 import { scoreDatasetJsonLd, breadcrumbJsonLd, organizationJsonLd, metaTags } from './jsonld.js';
 import type { JsonLdScoreData } from './jsonld.js';
+import {
+  hasValueRangeEvidence,
+  formatValueRangeEvidence,
+} from '../../scoring/decision-contract.js';
+import type { ValueRange } from '../../types/score.js';
 
 interface DomainScore {
   expectedValue: number;
+  valueRange?: ValueRange | undefined;
   confidence: number;
   suggestedBuyMax?: number | undefined;
   suggestedListPrice: number;
@@ -21,13 +27,14 @@ interface DomainScore {
 }
 
 function toJsonLd(s: DomainScore, domain: string): JsonLdScoreData {
+  const hasMoney = hasValueRangeEvidence(s.valueRange);
   return {
     domain,
-    expectedValue: s.expectedValue,
+    ...(hasMoney ? { expectedValue: s.expectedValue } : {}),
     confidence: s.confidence,
-    suggestedBuyMax: s.suggestedBuyMax,
+    ...(hasMoney && s.suggestedBuyMax !== undefined ? { suggestedBuyMax: s.suggestedBuyMax } : {}),
     weightedScore: s.weightedScore,
-    recommended: s.recommended,
+    recommended: s.recommended && hasMoney,
     scoredAt: s.scoredAt,
   };
 }
@@ -35,25 +42,38 @@ function toJsonLd(s: DomainScore, domain: string): JsonLdScoreData {
 export function renderDomainPage(
   domain: string,
   score: DomainScore,
-  trademark?: { verdict: string; verifiedSources: string[]; matchedMark?: string | null } | null,
+  trademark?: {
+    verdict: string;
+    verifiedSources: string[];
+    matchedMark?: string | null;
+    partial?: boolean | undefined;
+  } | null,
   siteUrl?: string,
 ): string {
   const site = siteUrl ?? DEFAULT_SITE_URL;
-  const verdict = score.recommended ? 'Recommended' : 'Not Recommended';
+  const hasMoney = hasValueRangeEvidence(score.valueRange);
+  const verdict =
+    score.recommended && trademark?.verdict === 'clear' && hasMoney
+      ? 'Recommended'
+      : 'Not Recommended';
   const tmStatus =
     trademark?.verdict === 'clear'
       ? 'Clear'
       : trademark?.verdict === 'blocked'
         ? 'Blocked'
-        : trademark?.verdict === 'unverified'
-          ? 'Unverified'
+        : trademark?.verdict === 'unverified' || trademark?.partial === true
+          ? `${trademark?.partial === true ? 'Partial (US/EU only) — not clear' : 'Unverified'}`
           : null;
 
-  const title = `${escapeHtml(domain)} — Domain Estimate & Score | ${SITE_NAME}`;
-  const description = `Automated estimate for ${escapeHtml(domain)}: expected value €${score.expectedValue.toFixed(0)}, confidence ${(score.confidence * 100).toFixed(0)}%, weighted score ${score.weightedScore.toFixed(2)}. An estimate, not an appraisal.`;
+  const title = `${escapeHtml(domain)} — Domain Decision & Score | ${SITE_NAME}`;
+  const description = hasMoney
+    ? `Evidence-backed range for ${escapeHtml(domain)}: ${formatValueRangeEvidence(score.valueRange)}, confidence ${(score.confidence * 100).toFixed(0)}%. A decision method, not an appraisal.`
+    : `Decision evidence for ${escapeHtml(domain)}: monetary range not calculable (fewer than 3 comparable sales). No buy ceiling is invented.`;
   const canon = `/public/domain/${escapeHtml(domain)}`;
-  const ogTitle = `${escapeHtml(domain)} — Domain Investment Score`;
-  const ogDescription = `Expected Value: €${score.expectedValue.toFixed(0)} | Confidence: ${(score.confidence * 100).toFixed(0)}% | Weighted Score: ${score.weightedScore.toFixed(2)}`;
+  const ogTitle = `${escapeHtml(domain)} — Domain Decision`;
+  const ogDescription = hasMoney
+    ? `Range: ${formatValueRangeEvidence(score.valueRange)} | Confidence: ${(score.confidence * 100).toFixed(0)}%`
+    : 'Not calculable without comparable sales — the method, not a guessed price.';
 
   const jsld = scoreDatasetJsonLd(toJsonLd(score, domain));
   const bc = breadcrumbJsonLd(
@@ -77,28 +97,43 @@ export function renderDomainPage(
     ? `<div><span class="badge ${trademark!.verdict}">Trademark: ${tmStatus}</span></div>`
     : '';
 
-  const buyMaxStat =
-    score.suggestedBuyMax !== undefined
+  const moneyHtml = hasMoney
+    ? [
+        `<div class="stat"><div class="stat-label">Evidence-backed range</div><div class="stat-value">${escapeHtml(formatValueRangeEvidence(score.valueRange))}</div></div>`,
+        `<div class="stat"><div class="stat-label">Confidence</div><div class="stat-value">${(score.confidence * 100).toFixed(0)}%</div></div>`,
+        `<div class="stat"><div class="stat-label">Weighted Score</div><div class="stat-value ${score.weightedScore >= 50 ? 'positive' : 'negative'}">${score.weightedScore.toFixed(2)}</div></div>`,
+        `<div class="stat"><div class="stat-label">Verdict</div><div class="stat-value ${score.recommended ? 'positive' : 'negative'}">${verdict}</div></div>`,
+      ].join('\n')
+    : [
+        '<div class="stat"><div class="stat-label">Range</div><div class="stat-value">not calculable (fewer than 3 comparable sales)</div></div>',
+        `<div class="stat"><div class="stat-label">Confidence</div><div class="stat-value">${(score.confidence * 100).toFixed(0)}%</div></div>`,
+        `<div class="stat"><div class="stat-label">Weighted Score</div><div class="stat-value ${score.weightedScore >= 50 ? 'positive' : 'negative'}">${score.weightedScore.toFixed(2)}</div></div>`,
+        '<div class="stat"><div class="stat-label">Verdict</div><div class="stat-value negative">PASS</div></div>',
+      ].join('\n');
+
+  const buyMaxHtml =
+    hasMoney && score.suggestedBuyMax !== undefined
       ? `<div class="stat"><div class="stat-label">Suggested Buy Max</div><div class="stat-value">€${score.suggestedBuyMax.toFixed(0)}</div></div>`
+      : '';
+  const listPriceHtml =
+    hasMoney && trademark?.verdict === 'clear'
+      ? `<div class="stat"><div class="stat-label">Suggested List Price</div><div class="stat-value">€${score.suggestedListPrice.toFixed(0)}</div></div>`
       : '';
 
   const bodyContent = [
     '<div class="card">',
     `<h1>${escapeHtml(domain)}</h1>`,
-    '<p class="subtitle">Domain Investment Score</p>',
+    '<p class="subtitle">Domain decision evidence</p>',
     tmHtml,
     '<div class="grid">',
-    `<div class="stat"><div class="stat-label">Expected Value</div><div class="stat-value ${score.expectedValue >= 100 ? 'positive' : ''}">€${score.expectedValue.toFixed(0)}</div></div>`,
-    `<div class="stat"><div class="stat-label">Confidence</div><div class="stat-value">${(score.confidence * 100).toFixed(0)}%</div></div>`,
-    `<div class="stat"><div class="stat-label">Weighted Score</div><div class="stat-value ${score.weightedScore >= 50 ? 'positive' : 'negative'}">${score.weightedScore.toFixed(2)}</div></div>`,
-    `<div class="stat"><div class="stat-label">Verdict</div><div class="stat-value ${score.recommended ? 'positive' : 'negative'}">${verdict}</div></div>`,
+    moneyHtml,
     '</div>',
     '<div class="grid">',
-    buyMaxStat,
-    `<div class="stat"><div class="stat-label">Suggested List Price</div><div class="stat-value">€${score.suggestedListPrice.toFixed(0)}</div></div>`,
+    buyMaxHtml,
+    listPriceHtml,
     '</div>',
     trackCtaHtml(site, domain),
-    '<p class="footer">Automated heuristic estimate by <a href="' +
+    '<p class="footer">Decision method by <a href="' +
       escapeHtml(site) +
       '">DOMINUS</a>. It is not an appraisal, not an offer to sell the domain and not investment advice.</p>',
     '</div>',

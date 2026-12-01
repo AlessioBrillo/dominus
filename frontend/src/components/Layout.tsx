@@ -46,6 +46,7 @@ const navItems = [
   { to: '/runs', label: 'Runs', icon: Play },
   { to: '/score', label: 'Score', icon: Search },
   { to: '/portfolio', label: 'Portfolio', icon: Briefcase },
+  { to: '/renewal-review', label: 'Renewal review', icon: Clock },
   { to: '/buy', label: 'Buy', icon: ShoppingBag },
   { to: '/listings', label: 'Listings', icon: ShoppingCart },
   { to: '/bids', label: 'Bids', icon: Gavel },

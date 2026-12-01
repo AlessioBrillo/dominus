@@ -86,6 +86,7 @@ const NAV_LABELS = [
   'Runs',
   'Score',
   'Portfolio',
+  'Renewal review',
   'Buy',
   'Listings',
   'Bids',

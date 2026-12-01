@@ -1,0 +1,181 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+import { useState } from 'react';
+import { usePortfolioList, useUpdateVerdict } from '@/hooks/usePortfolio';
+import { RenewalSavingsCard } from '@/components/RenewalSavingsCard';
+import { PageHeader } from '@/components/PageHeader';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { Card, CardContent, CardHeader } from '@/components/ui/card';
+import { Skeleton } from '@/components/ui/skeleton';
+import type { PortfolioEntry } from '@/types/domain';
+
+const VERDICT_VARIANT = {
+  keep: 'success',
+  reprice: 'warning',
+  drop: 'danger',
+} as const;
+
+function daysUntil(renewalDate: string): number | undefined {
+  const value = Date.parse(`${renewalDate.slice(0, 10)}T00:00:00.000Z`);
+  if (Number.isNaN(value)) return undefined;
+  const today = Date.parse(`${new Date().toISOString().slice(0, 10)}T00:00:00.000Z`);
+  return Math.ceil((value - today) / 86_400_000);
+}
+
+/**
+ * The renewal decision surface (ADR-0120): one question per domain —
+ * keep, reprice or drop — ordered by the renewal clock, with the realised
+ * saving beside it. A verdict that overrules the engine needs a reason.
+ */
+export function RenewalReviewPage() {
+  const { data: portfolio = [], isLoading } = usePortfolioList();
+  const updateVerdict = useUpdateVerdict();
+  const [reasonPrompt, setReasonPrompt] = useState<{
+    domain: string;
+    verdict: 'keep' | 'drop' | 'reprice';
+    toolVerdict: string;
+  } | null>(null);
+  const [reason, setReason] = useState('');
+
+  const soon = portfolio
+    .map((entry) => ({ entry, days: daysUntil(entry.renewalDate) }))
+    .filter((item): item is { entry: PortfolioEntry; days: number } => item.days !== undefined)
+    .filter((item) => item.days >= 0 && item.days <= 60)
+    .sort((a, b) => a.days - b.days);
+
+  const requestVerdict = (domain: string, verdict: 'keep' | 'drop' | 'reprice'): void => {
+    const toolVerdict = portfolio.find((entry) => entry.domain === domain)?.verdict ?? 'unknown';
+    if (toolVerdict !== verdict && toolVerdict !== 'unknown') {
+      setReasonPrompt({ domain, verdict, toolVerdict });
+      setReason('');
+      return;
+    }
+    updateVerdict.mutate({ domain, input: { verdict } });
+  };
+
+  const confirmReason = (): void => {
+    if (reasonPrompt === null || reason.trim() === '') return;
+    updateVerdict.mutate(
+      {
+        domain: reasonPrompt.domain,
+        input: { verdict: reasonPrompt.verdict, notes: reason.trim() },
+      },
+      { onSuccess: () => setReasonPrompt(null) },
+    );
+  };
+
+  return (
+    <div className="space-y-6">
+      <PageHeader
+        title="Renewal review"
+        subtitle="Decide what to keep, reprice or drop before the next renewal invoice."
+      />
+      <div className="grid gap-4 md:grid-cols-2">
+        <RenewalSavingsCard />
+        <Card data-testid="digest-info">
+          <CardHeader>
+            <h3 className="text-sm font-semibold text-text-primary">Monthly digest</h3>
+          </CardHeader>
+          <CardContent>
+            <p className="text-xs text-text-muted">
+              When SMTP is configured, the scheduler emails this review on the first day of the
+              month. It reports only drops already recorded before their renewal date — never a
+              projected saving.
+            </p>
+          </CardContent>
+        </Card>
+      </div>
+
+      {reasonPrompt !== null && (
+        <Card data-testid="disagreement-reason">
+          <CardHeader>
+            <h3 className="text-sm font-semibold text-text-primary">
+              Why overrule {reasonPrompt.toolVerdict} for {reasonPrompt.domain}?
+            </h3>
+          </CardHeader>
+          <CardContent className="space-y-3">
+            <textarea
+              aria-label="Reason for disagreeing with the verdict"
+              rows={3}
+              value={reason}
+              onChange={(event) => setReason(event.target.value)}
+              className="w-full rounded-md border border-border bg-bg-primary p-2 text-sm text-text-primary"
+            />
+            {reason.trim() === '' && (
+              <p role="alert" className="text-xs text-danger">
+                A reason is required before an overruled decision is saved.
+              </p>
+            )}
+            <div className="flex gap-2">
+              <Button size="sm" onClick={confirmReason} disabled={reason.trim() === ''}>
+                Save decision
+              </Button>
+              <Button size="sm" variant="outline" onClick={() => setReasonPrompt(null)}>
+                Cancel
+              </Button>
+            </div>
+          </CardContent>
+        </Card>
+      )}
+
+      {isLoading ? (
+        <Skeleton className="h-48 w-full rounded-lg" />
+      ) : soon.length === 0 ? (
+        <Card>
+          <CardContent className="py-12 text-center text-sm text-text-muted">
+            No domain renews in the next 60 days. Import your registrar dates to start the review.
+          </CardContent>
+        </Card>
+      ) : (
+        <Card>
+          <CardContent>
+            <table className="w-full text-left text-sm" data-testid="renewal-review-table">
+              <thead className="text-text-muted">
+                <tr>
+                  <th className="py-2 font-medium">Domain</th>
+                  <th className="py-2 font-medium">Renews in</th>
+                  <th className="py-2 font-medium">Cost (€)</th>
+                  <th className="py-2 font-medium">Verdict</th>
+                  <th className="py-2 font-medium">Decision</th>
+                </tr>
+              </thead>
+              <tbody>
+                {soon.map(({ entry, days }) => (
+                  <tr key={entry.domain} className="border-t border-border">
+                    <td className="py-2 font-mono text-text-primary">{entry.domain}</td>
+                    <td className="py-2 text-text-secondary">{days} day(s)</td>
+                    <td className="py-2 text-text-secondary">{entry.renewalCost}</td>
+                    <td className="py-2">
+                      <Badge
+                        variant={
+                          VERDICT_VARIANT[entry.verdict as keyof typeof VERDICT_VARIANT] ??
+                          'outline'
+                        }
+                      >
+                        {entry.verdict}
+                      </Badge>
+                    </td>
+                    <td className="py-2">
+                      <div className="flex gap-1">
+                        {(['keep', 'reprice', 'drop'] as const).map((verdict) => (
+                          <Button
+                            key={verdict}
+                            size="sm"
+                            variant="outline"
+                            onClick={() => requestVerdict(entry.domain, verdict)}
+                          >
+                            {verdict}
+                          </Button>
+                        ))}
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </CardContent>
+        </Card>
+      )}
+    </div>
+  );
+}

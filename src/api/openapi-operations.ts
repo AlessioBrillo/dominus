@@ -429,6 +429,17 @@ const ROWS: readonly Row[] = [
     { tag: 'Portfolio', summary: 'Remove a portfolio entry', success: '204' },
   ],
   [
+    'post',
+    '/portfolio/import/preview',
+    {
+      tag: 'Portfolio',
+      summary: 'Dry-run a registrar CSV import',
+      description:
+        'Normalises GoDaddy, Namecheap, Cloudflare or canonical CSV rows into portfolio import rows without writing anything. The operator-supplied default renewal cost and every warning are returned for review.',
+      body: true,
+    },
+  ],
+  [
     'patch',
     '/portfolio/{domain}/verdict',
     { tag: 'Portfolio', summary: 'Set the verdict of an entry', body: true },

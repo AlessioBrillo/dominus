@@ -1,6 +1,6 @@
 # DOMINUS — Open-Source Domain Decision Support & Portfolio Management Software
 
-> Open-source decision-support engine for buying, passing, reselling and managing DNS domain portfolios — available as a self-hosted community edition, an installable mobile PWA, or a managed cloud service. It does not appraise domains: it shows the maximum to pay, the trademark verdict and the renewal verdict, together with the evidence behind each one.
+> Open-source renewal-discipline tool for domain investors: import a real registrar list, decide keep / drop / reprice, and see the renewal money you actually saved. It does not appraise domains: every decision shows the evidence behind it and says plainly when the evidence is missing. Available self-hosted, as an installable PWA, or as a managed cloud service.
 
 [![License: AGPL v3](https://img.shields.io/badge/License-AGPL%20v3-blue.svg)](LICENSE)
 [![Node](https://img.shields.io/badge/node-%3E%3D22-brightgreen)](package.json)
@@ -9,11 +9,11 @@
 
 <!-- The gate is the Woodpecker pipeline (.woodpecker/ci.yml), run locally with `ci-local` (needs Docker) or on a Woodpecker server. GitHub Actions is a billing-blocked mirror, so its badges are not shown. -->
 
-DOMINUS is an **open-source domain investment tool** for purchase, portfolio and pricing decisions. It combines a conservative **heuristic estimate** (with an explicit buy ceiling, list price and evidence state), **expired domain analysis** (age, backlinks, Wayback history) and **portfolio management** (renewal clock, keep/drop/reprice verdicts) with a mandatory **trademark check** before any buy recommendation. It sells a decision method, not an appraisal: every estimate says which signals were available and which were not. It is **free software under AGPL v3**, free to fork, and needs **no paid API** in the community edition. The project charges no hosting fee; you pay for the infrastructure you run it on.
+DOMINUS is an **open-source renewal-discipline tool**. The recurring job is deciding which domains to keep and which to drop before the next renewal invoice; the acquisition score exists to inform that decision, not to compete with appraisal services. It combines a conservative **evidence-backed range** (with an explicit buy ceiling when comparable sales exist), **expired domain analysis** (age, backlinks, Wayback history) and a **renewal clock with keep/drop/reprice verdicts**, with a mandatory **trademark screening** before any buy recommendation. It sells a decision method, not a predicted price: every verdict says which signals were available, which were missing, and never prints a monetary figure without comparable evidence. It is **free software under AGPL v3**, free to fork, and needs **no paid API** in the community edition. The project charges no hosting fee; you pay for the infrastructure you run it on.
 
 **DOMINUS Community** (AGPL v3) — self-hosted, the full scoring engine and pipeline, with unlimited use in your own deployment and no paid tier required.
 
-**DOMINUS Cloud** — the managed edition: multi-tenant workspaces, PostgreSQL, automated backups, team seats and SSO. It is **not on sale yet**: the hosted edition is a waitlist while the operator identity and the fiscal position are completed. The self-hosted community edition is available now and has the same engine.
+**DOMINUS Cloud** — the managed edition: multi-tenant workspaces, PostgreSQL, automated backups, team seats and SSO. It is **not on sale yet**: the hosted edition is a waitlist while the operator identity and the fiscal position are completed. That is the *paid* gate; the *functional* gate is a separate, free validation instance used to prove the renewal decision with real portfolios (ADR-0120). The self-hosted community edition is available now and has the same engine.
 
 ---
 
@@ -200,14 +200,12 @@ node dist/cli.js score vintagecoffee.com
 Score: vintagecoffee.com
   Verdict:           PASS (TM clear)
   Range:             not calculable (fewer than 3 comparable sales; 0 found)
-  Expected value:    €376.92
-  Suggested buy max: €188.46
-  List price:        €942.31
+  monetary figures: not calculable (no comparable-sales range)
   Confidence:        20.0%
   Recommended:       NO (TM clear)
   Signal quality:    commercial=unavailable, market=unavailable, expiry=unavailable
 
-  Missing evidence:  commercial demand (no measured source); measured keyword volume and CPC; at least 3 comparable sales; real comparable sales (current comps are synthetic); expiry history (age, backlinks, snapshots)
+  Missing evidence:  commercial demand (no measured source); at least 3 comparable sales; expiry history (age, backlinks, snapshots)
   Rationale:         No sufficient comparable sales: a monetary range is not calculable, so no buy recommendation is supported by market evidence.
 
   Trademark gate:
@@ -497,10 +495,19 @@ list above is a subset of what the binary registers.
 ## Project Status
 
 v1.7.0 is the released tag. The v1.8.0 work and the mobile Phase A PWA work are
-in the tree but untagged and unreleased. Neither the paid Cloud launch nor a
-public PWA is claimed as available: both are blocked on operator prerequisites —
-a domain, SMTP, Hetzner/B2 accounts, a legal identity and an external audit.
-Code in a tree is not a deployment.
+in the tree but untagged and unreleased. v1.8.0 is now defined by **ADR-0120**
+as the first *functional* release, not the first paid release: its gate is
+twenty design partners making a real keep/drop decision on a free validation
+instance. The paid Cloud keeps its separate gate (operator identity, fiscal
+position, Hetzner/B2, Stripe test mode, third-party audit). Code in a tree is
+not a deployment, and a release is not a tag until the evidence exists.
+
+The two gates:
+
+| Gate | Judged by | Contract |
+| --- | --- | --- |
+| Functional release (free) | `npm run launch:check --validation` and `npm run evidence:validation` | import a real registrar list → keep/drop/reprice verdict → monthly digest → recorded outcome → realised renewal saving |
+| Paid Cloud launch | `npm run launch:check --cloud --paid`, `npm run acceptance:cloud`, `npm run launch:rehearse` | identity, TLS, Stripe test mode, backups, external probe, audit |
 
 DOMINUS v1.7.0 - The artifact tells the truth: `dominus doctor` reports its
 own version, database state, backup age and disk space on any installation,
@@ -510,10 +517,12 @@ Woodpecker server; GitHub Actions is a billing-blocked mirror and its badges
 are not shown. The migration gate takes a cross-process lock and
 a pre-migration snapshot, `dominus doctor` inspects without mutating, and
 `selfhost:up` brings a stack from zero to healthy in one command.
-`npm run launch:check` now judges a **community** deployment (the AGPL and
-the self-hosted data flow, no operator identity to publish) and a **Cloud**
-deployment (identity, Stripe, backups, probe, audit) with the same
-implementation, and `--paid` turns the Cloud contracts into hard failures.
+`npm run launch:check` judges a **community** deployment (the AGPL and
+the self-hosted data flow, no operator identity to publish), a **validation**
+deployment (the free hosted instance: origin, TLS, health, magic link, import,
+score, digest) and a **Cloud** deployment (identity, Stripe, backups, probe,
+audit) with the same implementation; `--paid` turns the Cloud contracts into
+hard failures.
 The gate writes evidence (`launch-evidence-<version>-<sha>.json` and `.md`)
 on pass and on fail, so a release can attach what approved it.
 `npm run launch:rehearse` builds the production-parity Cloud stack, runs the
@@ -530,24 +539,27 @@ the heuristic scoring engine, the mandatory trademark gate enforced on every
 purchase path (API, CLI, auto-approval, bid), real USPTO/EUIPO providers
 with caching, the portfolio tracker with renewal clock and keep/drop
 verdicts, outcomes, the backtest engine and the React dashboard are
-implemented and tested. Post-acquisition automation (ADR-0083) ships dark
-by default (`AUTOMATION_ENABLED=false`). The community edition is fully
-functional; DOMINUS Cloud adds multi-tenancy, team accounts with email
-invitations, SSO and Stripe billing, and is sold only when the operator
-identity and fiscal position are complete. See
+implemented and tested. Marketplace adapters, post-acquisition automation,
+store builds, Terraform enterprise profiles, programmatic SEO and auto-tuning
+are **frozen** until twenty design partners have made a real keep/drop decision
+(ADR-0120). Post-acquisition automation (ADR-0083) ships dark by default
+(`AUTOMATION_ENABLED=false`). The community edition is fully functional;
+DOMINUS Cloud adds multi-tenancy, team accounts with email invitations, SSO and
+Stripe billing, and is sold only when the operator identity and fiscal position
+are complete. See
 [docs/releases/upgrade-1.1.0.md](docs/releases/upgrade-1.1.0.md)
 and the [CHANGELOG](CHANGELOG.md) for the release history.
 
 ## FAQ
 
-**How does DOMINUS value a domain?**
-DOMINUS uses a transparent heuristic estimate engine with four signal groups: intrinsic quality (length, pronounceability, hyphens/numbers, TLD bonus), commercial demand (a real Keyword Planner export when you supply one, otherwise attributed NameBio RetailStats retail-sale counts — **not** search volume or CPC), market comparables (your own CSV, a paid NameBio key you own, or a public sales report read at runtime), and expiry signals for expired/closeout domains (age, backlinks, Wayback snapshots). Every weight is visible and tunable — no black box. The engine is deliberately **conservative**: when data is missing or a provider cannot be verified, it lowers the estimate or refuses to answer rather than guessing.
+**How does DOMINUS decide about a domain?**
+DOMINUS uses a transparent heuristic engine with four signal groups: intrinsic quality (length, pronounceability, hyphens/numbers, TLD bonus), commercial demand (a real Keyword Planner export when you supply one, otherwise attributed NameBio RetailStats retail-sale counts — **not** search volume or CPC), market comparables (your own CSV, a paid NameBio key you own, or a public sales report read at runtime), and expiry signals for expired/closeout domains (age, backlinks, Wayback snapshots). Every weight is visible and tunable — no black box. A monetary range is printed only when at least three real comparable sales exist; otherwise the answer says **"not calculable"** and no buy ceiling is invented. Every verdict names the missing evidence. The engine is deliberately conservative: no number is manufactured out of a constant.
 
 **Is DOMINUS really free?**
 Yes. The community edition is AGPL v3, self-hosted, and runs on free data sources (public RDAP, USPTO, EUIPO). For the community edition, no paid API is required and there is no feature gating — DOMINUS Cloud monetises hosting only.
 
 **What is the trademark gate?**
-Before recommending any buy, DOMINUS checks the candidate against USPTO and EUIPO trademark records. Any match blocks the candidate. This check is mandatory and cannot be bypassed — see [ADR-0006](docs/adr/0006-trademark-gate-mandate.md).
+Before recommending any buy, DOMINUS screens the candidate against USPTO and EUIPO trademark records. Any match blocks the candidate. The screening is mandatory and cannot be bypassed — see [ADR-0006](docs/adr/0006-trademark-gate-mandate.md). Coverage is US/EU: a `partial` result outside those registers is shown as partial and does **not** become `clear` or authorize a buy.
 
 **Does DOMINUS support expired domain analysis?**
 Yes. Import closeout CSVs of expired domains and DOMINUS carries age, backlinks, and Wayback history into the expiry signal, then runs the same DNS/RDAP availability verification and trademark gate.
@@ -561,7 +573,7 @@ stage degrades and never reports a domain as available, and a disagreement
 downgrades the verdict to "unknown" rather than trusting a single source.
 
 **How is DOMINUS different from Estibot, GoDaddy Appraisal, or Sedo?**
-Those are closed services whose methods you cannot audit. DOMINUS is open source (you can audit every weight), conservative by design, and decision-first: the output is a clear _buy/pass_ verdict with a purchase ceiling, not a marketing number. It also manages the portfolio after purchase (renewal clock, keep/drop/reprice) and integrates the trademark gate into the workflow. _As of 2026-11; based on publicly described methods, not a benchmark._
+Those are closed services that sell a predicted number. DOMINUS is open source (you can audit every weight) and renewal-first: the recurring question is which names to drop before the next invoice, and the output is a keep/drop/reprice verdict with the evidence behind it and the saving actually realised. When comparable sales do not support a range, DOMINUS says "not calculable" instead of manufacturing a price. The acquisition score is context for that decision, and the trademark screening is part of the workflow. _As of 2026-11; based on publicly described methods, not a benchmark._
 
 **Can I self-host DOMINUS?**
 Yes — from a single Raspberry Pi (SQLite) to Docker Compose with PostgreSQL, Redis, Prometheus and Grafana, to a Terraform-provisioned node. See the [Deployment Guide](docs/deployment/README.md).

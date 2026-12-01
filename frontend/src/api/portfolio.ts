@@ -20,10 +20,29 @@ export function fetchPortfolio(): Promise<PortfolioListResponse> {
   return fetchPortfolioEntries().then((portfolio) => ({ portfolio }));
 }
 
+export type RegistrarImportKind = 'godaddy' | 'namecheap' | 'cloudflare' | 'canonical';
+
 export interface PortfolioImportRow {
   domain: string;
   renewalDate: string;
   renewalCost: number;
+  registrar?: string;
+}
+
+export interface PortfolioImportPreviewResponse {
+  ok: boolean;
+  rows: PortfolioImportRow[];
+  warnings: string[];
+  error?: string;
+}
+
+/** Dry-run: normalise a registrar export without writing anything. */
+export function previewPortfolioImport(input: {
+  csv: string;
+  registrar: RegistrarImportKind;
+  defaultRenewalCost: number;
+}): Promise<PortfolioImportPreviewResponse> {
+  return api.post<PortfolioImportPreviewResponse>('/portfolio/import/preview', input);
 }
 
 export interface PortfolioImportResponse {

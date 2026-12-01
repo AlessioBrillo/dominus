@@ -10,6 +10,7 @@ import type { WatchlistService } from '../watchlist/watchlist-service.js';
 import type { AutoWeightTuner } from '../scoring/auto-tuner.js';
 import type { PortfolioRdapService } from '../portfolio/portfolio-rdap-service.js';
 import type { RevenueIngestionService } from '../services/revenue-ingestion-service.js';
+import type { RenewalDigestService } from '../services/renewal-digest-service.js';
 import type { BackupService } from './backup-service.js';
 import type { PitrHealthService } from './pitr-health-service.js';
 import type { Config } from '../config.js';
@@ -75,6 +76,8 @@ export interface SchedulerOptions {
    * it records reported ad revenue and never mutates external state.
    */
   revenueIngestionService?: RevenueIngestionService;
+  /** Monthly renewal digest. Registered only when SMTP is configured. */
+  renewalDigestService?: RenewalDigestService;
   /**
    * Distributed lock (Redis composite or DB pipeline_locks). When present,
    * concurrent cron fires from multiple scheduler replicas are deduplicated:
@@ -130,6 +133,7 @@ export class SchedulerService {
   private readonly jobQueueService: JobQueueService | undefined;
   private readonly portfolioHealthcheckService: PortfolioRdapService | undefined;
   private readonly revenueIngestionService: RevenueIngestionService | undefined;
+  private readonly renewalDigestService: RenewalDigestService | undefined;
   private readonly lock: LockProvider | undefined;
   private readonly pitrHealthService: PitrHealthService | undefined;
   private readonly tenantEnumerator: (() => Promise<string[]>) | undefined;
@@ -156,6 +160,7 @@ export class SchedulerService {
     this.jobQueueService = options.jobQueueService;
     this.portfolioHealthcheckService = options.portfolioHealthcheckService;
     this.revenueIngestionService = options.revenueIngestionService;
+    this.renewalDigestService = options.renewalDigestService;
     this.lock = options.lock;
     this.pitrHealthService = options.pitrHealthService;
     this.tenantEnumerator = options.tenantEnumerator;
@@ -201,6 +206,23 @@ export class SchedulerService {
       'RENEWAL_CHECK',
       'tenant',
     );
+
+    if (this.renewalDigestService) {
+      this.#register(
+        'renewal-digest',
+        this.config.SCHEDULER_RENEWAL_DIGEST_CRON,
+        'Email the monthly renewal review with realised savings only',
+        async () => {
+          const tenantId = resolveTenantId() ?? 'default';
+          const result = await this.renewalDigestService!.sendForTenant(tenantId);
+          const msg = `Renewal digest: ${String(result.renewingSoon)} domain(s) renewing soon, ${String(result.realisedAvoidedRenewalEur)} EUR realised, sent=${String(result.sent)}`;
+          logger.info(msg);
+          return msg;
+        },
+        undefined,
+        'tenant',
+      );
+    }
 
     if (this.portfolioHealthcheckService) {
       this.#register(

@@ -15,7 +15,7 @@
  * those promises that can be verified mechanically, and names the ones that
  * cannot.
  *
- * Two profiles, because the two editions make different promises:
+ * Three profiles, because the three promises are different (ADR-0120):
  *
  *   --cloud        the managed service: an operator identity, Stripe, a
  *                  metrics token, backups, an external probe, an audit.
@@ -23,14 +23,25 @@
  *                  data flow are the documents, there is no operator
  *                  identity to publish and no subscription to sell, and
  *                  the operator of the installation is the data controller.
+ *   --validation   the free functional-release validation instance: a
+ *                  canonical origin, TLS, health, the public score and
+ *                  legal surface, and the trademark canary are required,
+ *                  but Stripe, B2/backups, an external probe, the audit
+ *                  and a registered business identity are not. Those are
+ *                  paid-launch checks and are reported as informational.
  *
- * The profile is detected from the environment (DATABASE_URL, AUTH_PROVIDER)
- * exactly as the server detects it, and can always be forced.
+ * The cloud and community profiles are detected from the environment
+ * (DATABASE_URL, AUTH_PROVIDER) exactly as the server detects them, and
+ * can always be forced. --validation is a profile of the gate, not a mode
+ * the server publishes: the legal-document mode assertion is skipped for
+ * it with an explicit note rather than guessed.
  *
  * Usage:
  *
  *   npm run launch:check -- --cloud
  *   npm run launch:check -- --community --url http://localhost:3000
+ *   npm run launch:check -- --validation --url https://… \
+ *     --evidence evidence/validation
  *   npm run launch:check -- --cloud --url https://… --paid \
  *     --evidence .acceptance/launch
  *
@@ -58,6 +69,7 @@ const evidenceDir =
     ? args[evidenceIndex + 1]
     : undefined;
 const requirePaid = args.includes('--paid');
+const requireValidation = args.includes('--validation');
 const skipTrademark = args.includes('--skip-trademark');
 const asJson = args.includes('--json');
 
@@ -67,9 +79,24 @@ if (args.includes('--community') && (args.includes('--cloud') || requirePaid)) {
   console.error('launch-check: --community cannot be combined with --cloud or --paid');
   process.exit(2);
 }
+if (
+  requireValidation &&
+  (requirePaid || args.includes('--cloud') || args.includes('--community'))
+) {
+  console.error(
+    'launch-check: --validation is a standalone free-release profile: it cannot be combined with --paid, --cloud or --community',
+  );
+  process.exit(2);
+}
 if (requirePaid && skipTrademark) {
   console.error(
     'launch-check: --paid cannot be combined with --skip-trademark — the canary is a paid precondition',
+  );
+  process.exit(2);
+}
+if (requireValidation && skipTrademark) {
+  console.error(
+    'launch-check: --validation cannot be combined with --skip-trademark — the canary is a free-release precondition',
   );
   process.exit(2);
 }
@@ -85,6 +112,10 @@ const PLACEHOLDERS = ['.example', 'changeme', 'change_me', 'change-me', 'tbd', '
  * cannot disagree with the process it is checking. An explicit flag wins.
  */
 function detectMode() {
+  // The validation profile is a gate profile, not a server mode: it must win
+  // over the environment so a free validation instance is never judged by
+  // the paid-launch checks just because it runs on PostgreSQL.
+  if (requireValidation) return 'validation';
   if (args.includes('--community')) return 'community';
   if (args.includes('--cloud')) return 'cloud';
   // A paid launch is a Cloud launch: --paid cannot silently judge the
@@ -162,7 +193,11 @@ const BUSINESS_ONLY_FIELDS = [
   ['LEGAL_PEC', 'certified electronic address'],
 ];
 
-const paidDeployment = requirePaid || process.env.CLOUD_PAID_ENABLED === 'true';
+// A validation instance is free and performs no payments (ADR-0120). Even if
+// the operator runs it on the same host as a paid build, CLOUD_PAID_ENABLED
+// does not turn its paid checks on.
+const paidDeployment =
+  !requireValidation && (requirePaid || process.env.CLOUD_PAID_ENABLED === 'true');
 const entityKind = process.env.LEGAL_ENTITY_KIND ?? 'individual';
 const businessEntity = entityKind === 'sole_trader' || entityKind === 'company';
 
@@ -199,6 +234,13 @@ if (paidDeployment && mode !== 'cloud') {
       `missing or placeholder: ${missingIdentity.map(([n, what]) => `${n} (${what})`).join(', ')}`,
     );
   }
+} else if (mode === 'validation') {
+  record(
+    'identity',
+    'info',
+    'legal identity',
+    'a free validation instance does not publish a registered business identity — that belongs to the paid gate (--cloud --paid)',
+  );
 } else {
   record(
     'identity',
@@ -307,6 +349,13 @@ if (mode === 'cloud') {
       'Stripe is not configured: the paid surface fails closed (BILLING_NOT_CONFIGURED)',
     );
   }
+} else if (mode === 'validation') {
+  record(
+    'billing',
+    'info',
+    'billing configuration',
+    'the free validation instance takes no payments — Stripe price ids are a paid-launch check (--cloud --paid)',
+  );
 } else {
   record(
     'billing',
@@ -328,6 +377,13 @@ if (process.env.BACKUP_DIR && !isPlaceholder(process.env.BACKUP_DIR)) {
   } else {
     record('operations', 'warn', 'backups', 'BACKUP_RETENTION_DAYS is zero — nothing would be retained');
   }
+} else if (mode === 'validation') {
+  record(
+    'operations',
+    'warn',
+    'backups',
+    'BACKUP_DIR is not set — off-site backups are a paid-launch check; snapshot the validation database before changes',
+  );
 } else if (mode === 'cloud' || requirePaid) {
   record('operations', 'fail', 'backups', 'BACKUP_DIR is not set');
 } else {
@@ -384,6 +440,13 @@ if (externalProbe && !isPlaceholder(externalProbe)) {
     'external monitoring',
     'EXTERNAL_PROBE_URL is not set — the app node’s own monitor cannot report the app node’s outage',
   );
+} else if (mode === 'validation') {
+  record(
+    'operations',
+    'info',
+    'external monitoring',
+    'the free validation instance has no availability SLA — an external probe is a paid-launch check',
+  );
 } else {
   record('operations', 'info', 'external monitoring', 'the community edition has no availability SLA');
 }
@@ -407,6 +470,13 @@ if (externalAudit) {
   );
 } else if (mode === 'cloud') {
   record('security', 'warn', 'security audit', 'no third-party security review on file yet');
+} else if (mode === 'validation') {
+  record(
+    'security',
+    'info',
+    'security audit',
+    'the free validation instance is not covered by the paid-launch audit decision (ADR-0120)',
+  );
 } else {
   record('security', 'info', 'security audit', 'the community edition is not covered by the paid-launch decision');
 }
@@ -604,11 +674,28 @@ if (baseUrl) {
       slugs.join(',') === 'legal-notice,privacy,terms',
       `unexpected documents: ${slugs.join(', ')}`,
     );
-    assert(
-      response.json?.mode === mode,
-      `the deployment publishes the ${response.json?.mode} documents but this gate is judging ${mode}`,
-    );
-    return `${slugs.join(', ')} (${mode})`;
+    const publishedMode = response.json?.mode;
+    if (mode === 'validation') {
+      // The server publishes only cloud/community documents. "validation" is
+      // a profile of this gate, not a mode the server can report, so the
+      // equality assertion is skipped explicitly instead of being guessed.
+      assert(
+        publishedMode === 'cloud' || publishedMode === 'community',
+        `the deployment publishes an unexpected legal-document mode '${publishedMode}'`,
+      );
+      record(
+        'live',
+        'info',
+        'legal documents mode',
+        `the server publishes ${publishedMode} documents; the validation profile does not assert a server mode`,
+      );
+    } else {
+      assert(
+        publishedMode === mode,
+        `the deployment publishes the ${publishedMode} documents but this gate is judging ${mode}`,
+      );
+    }
+    return `${slugs.join(', ')} (${mode === 'validation' ? `published ${publishedMode}` : mode})`;
   });
 
   await check('live', 'legal footer', async () => {
@@ -787,6 +874,7 @@ const passes = results.filter((r) => r.status === 'pass');
 const summary = {
   mode,
   paid: requirePaid,
+  validation: requireValidation,
   url: baseUrl ?? null,
   checks: results.length,
   passed: passes.length,
@@ -843,7 +931,7 @@ if (evidenceDir) {
     `# Launch evidence — ${versionString} (${commitString})`,
     '',
     `- Generated: ${now}`,
-    `- Mode: ${mode}${requirePaid ? ' (paid)' : ''}`,
+    `- Mode: ${mode}${requireValidation ? ' (free functional-release validation)' : requirePaid ? ' (paid)' : ''}`,
     `- Deployment: ${baseUrl ?? 'not probed'}`,
     `- Result: **${summary.result.toUpperCase()}** — ${passes.length} passed, ${failures.length} failed, ${warnings.length} warnings`,
     '',
@@ -869,7 +957,7 @@ if (asJson) {
 if (!asJson) {
   console.log(
     `\nlaunch-check: ${results.length} check(s), ${failures.length} failed, ${warnings.length} warning(s)` +
-      ` — mode ${mode}${requirePaid ? ', paid launch' : ''}` +
+      ` — mode ${mode}${requireValidation ? ', free validation' : requirePaid ? ', paid launch' : ''}` +
       (baseUrl ? '' : ' (environment and repository only — add --url to check a deployment)'),
   );
 }

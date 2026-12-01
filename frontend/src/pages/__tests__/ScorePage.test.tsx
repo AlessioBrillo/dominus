@@ -18,6 +18,13 @@ const scoreResponse = {
     suggestedBuyMax: 150,
     suggestedListPrice: 1000,
     weightedScore: 0.7,
+    valueRange: {
+      basis: 'comps',
+      compsCount: 4,
+      lowEur: 200,
+      likelyEur: 500,
+      highEur: 900,
+    },
     breakdown: {
       intrinsic: { score: 0.9, weight: 0.4 },
       commercial: { score: 0.5, weight: 0.6 },
@@ -175,5 +182,59 @@ describe('ScorePage', () => {
     expect(await screen.findByText('PASS')).toBeInTheDocument();
     expect(screen.getByText('unverified')).toBeInTheDocument();
     expect(screen.getByText('Score alone')).toBeInTheDocument();
+  });
+
+  it('hides monetary figures when there is no comparable-sales range', async () => {
+    vi.mocked(scoreDomain).mockResolvedValueOnce({
+      ...scoreResponse,
+      score: {
+        ...scoreResponse.score,
+        valueRange: {
+          basis: 'unavailable',
+          compsCount: 2,
+          lowEur: 0,
+          likelyEur: 0,
+          highEur: 0,
+        },
+        missingEvidence: ['at least 3 comparable sales'],
+      },
+    } as never);
+    render(<ScorePage />);
+
+    fireEvent.change(screen.getByPlaceholderText('example.com'), {
+      target: { value: 'example.com' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: /score/i }));
+
+    expect(await screen.findByText(/not calculable/)).toBeInTheDocument();
+    expect(screen.getByTestId('evidence-card')).toBeInTheDocument();
+    expect(screen.queryByText('€250')).not.toBeInTheDocument();
+    expect(screen.queryByText('€150')).not.toBeInTheDocument();
+    expect(screen.queryByText('€1000')).not.toBeInTheDocument();
+    expect(screen.queryByText('Score alone')).not.toBeInTheDocument();
+    expect(screen.getByText(/Missing evidence: at least 3 comparable sales/)).toBeInTheDocument();
+  });
+
+  it('never presents a partial trademark verdict as clear', async () => {
+    vi.mocked(scoreDomain).mockResolvedValueOnce({
+      ...scoreResponse,
+      trademark: {
+        verdict: 'clear',
+        verifiedSources: ['USPTO', 'EUIPO'],
+        partial: true,
+      },
+    } as never);
+    render(<ScorePage />);
+
+    fireEvent.change(screen.getByPlaceholderText('example.com'), {
+      target: { value: 'example.com' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: /score/i }));
+
+    expect(await screen.findByText('not clear (partial)')).toBeInTheDocument();
+    expect(
+      screen.getByText(/(partial - US\/EU coverage only; not clear, buy not authorized)/),
+    ).toBeInTheDocument();
+    expect(screen.getAllByText('PASS').length).toBeGreaterThan(0);
   });
 });

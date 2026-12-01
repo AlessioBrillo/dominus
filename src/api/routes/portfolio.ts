@@ -11,6 +11,10 @@ import { type Verdict } from '../../types/portfolio.js';
 import { isOutcomeType } from '../../types/outcome.js';
 import { ConfigError } from '../../types/errors.js';
 import { getRouteParam } from '../route-utils.js';
+import {
+  parseRegistrarImport,
+  type RegistrarImportKind,
+} from '../../portfolio/registrar-import.js';
 
 const portfolioInputSchema = z.object({
   domain: z.string().min(1).max(255),
@@ -46,6 +50,16 @@ const portfolioImportSchema = z.object({
       }),
     )
     .min(1),
+});
+
+/**
+ * Dry-run contract: normalise a registrar export into the import rows and
+ * show them to the operator before anything is written (ADR-0120).
+ */
+const registrarImportPreviewSchema = z.object({
+  csv: z.string().min(1),
+  registrar: z.enum(['godaddy', 'namecheap', 'cloudflare', 'canonical']).default('canonical'),
+  defaultRenewalCost: z.number().nonnegative(),
 });
 
 const outcomeInputSchema = z.object({
@@ -124,6 +138,32 @@ export function createPortfolioRouter(
       next(err);
     }
   });
+
+  /**
+   * Preview a registrar CSV. Nothing is persisted: the caller can compare the
+   * parsed renewal dates and the applied default cost before confirming.
+   */
+  router.post(
+    '/import/preview',
+    async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+      try {
+        const parsed = registrarImportPreviewSchema.safeParse(req.body);
+        if (!parsed.success) {
+          res.status(400).json({ error: parseZodError(parsed.error) });
+          return;
+        }
+        res.json(
+          parseRegistrarImport(
+            parsed.data.csv,
+            parsed.data.registrar as RegistrarImportKind,
+            parsed.data.defaultRenewalCost,
+          ),
+        );
+      } catch (err: unknown) {
+        next(err);
+      }
+    },
+  );
 
   router.post('/import', async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     try {
@@ -206,7 +246,39 @@ export function createPortfolioRouter(
           res.status(400).json({ error: parseZodError(parsed.error) });
           return;
         }
+
+        // A decision that disagrees with the engine must say why. The reason
+        // is the calibration signal for the design-partner cohort (ADR-0120).
+        const current = (await manager.list()).find((item) => item.entry.domain === domain)?.entry;
+        const toolVerdict = current?.verdict ?? 'unknown';
+        const disagreement = current !== undefined && current.verdict !== parsed.data.verdict;
+        if (disagreement && (parsed.data.notes ?? '').trim() === '') {
+          res.status(400).json({
+            error: {
+              code: 'DISAGREEMENT_REASON_REQUIRED',
+              message: 'Explain why you overruled the DOMINUS verdict before saving the decision.',
+            },
+          });
+          return;
+        }
+
         await manager.updateVerdict(domain, parsed.data.verdict as Verdict, parsed.data.notes);
+        if (eventRepo !== undefined) {
+          try {
+            await eventRepo.record({
+              tenantId: req.tenantId ?? 'default',
+              type: 'decision_recorded',
+              props: {
+                domain,
+                verdict: parsed.data.verdict,
+                toolVerdict,
+                disagreement,
+              },
+            });
+          } catch (err: unknown) {
+            getLogger().warn({ err }, 'Decision event could not be recorded');
+          }
+        }
         if (eventRepo !== undefined && parsed.data.verdict !== 'reprice') {
           // The first real keep/drop decision is the activation outcome the
           // design-partner cohort is measured on (ADR-0117).

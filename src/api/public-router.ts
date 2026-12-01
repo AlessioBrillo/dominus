@@ -16,6 +16,7 @@ import type {
   ValuateScore,
 } from '../services/anon-scoring-service.js';
 import { isValidDomain } from '../utils/domain.js';
+import { hasValueRangeEvidence } from '../scoring/decision-contract.js';
 import { runWithTenant } from '../utils/tenant-context.js';
 import { getLogger } from '../logger.js';
 import type { RedisClient } from '../providers/redis/redis-client.js';
@@ -284,7 +285,19 @@ function sanitizePublicScore(
   score: ValuateScore,
   trademark: AnonTrademarkInfo | null | undefined,
 ): ValuateScore {
-  return trademark?.verdict === 'clear' ? score : { ...score, suggestedBuyMax: undefined };
+  const view: Record<string, unknown> = { ...score };
+  // A public decision never shows money without comparable sales, and the buy
+  // signal is removed unless the trademark screen positively cleared.
+  if (!hasValueRangeEvidence(score.valueRange)) {
+    delete view.expectedValue;
+    delete view.suggestedBuyMax;
+    delete view.suggestedListPrice;
+    delete view.bidRange;
+  }
+  if (trademark?.verdict !== 'clear') {
+    view.suggestedBuyMax = undefined;
+  }
+  return view as ValuateScore;
 }
 
 function scoreResponseData(data: PublicScoreData): object {
@@ -698,7 +711,10 @@ export function createPublicRouter(
           );
         } else {
           res.set('Cache-Control', `public, max-age=${VALUATE_CACHE_MAX_AGE_SECONDS}`);
-          res.json(result);
+          res.json({
+            ...result,
+            score: sanitizePublicScore(result.score, result.trademark),
+          });
         }
       } catch (err: unknown) {
         next(err);
@@ -949,12 +965,13 @@ export function createPublicRouter(
           ? (JSON.parse(row.trademark_json) as { verdict: string })
           : { verdict: 'unverified' };
 
+        const hasMoney = hasValueRangeEvidence(score?.valueRange);
         const png = await generateOgPng(row.domain, {
           domain: row.domain,
-          expectedValue: score.expectedValue ?? 0,
+          ...(hasMoney ? { expectedValue: score.expectedValue as number } : {}),
           confidence: score.confidence ?? 0,
           weightedScore: score.weightedScore ?? 0,
-          recommended: score.recommended ?? false,
+          recommended: (score.recommended ?? false) && hasMoney,
           trademark: trademark.verdict ?? 'unverified',
         });
 
@@ -1003,13 +1020,21 @@ export function createPublicRouter(
         const ogImageUrl = `/public/s/${slug}/og.png`;
         res.set('Cache-Control', 'public, max-age=3600');
         res.set('Link', `<${ogImageUrl}>; rel=preload; as=image`);
+        // The service stores the trademark verdict; `partial` is read
+        // defensively so an older row can never be presented as clear.
+        const trademarkForPage = safeData.trademark
+          ? {
+              ...safeData.trademark,
+              partial: (safeData.trademark as { partial?: unknown }).partial === true,
+            }
+          : null;
         res.send(
           renderScorePage(
             {
               slug: safeData.slug,
               domain: safeData.domain,
               score: safeData.score,
-              trademark: safeData.trademark,
+              trademark: trademarkForPage,
               viewCount: safeData.viewCount,
               createdAt: safeData.createdAt,
             },

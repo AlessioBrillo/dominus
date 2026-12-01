@@ -16,6 +16,7 @@ function makeStubEngine(): ScoringEngine {
         suggestedBuyMax: 50,
         suggestedListPrice: 200,
         weightedScore: 0.5,
+        valueRange: { basis: 'comps', compsCount: 4, lowEur: 100, likelyEur: 200, highEur: 300 },
         breakdown: {} as never,
         recommended: true,
         scoredAt: new Date().toISOString(),
