@@ -14,6 +14,7 @@ export interface CompsProviderConfig {
   publicCompsUrl?: string | undefined;
   publicCompsAttribution?: string | undefined;
   publicCompsSourceUrl?: string | undefined;
+  publicCompsProvenance?: string | undefined;
 }
 
 export function createCompsProvider(type: string, config: CompsProviderConfig): CompsProvider {
@@ -30,6 +31,7 @@ export function createCompsProvider(type: string, config: CompsProviderConfig): 
         url: config.publicCompsUrl ?? '',
         attribution: config.publicCompsAttribution ?? '',
         sourceUrl: config.publicCompsSourceUrl ?? '',
+        provenance: config.publicCompsProvenance ?? 'public-report',
       });
     default:
       throw new ProviderError(

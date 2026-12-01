@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { describe, it, expect } from 'vitest';
-import { buildValueRange, formatDecisionText } from '../decision-contract.js';
+import { buildValueRange, formatDecisionText, hasMonetaryEvidence } from '../decision-contract.js';
 import type { ScoreResult } from '../../types/score.js';
 
 const BASE: ScoreResult = {
@@ -23,6 +23,7 @@ const BASE: ScoreResult = {
   effectiveWeights: { intrinsic: 0.3, commercial: 0.35, market: 0.25, expiry: 0.1 },
   effectiveRecommendThreshold: 0.4,
   effectiveConfidenceThreshold: 0.3,
+  valueRange: { basis: 'comps', compsCount: 3, lowEur: 100, likelyEur: 200, highEur: 300 },
 };
 
 describe('decision contract', () => {
@@ -53,7 +54,7 @@ describe('decision contract', () => {
     expect(verdictAt).toBeGreaterThanOrEqual(0);
     expect(estimateAt).toBeGreaterThan(verdictAt);
     expect(text).toContain('Range:');
-    expect(text).toContain('Missing evidence:');
+    expect(text).toContain('Rationale:');
   });
 
   it('prints the source and attribution of each comparable sale', () => {
@@ -89,5 +90,49 @@ describe('decision contract', () => {
 
     expect(text).toContain('PASS (TM unverified)');
     expect(text).not.toContain('BUY (TM unverified)');
+  });
+
+  it('requires a comps-backed range of at least three sales before showing money', () => {
+    expect(hasMonetaryEvidence(BASE)).toBe(true);
+    expect(hasMonetaryEvidence({ ...BASE, valueRange: undefined })).toBe(false);
+    expect(
+      hasMonetaryEvidence({
+        ...BASE,
+        valueRange: { basis: 'unavailable', compsCount: 2, lowEur: 0, likelyEur: 0, highEur: 0 },
+      }),
+    ).toBe(false);
+    expect(
+      hasMonetaryEvidence({
+        ...BASE,
+        valueRange: { basis: 'comps', compsCount: 2, lowEur: 10, likelyEur: 20, highEur: 30 },
+      }),
+    ).toBe(false);
+  });
+
+  it('replaces all monetary lines with the not-calculable line when evidence is missing', () => {
+    const noEvidence: ScoreResult = { ...BASE, valueRange: buildValueRange([]) };
+
+    const text = formatDecisionText(noEvidence, { verdict: 'clear', sources: ['USPTO'] });
+
+    expect(text).toContain('  monetary figures: not calculable (no comparable-sales range)');
+    expect(text).not.toContain('Expected value:');
+    expect(text).not.toContain('Suggested buy max:');
+    expect(text).not.toContain('List price:');
+    expect(text).not.toContain('€376.92');
+  });
+
+  it('never presents a partial trademark verdict as clear', () => {
+    const promising: ScoreResult = { ...BASE, recommended: true };
+
+    const text = formatDecisionText(promising, {
+      verdict: 'clear',
+      sources: ['USPTO'],
+      partial: true,
+    });
+
+    expect(text).toContain('    (partial - US/EU coverage only; not clear, buy not authorized)');
+    expect(text).toContain('PASS (TM not-clear (partial))');
+    expect(text).not.toContain('BUY (TM clear)');
+    expect(text).not.toContain('Verdict:   clear');
   });
 });

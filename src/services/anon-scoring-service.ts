@@ -8,6 +8,7 @@ import { isValidDomain, parseDomain } from '../utils/domain.js';
 import { MemoryCache } from '../providers/cached-provider.js';
 import type { PublicScoreRepository } from '../db/repositories/public-score-repository.js';
 import { getLogger } from '../logger.js';
+import { hasMonetaryEvidence } from '../scoring/decision-contract.js';
 
 const logger = getLogger();
 
@@ -22,8 +23,16 @@ function sanitizeScoreForPublic(
   score: ScoreResult,
   trademark: AnonTrademarkInfo | null,
 ): ValuateScore {
-  const verified = trademark?.verdict === 'clear';
-  return verified ? score : { ...score, suggestedBuyMax: undefined };
+  const verified = trademark?.verdict === 'clear' && trademark?.partial !== true;
+  const view: Record<string, unknown> = { ...score };
+  if (!hasMonetaryEvidence(score)) {
+    delete view.expectedValue;
+    delete view.suggestedBuyMax;
+    delete view.suggestedListPrice;
+    delete view.bidRange;
+  }
+  if (!verified) view.suggestedBuyMax = undefined;
+  return view as ValuateScore;
 }
 
 export interface AnonTrademarkInfo {
@@ -31,6 +40,8 @@ export interface AnonTrademarkInfo {
   verifiedSources: string[];
   matchedMark?: string | null;
   matchedOwner?: string | null;
+  /** A partial screen is never a clear verdict (ADR-0120). */
+  partial?: boolean | undefined;
 }
 
 export interface AnonScoreResult {
@@ -244,6 +255,7 @@ export class AnonScoringService {
         verifiedSources: gateResult.verifiedSources,
         matchedMark: gateResult.matchedMark ?? null,
         matchedOwner: gateResult.matchedOwner ?? null,
+        ...(gateResult.partial !== undefined ? { partial: gateResult.partial } : {}),
       };
     } catch (err) {
       logger.warn({ err, domain }, 'Trademark gate failed during anonymous scoring');

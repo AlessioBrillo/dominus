@@ -18,6 +18,7 @@ import type { ScoringConfig } from './scoring-config.js';
 import { DEFAULT_SCORING_CONFIG } from './scoring-config.js';
 import { resolveEffectiveWeights, computeEffectiveThresholds } from './weights-loader.js';
 import type { MetricsCollector } from '../app/metrics-collector.js';
+import { classifyEvidenceSource, qualityForProvenance } from '../providers/provenance.js';
 
 /**
  * Turns provider provenance into a plain-language evidence class. A synthetic
@@ -26,15 +27,20 @@ import type { MetricsCollector } from '../app/metrics-collector.js';
  */
 function signalQuality(
   available: boolean,
+  details: Record<string, unknown>,
   source: string | undefined,
   coverage: number | undefined,
 ): SignalStatusItem['quality'] {
   if (!available) return 'unavailable';
-  if (source === 'synthetic-sample') return 'synthetic';
+  const declared = details['provenance'];
+  const provenance = typeof declared === 'string' ? declared : undefined;
+  const quality = qualityForProvenance(provenance) ?? classifyEvidenceSource(source);
+  if (quality === 'synthetic') return 'synthetic';
+  if (quality === 'estimated') return 'estimated';
   if (source === 'google-suggest' || source === 'fallback') return 'estimated';
   if (coverage !== undefined && coverage < 1) return 'estimated';
   // Unknown provenance is not proof of measurement.
-  if (source === undefined) return 'estimated';
+  if (source === undefined && provenance === undefined) return 'estimated';
   return 'measured';
 }
 
@@ -158,7 +164,14 @@ export class ScoringEngine {
     const commercialCoverage =
       typeof commercial.details.coverage === 'number' ? commercial.details.coverage : undefined;
     const marketSource = providerSource(market.details);
-    const compsAreSynthetic = marketSource === 'synthetic-sample';
+    const commercialQuality = signalQuality(
+      hasCommercialData,
+      commercial.details,
+      commercialSource,
+      commercialCoverage,
+    );
+    const marketQuality = signalQuality(hasMarketData, market.details, marketSource, undefined);
+    const compsAreSynthetic = marketQuality === 'synthetic';
 
     const signalStatus: SignalStatusItem[] = [
       { name: 'intrinsic', available: true },
@@ -170,7 +183,10 @@ export class ScoringEngine {
           ? { coverage: commercial.details.coverage }
           : {}),
         ...(commercialSource !== undefined ? { source: commercialSource } : {}),
-        quality: signalQuality(hasCommercialData, commercialSource, commercialCoverage),
+        ...(typeof commercial.details.provenance === 'string'
+          ? { provenance: commercial.details.provenance }
+          : {}),
+        quality: commercialQuality,
       },
       {
         name: 'market',
@@ -178,7 +194,10 @@ export class ScoringEngine {
         ...(market.providerError ? { error: market.providerError } : {}),
         ...(hasMarketData ? { dataDensity: market.dataDensity } : {}),
         ...(marketSource !== undefined ? { source: marketSource } : {}),
-        quality: signalQuality(hasMarketData, marketSource, undefined),
+        ...(typeof market.details.provenance === 'string'
+          ? { provenance: market.details.provenance }
+          : {}),
+        quality: marketQuality,
       },
       {
         name: 'expiry',
@@ -265,7 +284,7 @@ export class ScoringEngine {
 
     const missingEvidence: string[] = [];
     if (!hasCommercialData) missingEvidence.push('commercial demand (no measured source)');
-    if (commercialSource === 'synthetic-sample' || commercialSource === 'google-suggest') {
+    if (commercialQuality === 'synthetic' || commercialQuality === 'estimated') {
       missingEvidence.push('measured keyword volume and CPC');
     }
     if (valueRange.basis !== 'comps') missingEvidence.push('at least 3 comparable sales');

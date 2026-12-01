@@ -53,8 +53,17 @@ export function buildValueRange(prices: number[]): ValueRange {
   };
 }
 
-export function formatValueRange(result: ScoreResult): string {
-  const range = result.valueRange;
+/** The shared gate: money is only decidable from a comps-backed range. */
+export function hasValueRangeEvidence(range: ValueRange | undefined): boolean {
+  return range?.basis === 'comps' && range.compsCount >= 3;
+}
+
+/** A decision may not carry monetary figures without comparable sales. */
+export function hasMonetaryEvidence(result: ScoreResult): boolean {
+  return hasValueRangeEvidence(result.valueRange);
+}
+
+export function formatValueRangeEvidence(range: ValueRange | undefined): string {
   if (range === undefined || range.basis === 'unavailable') {
     const count = range?.compsCount ?? 0;
     return `not calculable (fewer than 3 comparable sales; ${String(count)} found)`;
@@ -62,18 +71,27 @@ export function formatValueRange(result: ScoreResult): string {
   return `${EUR.format(range.lowEur)} / ${EUR.format(range.likelyEur)} / ${EUR.format(range.highEur)} (low / likely / high, ${String(range.compsCount)} sales)`;
 }
 
+export function formatValueRange(result: ScoreResult): string {
+  return formatValueRangeEvidence(result.valueRange);
+}
+
 /** Render the decision. Trademark diagnostics stay on the same surface as the verdict. */
 export function formatDecisionText(result: ScoreResult, trademark?: TrademarkView): string {
-  const tmVerdict = trademark?.verdict ?? 'not-run';
-  const recommended = result.recommended && trademark?.verdict === 'clear';
+  const partialTm = trademark?.partial === true;
+  const tmVerdict = partialTm ? 'not-clear (partial)' : (trademark?.verdict ?? 'not-run');
+  const recommended = result.recommended && trademark?.verdict === 'clear' && !partialTm;
   const lines: string[] = [];
 
   lines.push(`Score: ${result.domain}`);
   lines.push(`  Verdict:           ${recommended ? 'BUY' : 'PASS'} (TM ${tmVerdict})`);
   lines.push(`  Range:             ${formatValueRange(result)}`);
-  lines.push(`  Expected value:    €${result.expectedValue.toFixed(2)}`);
-  lines.push(`  Suggested buy max: €${result.suggestedBuyMax.toFixed(2)}`);
-  lines.push(`  List price:        €${result.suggestedListPrice.toFixed(2)}`);
+  if (hasMonetaryEvidence(result)) {
+    lines.push(`  Expected value:    €${result.expectedValue.toFixed(2)}`);
+    lines.push(`  Suggested buy max: €${result.suggestedBuyMax.toFixed(2)}`);
+    lines.push(`  List price:        €${result.suggestedListPrice.toFixed(2)}`);
+  } else {
+    lines.push('  monetary figures: not calculable (no comparable-sales range)');
+  }
   lines.push(`  Confidence:        ${(result.confidence * 100).toFixed(1)}%`);
   lines.push(`  Recommended:       ${recommended ? 'YES' : 'NO'} (TM ${tmVerdict})`);
 
@@ -117,14 +135,14 @@ export function formatDecisionText(result: ScoreResult, trademark?: TrademarkVie
   if (trademark !== undefined) {
     lines.push('');
     lines.push('  Trademark gate:');
-    lines.push(`    Verdict:   ${trademark.verdict}`);
+    lines.push(`    Verdict:   ${tmVerdict}`);
     lines.push(`    Sources:   ${trademark.sources.join(', ') || 'none'}`);
     if (trademark.matchedMark !== undefined) {
       lines.push(`    Mark:      ${trademark.matchedMark}`);
       lines.push(`    Source:    ${trademark.matchSource ?? 'unknown'}`);
     }
-    if (trademark.partial === true) {
-      lines.push('    (partial result - one source did not respond; not a verified clear)');
+    if (partialTm) {
+      lines.push('    (partial - US/EU coverage only; not clear, buy not authorized)');
     }
     if (trademark.verdict === 'unverified') {
       lines.push('    (unverified - never recommended without a clear verdict)');

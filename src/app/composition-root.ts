@@ -128,6 +128,8 @@ import { SignupVerificationRepository } from '../db/repositories/signup-verifica
 import { MagicLinkTokenRepository } from '../db/repositories/magic-link-token-repository.js';
 import { MagicLinkService, type MagicLinkSessionClaims } from '../services/magic-link-service.js';
 import { LifecycleMailer } from '../services/lifecycle-mailer.js';
+import { RenewalDigestService } from '../services/renewal-digest-service.js';
+import { RenewalSavingsService } from '../services/renewal-savings-service.js';
 import { TenantNotificationSettingsRepository } from '../db/repositories/tenant-notification-settings-repository.js';
 import { EmailVerificationService } from '../services/email-verification-service.js';
 import { TenantNotificationService } from '../services/tenant-notification-service.js';
@@ -701,6 +703,7 @@ function buildSchedulerIfEnabled(
   metrics: MetricsCollector,
   revenueIngestionService: RevenueIngestionService,
   adminRepo: AdminRepository,
+  renewalDigestService: RenewalDigestService,
 ): SchedulerService | undefined {
   if (!config.SCHEDULER_ENABLED) return undefined;
 
@@ -749,6 +752,7 @@ function buildSchedulerIfEnabled(
     ...(lockProvider ? { lock: lockProvider } : {}),
     ...(autoTuner ? { autoTuner } : {}),
     revenueIngestionService,
+    renewalDigestService,
   });
 }
 
@@ -1611,6 +1615,23 @@ export async function createDependencies(config: Config): Promise<DominusDepende
     },
     usageEnforcer,
   );
+
+  // The monthly digest reports realised savings only. It is the recurring
+  // touchpoint that turns a one-off import into a renewal habit (ADR-0120).
+  const renewalSavingsService = new RenewalSavingsService(repos.outcomeRepo, repos.portfolioRepo);
+  const renewalDigestService = new RenewalDigestService({
+    portfolioManager,
+    savings: renewalSavingsService,
+    mailer,
+    ownerEmail: async (tenantId: string): Promise<string | undefined> => {
+      const seats = await repos.teamSeatsRepo.findByTenantId(tenantId);
+      const byEmail = (seat: { userId: string }): boolean => seat.userId.includes('@');
+      const owner =
+        seats.find((seat) => byEmail(seat) && seat.role === 'admin') ?? seats.find(byEmail);
+      return owner?.userId;
+    },
+  });
+
   portfolioManager.setRescoreService(
     new PortfolioRescoreService(
       engine,
@@ -1811,6 +1832,7 @@ export async function createDependencies(config: Config): Promise<DominusDepende
     metrics,
     revenueIngestion,
     repos.adminRepo,
+    renewalDigestService,
   );
 
   return {

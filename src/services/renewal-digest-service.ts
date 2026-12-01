@@ -1,0 +1,94 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+import type { Mailer } from '../providers/email/mailer.js';
+import { getLogger } from '../logger.js';
+import type { PortfolioManager } from '../portfolio/portfolio-manager.js';
+
+const logger = getLogger();
+
+export interface RenewalDigestSummary {
+  sent: boolean;
+  domainCount: number;
+  renewingSoon: number;
+  realisedAvoidedRenewalEur: number;
+}
+
+interface RenewalDigestDeps {
+  portfolioManager: PortfolioManager;
+  savings: {
+    getRealised(): Promise<{ realisedAvoidedRenewalEur: number; count: number }>;
+  };
+  mailer: Mailer | undefined;
+  ownerEmail: (tenantId: string) => Promise<string | undefined>;
+  /** Look-ahead window in days. Default 60. */
+  horizonDays?: number;
+}
+
+function daysUntil(renewalDate: string): number | undefined {
+  const value = Date.parse(`${renewalDate.slice(0, 10)}T00:00:00.000Z`);
+  if (Number.isNaN(value)) return undefined;
+  const today = Date.parse(`${new Date().toISOString().slice(0, 10)}T00:00:00.000Z`);
+  return Math.ceil((value - today) / 86_400_000);
+}
+
+/**
+ * The monthly renewal digest (ADR-0120). It reports the domains that need a
+ * decision and the money already saved. It never quotes a projected saving:
+ * only recorded drops before their renewal date count.
+ */
+export class RenewalDigestService {
+  constructor(private readonly deps: RenewalDigestDeps) {}
+
+  async sendForTenant(tenantId: string): Promise<RenewalDigestSummary> {
+    const entries = await this.deps.portfolioManager.list();
+    const horizon = this.deps.horizonDays ?? 60;
+    const soon = entries
+      .map((item) => ({ entry: item.entry, days: daysUntil(item.entry.renewalDate) }))
+      .filter((item): item is { entry: typeof item.entry; days: number } => item.days !== undefined)
+      .filter((item) => item.days >= 0 && item.days <= horizon)
+      .sort((a, b) => a.days - b.days);
+
+    const savings = await this.deps.savings.getRealised();
+    const summary: RenewalDigestSummary = {
+      sent: false,
+      domainCount: entries.length,
+      renewingSoon: soon.length,
+      realisedAvoidedRenewalEur: savings.realisedAvoidedRenewalEur,
+    };
+
+    if (!this.deps.mailer?.configured) return summary;
+
+    let email: string | undefined;
+    try {
+      email = await this.deps.ownerEmail(tenantId);
+    } catch (error) {
+      logger.warn({ error, tenantId }, 'Could not resolve the renewal digest recipient');
+      return summary;
+    }
+    if (!email) return summary;
+
+    const lines = [
+      `You track ${String(entries.length)} domain(s). ${String(soon.length)} renew within ${String(horizon)} days.`,
+      '',
+      'Domains needing a decision:',
+      ...soon.map(
+        (item) =>
+          `- ${item.entry.domain} — renews in ${String(item.days)} day(s), verdict: ${item.entry.verdict}`,
+      ),
+      '',
+      `Renewal money already saved: €${savings.realisedAvoidedRenewalEur.toFixed(2)} (${String(savings.count)} recorded drop(s)).`,
+      'This is realised money, not a projection.',
+    ];
+
+    try {
+      await this.deps.mailer.send({
+        to: email,
+        subject: 'Your DOMINUS renewal review',
+        text: `${lines.join('\n')}\n`,
+      });
+      summary.sent = true;
+    } catch (error) {
+      logger.warn({ error, tenantId }, 'Renewal digest could not be delivered');
+    }
+    return summary;
+  }
+}

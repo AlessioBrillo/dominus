@@ -48,6 +48,9 @@ const AnalyticsPage = lazy(() =>
 const PortfolioPage = lazy(() =>
   import('@/pages/PortfolioPage').then((m) => ({ default: m.PortfolioPage })),
 );
+const RenewalReviewPage = lazy(() =>
+  import('@/pages/RenewalReviewPage').then((m) => ({ default: m.RenewalReviewPage })),
+);
 const BuyPage = lazy(() => import('@/pages/BuyPage').then((m) => ({ default: m.BuyPage })));
 const ListingsPage = lazy(() =>
   import('@/pages/ListingsPage').then((m) => ({ default: m.ListingsPage })),
@@ -156,6 +159,7 @@ createRoot(document.getElementById('root')!).render(
                       <Route path="buy" element={<BuyPage />} />
                       <Route path="bids" element={<BidsPage />} />
                       <Route path="portfolio" element={<PortfolioPage />} />
+                      <Route path="renewal-review" element={<RenewalReviewPage />} />
                       <Route path="alerts" element={<AlertsPage />} />
                       <Route path="account" element={<AccountPage />} />
                       <Route path="outcomes" element={<OutcomesPage />} />

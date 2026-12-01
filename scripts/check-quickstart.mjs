@@ -43,9 +43,9 @@ const cli = join(root, 'dist', 'cli.js');
 
 /** The labels the human output must carry, in order. */
 const DECISION_LABELS = [
-  'Expected value:',
-  'Suggested buy max:',
-  'List price:',
+  'Range:',
+  // Without comparable sales the decision says so instead of printing money.
+  'monetary figures: not calculable',
   'Confidence:',
   'Recommended:',
 ];

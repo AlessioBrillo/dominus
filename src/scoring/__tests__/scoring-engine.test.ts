@@ -597,6 +597,48 @@ describe('ScoringEngine', () => {
     expect(result.signalStatus.find((s) => s.name === 'market')?.source).toBe('synthetic-sample');
   });
 
+  it('treats any declared synthetic tag as synthetic, not just the legacy filename', async () => {
+    for (const source of ['demo', 'fixture', 'synthetic', 'examples/renamed.csv']) {
+      const { keyword, comps } = makeProviders(50_000, 5, [2000, 3000]);
+      Object.defineProperty(comps, 'source', { value: source });
+      const result = await new ScoringEngine(keyword, comps).score({
+        domain: 'nova.com',
+        tld: '.com',
+        sld: 'nova',
+        isCloseout: false,
+      });
+      expect(result.signalStatus.find((s) => s.name === 'market')?.quality).toBe('synthetic');
+    }
+  });
+
+  it('classifies a public report as estimated unless the operator declares measured', async () => {
+    const scoreWith = async (
+      provenance: string,
+    ): Promise<Awaited<ReturnType<ScoringEngine['score']>>> => {
+      const { keyword, comps } = makeProviders(50_000, 5, [2000, 3000]);
+      Object.defineProperty(comps, 'source', { value: 'public-report' });
+      Object.defineProperty(comps, 'provenance', { value: provenance });
+      Object.defineProperty(comps, 'attribution', { value: 'Public daily sales report' });
+      Object.defineProperty(comps, 'sourceUrl', { value: 'https://example.org/report' });
+      return new ScoringEngine(keyword, comps).score({
+        domain: 'nova.com',
+        tld: '.com',
+        sld: 'nova',
+        isCloseout: false,
+      });
+    };
+
+    const estimated = await scoreWith('public-report');
+    const market = estimated.signalStatus.find((s) => s.name === 'market');
+    expect(market?.quality).toBe('estimated');
+    expect(market?.provenance).toBe('public-report');
+    expect(estimated.breakdown.market.details['attribution']).toBe('Public daily sales report');
+    expect(estimated.breakdown.market.details['sourceUrl']).toBe('https://example.org/report');
+
+    const measured = await scoreWith('measured');
+    expect(measured.signalStatus.find((s) => s.name === 'market')?.quality).toBe('measured');
+  });
+
   it('labels Google-Suggest-derived commercial data as estimated', async () => {
     const { comps } = makeProviders(50_000, 5, [2000]);
     const keyword: KeywordProvider = {

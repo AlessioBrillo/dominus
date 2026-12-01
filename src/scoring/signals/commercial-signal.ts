@@ -5,6 +5,7 @@ import type { CommercialSignalConfig } from '../scoring-config.js';
 import { DEFAULT_COMMERCIAL_CONFIG } from '../scoring-config.js';
 import { getLogger } from '../../logger.js';
 import type { MetricsCollector } from '../../app/metrics-collector.js';
+import { classifyEvidenceSource, qualityForProvenance } from '../../providers/provenance.js';
 
 const logger = getLogger();
 let commercialSignalProviderWarned = false;
@@ -28,6 +29,7 @@ export async function computeCommercialScore(
     monthlySalesCount?: number | undefined;
     averageSalePriceEur?: number | undefined;
     maxSalePriceEur?: number | undefined;
+    provenance?: string | undefined;
   };
   let providerError: string | undefined;
 
@@ -42,10 +44,9 @@ export async function computeCommercialScore(
   // full coverage, keyword-suggest estimates are partial, a missing answer
   // is none. It is carried into signalStatus so a redistributed weight is
   // visible to the reader instead of being inferred from a zero score.
-  const estimatedSource =
-    metricsData.source === 'fallback' ||
-    metricsData.source === 'google-suggest' ||
-    metricsData.source === 'synthetic-sample';
+  const declaredQuality =
+    qualityForProvenance(metricsData.provenance) ?? classifyEvidenceSource(metricsData.source);
+  const estimatedSource = declaredQuality === 'estimated' || declaredQuality === 'synthetic';
   const coverage =
     metricsData.covered === false || providerError !== undefined
       ? 0
@@ -106,11 +107,21 @@ export async function computeCommercialScore(
   // fixture or a suggestion-count estimate a Keyword Planner measurement.
   const signalBasis = hasRetailData
     ? 'retail-sales'
-    : metricsData.source === 'synthetic-sample'
+    : declaredQuality === 'synthetic'
       ? 'synthetic'
-      : metricsData.source === 'google-suggest' || metricsData.source === 'fallback'
+      : declaredQuality === 'estimated'
         ? 'estimated'
         : 'keyword-planner';
+
+  const provenance =
+    metricsData.provenance ??
+    (declaredQuality === 'synthetic'
+      ? 'synthetic'
+      : declaredQuality === 'estimated'
+        ? 'estimated'
+        : metricsData.source !== undefined
+          ? 'operator-file'
+          : undefined);
 
   return {
     score,
@@ -123,6 +134,7 @@ export async function computeCommercialScore(
       cpc: metricsData.cpc,
       coverage,
       ...(metricsData.source ? { source: metricsData.source } : {}),
+      ...(provenance !== undefined ? { provenance } : {}),
       signalBasis,
       ...(retailSales !== undefined ? { monthlySalesCount: retailSales } : {}),
       ...(metricsData.averageSalePriceEur !== undefined

@@ -22,6 +22,25 @@ describe('ManualKeywordProvider', () => {
     expect(metrics.source).toBe('synthetic-sample');
   });
 
+  it('keeps a renamed sample synthetic because the examples path is the contract', async () => {
+    const provider = new ManualKeywordProvider('examples/renamed-keywords.json');
+    const metrics = await provider.getMetrics('cloud');
+
+    expect(provider.provenance).toBe('synthetic');
+    expect(metrics.source).toBe('synthetic-sample');
+    expect(metrics.provenance).toBe('synthetic');
+  });
+
+  it('honours a declared synthetic tag and an explicit measured declaration', async () => {
+    const fixture = new ManualKeywordProvider('/opt/data/keywords.json', 'fixture');
+    const declared = new ManualKeywordProvider('examples/keywords-sample.json', 'measured');
+
+    expect(fixture.provenance).toBe('synthetic');
+    expect((await fixture.getMetrics('cloud')).provenance).toBe('synthetic');
+    expect(declared.provenance).toBe('measured');
+    expect((await declared.getMetrics('cloud')).provenance).toBe('measured');
+  });
+
   it('is case-insensitive for lookups', async () => {
     const provider = new ManualKeywordProvider();
     const a = await provider.getMetrics('SaaS');

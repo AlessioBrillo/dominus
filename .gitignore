@@ -70,6 +70,9 @@ bench-results.json
 playwright-report/
 test-results/
 
+# --- Generated validation evidence (per-run artifacts) ---
+evidence/
+
 # --- Cloud acceptance suite (fixtures hold live API keys) ---
 .acceptance/
 .acceptance-run*.log

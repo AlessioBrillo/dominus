@@ -47,6 +47,7 @@ import {
   updateVerdict,
   removeFromPortfolio,
   updatePortfolioEntry,
+  previewPortfolioImport,
 } from '../portfolio.js';
 import { fetchProviderStatuses } from '../providers.js';
 import { shareScore, getPublicScore } from '../public.js';
@@ -492,6 +493,20 @@ describe('api/portfolio', () => {
     mockedPatch.mockResolvedValueOnce({ ok: true });
     await updatePortfolioEntry('a.com', { notes: 'n' });
     expect(mockedPatch).toHaveBeenCalledWith('/portfolio/a.com', { notes: 'n' });
+  });
+
+  it('previewPortfolioImport posts a dry-run request', async () => {
+    mockedPost.mockResolvedValueOnce({ ok: true, rows: [], warnings: [] });
+    await previewPortfolioImport({
+      csv: 'Domain,Expires\na.com,2027-01-01',
+      registrar: 'godaddy',
+      defaultRenewalCost: 10,
+    });
+    expect(mockedPost).toHaveBeenCalledWith('/portfolio/import/preview', {
+      csv: 'Domain,Expires\na.com,2027-01-01',
+      registrar: 'godaddy',
+      defaultRenewalCost: 10,
+    });
   });
 });
 

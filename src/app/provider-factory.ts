@@ -105,6 +105,7 @@ export function buildCompsProvider(
     publicCompsUrl: config.PUBLIC_COMPS_URL,
     publicCompsAttribution: config.PUBLIC_COMPS_ATTRIBUTION,
     publicCompsSourceUrl: config.PUBLIC_COMPS_SOURCE_URL,
+    publicCompsProvenance: config.PUBLIC_COMPS_PROVENANCE,
   });
 
   const cache = CachedProvider.createJson<ComparableSale[]>(
@@ -118,6 +119,9 @@ export function buildCompsProvider(
   const cached: CompsProvider & { clearCache: () => void; pruneCache: () => void } = {
     getSales: (term: string, signal?: AbortSignal) => cache.get(term, signal),
     source: raw.source,
+    ...(raw.provenance !== undefined ? { provenance: raw.provenance } : {}),
+    ...(raw.attribution !== undefined ? { attribution: raw.attribution } : {}),
+    ...(raw.sourceUrl !== undefined ? { sourceUrl: raw.sourceUrl } : {}),
     clearCache: () => cache.clearCache(),
     pruneCache: () => cache.pruneCache(),
   };

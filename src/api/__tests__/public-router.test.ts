@@ -56,6 +56,7 @@ function makeScoreResult(overrides: Partial<ScoreResult> = {}): ScoreResult {
     effectiveWeights: { intrinsic: 0.3, commercial: 0.35, market: 0.25, expiry: 0.1 },
     effectiveRecommendThreshold: 0.4,
     effectiveConfidenceThreshold: 0.3,
+    valueRange: { basis: 'comps', compsCount: 4, lowEur: 100, likelyEur: 200, highEur: 300 },
     ...overrides,
   } as ScoreResult;
 }
@@ -639,6 +640,89 @@ describe('Public Router — /public', () => {
       expect(html).not.toContain('"@type":"AggregateRating"');
       expect(html).not.toContain('"@type":"Offer"');
       expect(html).not.toContain('"@type":"Review"');
+    });
+
+    it('renders monetary figures on the score page only with a comps-backed range', () => {
+      const data = {
+        slug: 'abcdef123456',
+        domain: 'example.com',
+        score: {
+          expectedValue: 100,
+          confidence: 0.65,
+          suggestedBuyMax: 50,
+          suggestedListPrice: 300,
+          weightedScore: 0.567,
+          recommended: true,
+          scoredAt: '2025-01-15T00:00:00.000Z',
+          valueRange: {
+            basis: 'comps' as const,
+            compsCount: 4,
+            lowEur: 100,
+            likelyEur: 200,
+            highEur: 300,
+          },
+        },
+        trademark: { verdict: 'clear', verifiedSources: ['USPTO'], partial: false },
+        viewCount: 10,
+        createdAt: '2025-01-15T00:00:00.000Z',
+      };
+
+      const withEvidence = renderScorePage(data, 'https://dominus.app');
+      expect(withEvidence).toContain('Expected Value');
+      expect(withEvidence).toContain('Suggested Buy Max');
+      expect(withEvidence).toContain('Suggested List Price');
+      expect(withEvidence).toContain('expected value €100');
+      expect(withEvidence).toContain('"name":"Expected value"');
+
+      const withoutEvidence = renderScorePage(
+        {
+          ...data,
+          score: { ...data.score, valueRange: undefined },
+        },
+        'https://dominus.app',
+      );
+      expect(withoutEvidence).toContain('Comparable-sales range');
+      expect(withoutEvidence).toContain('not calculable');
+      expect(withoutEvidence).not.toContain('Expected Value');
+      expect(withoutEvidence).not.toContain('Suggested Buy Max');
+      expect(withoutEvidence).not.toContain('Suggested List Price');
+      expect(withoutEvidence).not.toContain('€');
+      expect(withoutEvidence).not.toContain('"name":"Expected value"');
+      expect(withoutEvidence).toContain('"@type":"Dataset"');
+    });
+
+    it('never presents a partial trademark result as clear on the score page', () => {
+      const html = renderScorePage(
+        {
+          slug: 'abcdef123456',
+          domain: 'example.com',
+          score: {
+            expectedValue: 100,
+            confidence: 0.65,
+            suggestedBuyMax: 50,
+            suggestedListPrice: 300,
+            weightedScore: 0.567,
+            recommended: true,
+            scoredAt: '2025-01-15T00:00:00.000Z',
+            valueRange: {
+              basis: 'comps' as const,
+              compsCount: 4,
+              lowEur: 100,
+              likelyEur: 200,
+              highEur: 300,
+            },
+          },
+          trademark: { verdict: 'clear', verifiedSources: ['USPTO'], partial: true },
+          viewCount: 10,
+          createdAt: '2025-01-15T00:00:00.000Z',
+        },
+        'https://dominus.app',
+      );
+
+      expect(html).toContain('not clear, buy not authorized');
+      expect(html).not.toContain('Trademark: Clear');
+      expect(html).toContain('Not Recommended');
+      expect(html).not.toContain('Suggested Buy Max');
     });
 
     it('renderDomainPage includes Dataset + Organization and no fabricated rating', () => {

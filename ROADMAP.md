@@ -53,8 +53,11 @@ v1.8.0 (planned) - The Contract With The Real World: the defects that only
   an availability and trademark engine that never says "available" or
   "clear" on a guess; an infrastructure that can be applied (remote state,
   a WAL archive that archives); the breach procedure.
-Next: v1.8.0, then the first staging apply, the third-party audit, the
-fiscal position, and only then the paid Cloud tiers.
+Next: v1.8.0 "First Real Use", then — on a separate track — the first staging
+apply, the third-party audit, the fiscal position, and only then the paid Cloud
+tiers. The two tracks are separate by decision (ADR-0120): the functional
+release does not wait for the paid launch, and the paid launch does not open
+without it.
 In the tree after v1.8.0 (not tagged yet): the **mobile Phase A activation
 increment** — a mandatory three-step onboarding wizard (score → import →
 alerts), the ADR-0115 evidence contract on every phone decision surface,
@@ -63,6 +66,46 @@ count, a dedicated mobile Playwright project with WCAG scans, and the
 zero-precondition [PWA operations runbook](docs/releases/pwa-launch-operations.md).
 It prepares the activation gate of ADR-0117; it does not open the stores or the
 paid tiers.
+## In progress — v1.8.0 "First Real Use" (ADR-0120)
+
+The v1.8.0 work in the tree is retargeted from "the first paying customer" to
+**the first real use**. The release gate is now a free, hosted validation
+instance where an outsider imports a real registrar list, makes a keep/drop
+decision, receives a monthly renewal digest, records an outcome and sees a
+realised renewal saving. No card, no audit, no infrastructure apply is part of
+this gate; those remain mandatory for the paid Cloud, on their own track.
+
+- **Two gates, not one** — `launch:check --validation` judges the functional
+  release; `launch:check --cloud --paid` keeps judging the paid launch. ADR-0120
+  supersedes the release-gate definition of ADR-0112 while keeping its
+  real-service fixes.
+- **Renewal-first positioning** — keep/drop/reprice with realised savings is the
+  product; the acquisition score is the context for that decision, not the
+  headline. The engine never competes on appraisal precision.
+- **A real on-ramp** — CSV adapters for GoDaddy, Namecheap and Cloudflare with a
+  dry-import preview; the canonical `domain,YYYY-MM-DD,renewalCost` format stays
+  as a fallback. This is the step where the activation funnel is won or lost.
+- **A decision loop** — renewal review, recorded verdict with a mandatory
+  reason when the investor disagrees, a monthly digest, outcomes, and a card
+  that reports only realised avoided renewals.
+- **A completed evidence contract** — no monetary figure in CLI, API or public
+  HTML without a comparable-sales range; provenance as structured data, not a
+  filename convention; `Clear (partial)` never presented as `TM clear`.
+- **Feature freeze** — no new work on marketplace adapters, post-acquisition
+  automation, store/Capacitor builds, Terraform enterprise profiles,
+  programmatic SEO or auto-tuning until twenty design partners have made a real
+  keep/drop decision.
+- **Evidence over tag** — v1.8.0 is tagged only when twenty real decisions, the
+  funnel targets, a clean provenance contract and a green gate are present. If
+  the evidence is late, the collection period extends; no feature is added to
+  force the gate.
+- **Price from interviews** — the €29 of ADR-0111 stays provisional until
+  fifteen willingness-to-pay interviews record the actual answer.
+
+The minimal validation instance uses an operator-owned NameBio key for
+comparables with attribution. That key is scoped to validation: the community
+edition remains free, self-hosted and requiring no paid API, with BYOK optional.
+
 ## In the tree after v1.8.0 — "First Receipts" (untagged)
 
 The decision contract now leads with a verdict, an evidence-backed range and

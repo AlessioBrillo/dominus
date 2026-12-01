@@ -21,10 +21,16 @@ import {
   useUpdatePortfolioEntry,
   useImportPortfolio,
 } from '@/hooks/usePortfolio';
-import type { UpdatePortfolioEntryInput } from '@/api/portfolio';
+import {
+  previewPortfolioImport,
+  type PortfolioImportRow,
+  type RegistrarImportKind,
+  type UpdatePortfolioEntryInput,
+} from '@/api/portfolio';
 import { isValidIsoCalendarDate } from '@/lib/portfolio-import';
 import { Button } from '@/components/ui/button';
 import { CarryCostCard } from '@/components/CarryCostCard';
+import { RenewalSavingsCard } from '@/components/RenewalSavingsCard';
 import { Card, CardContent, CardHeader } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
@@ -184,36 +190,38 @@ function RenewalEditor({
  * The contract is the registrar's own data: domain, renewal date, cost.
  */
 function ImportPanel({ onClose }: { onClose: () => void }) {
+  const [registrar, setRegistrar] = useState<RegistrarImportKind>('godaddy');
+  const [defaultCost, setDefaultCost] = useState('10');
   const [csv, setCsv] = useState('');
   const [error, setError] = useState<string | null>(null);
+  const [rows, setRows] = useState<PortfolioImportRow[] | null>(null);
+  const [warnings, setWarnings] = useState<string[]>([]);
   const importMutation = useImportPortfolio();
 
-  const handleImport = () => {
-    const rows = csv
-      .split(/\r?\n/u)
-      .map((line) => line.trim())
-      .filter((line) => line !== '' && !line.toLowerCase().startsWith('domain'))
-      .map((line) => {
-        const [domain = '', renewalDate = '', renewalCost = ''] = line
-          .split(',')
-          .map((cell) => cell.trim());
-        return { domain, renewalDate, renewalCost: Number(renewalCost) };
-      })
-      .filter((row) => row.domain !== '');
-
-    if (rows.length === 0) {
-      setError('Enter at least one row: domain,YYYY-MM-DD,renewalCost');
-      return;
-    }
-    if (rows.some((row) => !isValidIsoCalendarDate(row.renewalDate))) {
-      setError('Every renewal date must be a real YYYY-MM-DD date from your registrar.');
-      return;
-    }
-    if (rows.some((row) => !Number.isFinite(row.renewalCost) || row.renewalCost < 0)) {
-      setError('Every renewal cost must be a non-negative number.');
-      return;
-    }
+  const handlePreview = async () => {
     setError(null);
+    setRows(null);
+    setWarnings([]);
+    const cost = Number(defaultCost);
+    if (!Number.isFinite(cost) || cost < 0) {
+      setError('Enter a valid annual renewal cost (a non-negative number).');
+      return;
+    }
+    try {
+      const result = await previewPortfolioImport({ csv, registrar, defaultRenewalCost: cost });
+      if (!result.ok) {
+        setError(result.error ?? 'The CSV could not be imported.');
+        return;
+      }
+      setRows(result.rows);
+      setWarnings(result.warnings);
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : 'The preview could not be loaded.');
+    }
+  };
+
+  const handleConfirm = () => {
+    if (rows === null) return;
     importMutation.mutate(rows, { onSuccess: onClose });
   };
 
@@ -224,21 +232,94 @@ function ImportPanel({ onClose }: { onClose: () => void }) {
       </CardHeader>
       <CardContent className="space-y-3">
         <p className="text-xs text-text-muted">
-          One row per domain: <code>domain,YYYY-MM-DD,renewalCost</code>. Missing or invalid renewal
-          dates are refused — the renewal clock is never invented.
+          Paste a registrar export. Dates and domains come from your registrar; the renewal cost is
+          the default you declare below, shown here before anything is saved.
         </p>
+        <div className="flex flex-wrap gap-3">
+          <div className="flex flex-col gap-1 text-xs text-text-muted">
+            Registrar
+            <select
+              aria-label="Registrar export format"
+              value={registrar}
+              onChange={(event) => setRegistrar(event.target.value as RegistrarImportKind)}
+              className="rounded-md border border-border bg-bg-primary p-2 text-sm text-text-primary"
+            >
+              <option value="godaddy">GoDaddy</option>
+              <option value="namecheap">Namecheap</option>
+              <option value="cloudflare">Cloudflare</option>
+              <option value="canonical">Other (domain,date,cost)</option>
+            </select>
+          </div>
+          <div className="flex flex-col gap-1 text-xs text-text-muted">
+            Annual renewal cost (€)
+            <Input
+              aria-label="Default annual renewal cost"
+              type="number"
+              min="0"
+              value={defaultCost}
+              onChange={(event) => setDefaultCost(event.target.value)}
+              className="w-32"
+            />
+          </div>
+        </div>
         <textarea
           aria-label="Portfolio import CSV"
           rows={5}
           value={csv}
           onChange={(event) => setCsv(event.target.value)}
-          placeholder="example.com,2027-04-12,10"
+          placeholder="Domain Name,Expires\nexample.com,2027-04-12"
           className="w-full rounded-md border border-border bg-bg-primary p-2 text-sm text-text-primary"
         />
-        {error !== null && <p className="text-xs text-danger">{error}</p>}
+        <Button size="sm" variant="outline" onClick={handlePreview}>
+          Preview import
+        </Button>
+        {error !== null && (
+          <p role="alert" className="text-xs text-danger">
+            {error}
+          </p>
+        )}
+        {rows !== null && (
+          <div data-testid="import-preview" className="space-y-2">
+            <p className="text-xs font-semibold text-text-primary">
+              {rows.length} domain(s) ready to import
+            </p>
+            <table className="w-full text-left text-xs text-text-primary">
+              <thead>
+                <tr>
+                  <th>Domain</th>
+                  <th>Renewal date</th>
+                  <th>Cost (€)</th>
+                  <th>Registrar</th>
+                </tr>
+              </thead>
+              <tbody>
+                {rows.slice(0, 25).map((row) => (
+                  <tr key={row.domain}>
+                    <td>{row.domain}</td>
+                    <td>{row.renewalDate}</td>
+                    <td>{row.renewalCost}</td>
+                    <td>{row.registrar ?? 'manual'}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+            {rows.length > 25 && (
+              <p className="text-xs text-text-muted">...and {rows.length - 25} more</p>
+            )}
+            {warnings.map((warning) => (
+              <p key={warning} className="text-xs text-warning">
+                {warning}
+              </p>
+            ))}
+          </div>
+        )}
         <div className="flex gap-2">
-          <Button size="sm" onClick={handleImport} disabled={importMutation.isPending}>
-            {importMutation.isPending ? 'Importing...' : 'Import'}
+          <Button
+            size="sm"
+            onClick={handleConfirm}
+            disabled={rows === null || importMutation.isPending}
+          >
+            {importMutation.isPending ? 'Importing...' : 'Confirm import'}
           </Button>
           <Button size="sm" variant="outline" onClick={onClose}>
             Cancel
@@ -264,6 +345,37 @@ export function PortfolioPage() {
   const setRenewalDraft = useCallback((domain: string, patch: RenewalDraft): void => {
     setRenewalDrafts((prev) => ({ ...prev, [domain]: { ...prev[domain], ...patch } }));
   }, []);
+  const [reasonPrompt, setReasonPrompt] = useState<{
+    domain: string;
+    verdict: 'keep' | 'drop' | 'reprice';
+    toolVerdict: string;
+  } | null>(null);
+  const [reason, setReason] = useState('');
+
+  /**
+   * Overruling the engine is allowed, but never silent. The reason becomes
+   * the calibration signal for the design-partner cohort (ADR-0120).
+   */
+  const requestVerdict = (domain: string, verdict: 'keep' | 'drop' | 'reprice'): void => {
+    const toolVerdict = portfolio.find((entry) => entry.domain === domain)?.verdict ?? 'unknown';
+    if (toolVerdict !== verdict && toolVerdict !== 'unknown') {
+      setReasonPrompt({ domain, verdict, toolVerdict });
+      setReason('');
+      return;
+    }
+    updateVerdict.mutate({ domain, input: { verdict } });
+  };
+
+  const confirmReason = (): void => {
+    if (reasonPrompt === null || reason.trim() === '') return;
+    updateVerdict.mutate(
+      {
+        domain: reasonPrompt.domain,
+        input: { verdict: reasonPrompt.verdict, notes: reason.trim() },
+      },
+      { onSuccess: () => setReasonPrompt(null) },
+    );
+  };
 
   const columns = useMemo(() => {
     const col = createColumnHelper<RowData>();
@@ -373,34 +485,13 @@ export function PortfolioPage() {
                   </Button>
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end" className="w-36">
-                  <DropdownMenuItem
-                    onClick={() =>
-                      updateVerdict.mutate({
-                        domain,
-                        input: { verdict: 'keep' },
-                      })
-                    }
-                  >
+                  <DropdownMenuItem onClick={() => requestVerdict(domain, 'keep')}>
                     Keep
                   </DropdownMenuItem>
-                  <DropdownMenuItem
-                    onClick={() =>
-                      updateVerdict.mutate({
-                        domain,
-                        input: { verdict: 'reprice' },
-                      })
-                    }
-                  >
+                  <DropdownMenuItem onClick={() => requestVerdict(domain, 'reprice')}>
                     Reprice
                   </DropdownMenuItem>
-                  <DropdownMenuItem
-                    onClick={() =>
-                      updateVerdict.mutate({
-                        domain,
-                        input: { verdict: 'drop' },
-                      })
-                    }
-                  >
+                  <DropdownMenuItem onClick={() => requestVerdict(domain, 'drop')}>
                     Drop
                   </DropdownMenuItem>
                   <DropdownMenuSeparator />
@@ -528,7 +619,47 @@ export function PortfolioPage() {
         </div>
       </div>
 
-      <CarryCostCard />
+      <div className="grid gap-4 md:grid-cols-2">
+        <RenewalSavingsCard />
+        <CarryCostCard />
+      </div>
+
+      {reasonPrompt !== null && (
+        <Card data-testid="disagreement-reason">
+          <CardHeader>
+            <h3 className="text-sm font-semibold text-text-primary">
+              Why did you overrule the {reasonPrompt.toolVerdict} verdict for {reasonPrompt.domain}?
+            </h3>
+          </CardHeader>
+          <CardContent className="space-y-3">
+            <p className="text-xs text-text-muted">
+              The engine suggested <strong>{reasonPrompt.toolVerdict}</strong>; you chose{' '}
+              <strong>{reasonPrompt.verdict}</strong>. Your reason is recorded with the decision and
+              feeds the backtest.
+            </p>
+            <textarea
+              aria-label="Reason for disagreeing with the verdict"
+              rows={3}
+              value={reason}
+              onChange={(event) => setReason(event.target.value)}
+              className="w-full rounded-md border border-border bg-bg-primary p-2 text-sm text-text-primary"
+            />
+            {reason.trim() === '' && (
+              <p role="alert" className="text-xs text-danger">
+                A reason is required before an overruled decision is saved.
+              </p>
+            )}
+            <div className="flex gap-2">
+              <Button size="sm" onClick={confirmReason} disabled={reason.trim() === ''}>
+                Save decision
+              </Button>
+              <Button size="sm" variant="outline" onClick={() => setReasonPrompt(null)}>
+                Cancel
+              </Button>
+            </div>
+          </CardContent>
+        </Card>
+      )}
 
       {showImport && <ImportPanel onClose={() => setShowImport(false)} />}
 
@@ -595,12 +726,7 @@ export function PortfolioPage() {
                           size="sm"
                           variant="outline"
                           disabled={updateVerdict.isPending}
-                          onClick={() =>
-                            updateVerdict.mutate({
-                              domain: entry.domain,
-                              input: { verdict },
-                            })
-                          }
+                          onClick={() => requestVerdict(entry.domain, verdict)}
                         >
                           {verdict.charAt(0).toUpperCase() + verdict.slice(1)}
                         </Button>

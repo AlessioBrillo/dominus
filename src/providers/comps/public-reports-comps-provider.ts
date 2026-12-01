@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import type { ComparableSale, CompsProvider } from './comps-provider.js';
+import { classifyEvidenceSource, type ProviderProvenance } from '../provenance.js';
 
 export interface PublicReportsCompsConfig {
   /** URL of a public sales report exported as CSV. No data is bundled. */
@@ -8,6 +9,12 @@ export interface PublicReportsCompsConfig {
   attribution: string;
   /** Link to the source's terms/report, rendered next to the receipts. */
   sourceUrl: string;
+  /**
+   * Declared provenance. A public report is an estimate by default: the
+   * operator may declare `measured` here when they have verified the report
+   * themselves (ADR-0120).
+   */
+  provenance?: string | undefined;
   /** Injectable for deterministic tests; defaults to global fetch. */
   fetchImpl?: typeof fetch | undefined;
   /** How long a fetched report stays fresh. Default: one hour. */
@@ -90,7 +97,8 @@ function tokenize(label: string): string[] {
  * same decision.
  */
 export class PublicReportsCompsProvider implements CompsProvider {
-  readonly source = 'public-reports';
+  readonly source = 'public-report';
+  readonly provenance: ProviderProvenance;
   readonly attribution: string;
   readonly sourceUrl: string;
   lastError: string | undefined;
@@ -105,6 +113,8 @@ export class PublicReportsCompsProvider implements CompsProvider {
     this.#url = config.url;
     this.attribution = config.attribution;
     this.sourceUrl = config.sourceUrl;
+    this.provenance =
+      classifyEvidenceSource(config.provenance) === 'measured' ? 'measured' : 'public-report';
     this.#fetch = config.fetchImpl ?? globalThis.fetch.bind(globalThis);
     this.#cacheTtlMs = config.cacheTtlMs ?? 3_600_000;
   }

@@ -106,6 +106,43 @@ describe('Portfolio API', () => {
     });
   });
 
+  describe('POST /api/v1/portfolio/import/preview', () => {
+    it('normalises a registrar export without writing anything', async () => {
+      const { app } = buildApp(provider);
+      const res = await request(app).post('/api/v1/portfolio/import/preview').send({
+        csv: 'Domain Name,Expires\nalpha.com,12-Apr-2027',
+        registrar: 'namecheap',
+        defaultRenewalCost: 10,
+      });
+
+      expect(res.status).toBe(200);
+      expect(res.body.ok).toBe(true);
+      expect(res.body.rows).toEqual([
+        {
+          domain: 'alpha.com',
+          renewalDate: '2027-04-12',
+          renewalCost: 10,
+          registrar: 'namecheap',
+        },
+      ]);
+      const listed = await request(app).get('/api/v1/portfolio');
+      expect(listed.body.portfolio).toEqual([]);
+    });
+
+    it('reports a bad date in the preview instead of importing it', async () => {
+      const { app } = buildApp(provider);
+      const res = await request(app).post('/api/v1/portfolio/import/preview').send({
+        csv: 'alpha.com,2027-02-31',
+        registrar: 'canonical',
+        defaultRenewalCost: 10,
+      });
+
+      expect(res.status).toBe(200);
+      expect(res.body.ok).toBe(false);
+      expect(res.body.error).toContain('renewal date');
+    });
+  });
+
   describe('POST /api/v1/portfolio', () => {
     it('creates a portfolio entry', async () => {
       const { app } = buildApp(provider);
@@ -187,6 +224,7 @@ describe('Portfolio API', () => {
       const recordOnce = vi.fn().mockResolvedValue(true);
       const eventRepo = {
         recordOnce,
+        record: vi.fn().mockResolvedValue(undefined),
       } as unknown as EventRepository;
       const { app, manager } = buildApp(provider, eventRepo);
       await manager.add({
@@ -201,7 +239,7 @@ describe('Portfolio API', () => {
 
       const res = await request(app)
         .patch('/api/v1/portfolio/alpha.com/verdict')
-        .send({ verdict: 'drop' });
+        .send({ verdict: 'drop', notes: 'Renewal cost doubled this year' });
 
       expect(res.status).toBe(200);
       expect(recordOnce).toHaveBeenCalledWith(
@@ -210,6 +248,26 @@ describe('Portfolio API', () => {
           props: { domain: 'alpha.com', verdict: 'drop' },
         }),
       );
+    });
+
+    it('refuses an unexplained disagreement with the engine verdict', async () => {
+      const { app, manager } = buildApp(provider);
+      await manager.add({
+        domain: 'alpha.com',
+        tld: '.com',
+        acquiredAt: '2025-01-01T00:00:00.000Z',
+        renewalDate: '2026-12-31T00:00:00.000Z',
+        acquisitionCost: 12,
+        renewalCost: 12,
+        registrar: 'namecheap',
+      });
+
+      const res = await request(app)
+        .patch('/api/v1/portfolio/alpha.com/verdict')
+        .send({ verdict: 'drop' });
+
+      expect(res.status).toBe(400);
+      expect(res.body.error.code).toBe('DISAGREEMENT_REASON_REQUIRED');
     });
   });
 

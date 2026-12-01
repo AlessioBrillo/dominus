@@ -125,6 +125,7 @@ re-running the original arguments.
 | [0117](0117-mobile-release-sequence.md)                                        | Mobile release sequence — PWA first, stores after evidence                                           | 2026-11-27 | Accepted                                                                     |
 | [0118](0118-operator-identity-sole-trader.md)                                  | Sole trader at first paid launch                                                                     | 2026-11-27 | Accepted                                                                     |
 | [0119](0119-first-receipts.md)                                                 | First Receipts — evidence-backed range, truthful provenance, fail-closed DNS                         | 2026-11-29 | Accepted                                                                     |
+| [0120](0120-functional-release-is-not-the-paid-release.md)                     | Functional release is not the paid release                                                           | 2026-11-30 | Accepted                                                                     |
 
 ## Conventions
 

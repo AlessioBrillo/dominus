@@ -10,10 +10,17 @@ vi.mock('@/api/portfolio', () => ({
   updateVerdict: vi.fn(),
   removeFromPortfolio: vi.fn(),
   updatePortfolioEntry: vi.fn(),
+  previewPortfolioImport: vi.fn(),
+  fetchRenewalSavings: vi.fn().mockResolvedValue({
+    realisedAvoidedRenewalEur: 0,
+    count: 0,
+    available: false,
+    events: [],
+  }),
 }));
 
 import { PortfolioPage } from '../PortfolioPage';
-import { fetchPortfolio, updatePortfolioEntry } from '@/api/portfolio';
+import { fetchPortfolio, updatePortfolioEntry, updateVerdict } from '@/api/portfolio';
 import { createWrapper } from '@/hooks/__tests__/test-utils';
 
 const mockPortfolio = [
@@ -164,6 +171,32 @@ describe('PortfolioPage', () => {
 
     expect(await screen.findByRole('alert')).toHaveTextContent(/YYYY-MM-DD/);
     expect(updatePortfolioEntry).not.toHaveBeenCalled();
+  });
+
+  it('requires a reason when the investor overrules the engine verdict', async () => {
+    vi.mocked(fetchPortfolio).mockResolvedValueOnce({ portfolio: mockPortfolio });
+    vi.mocked(updateVerdict).mockResolvedValue({ ok: true });
+    render(<PortfolioPage />, { wrapper: createWrapper() });
+
+    await waitFor(() => expect(screen.getByTestId('portfolio-cards')).toBeInTheDocument());
+    const cards = within(screen.getByTestId('portfolio-cards'));
+    await userEvent.click(cards.getAllByRole('button', { name: 'Drop' })[0]!);
+
+    const prompt = await screen.findByTestId('disagreement-reason');
+    expect(within(prompt).getByText(/engine suggested/)).toBeInTheDocument();
+    expect(updateVerdict).not.toHaveBeenCalled();
+
+    await userEvent.type(
+      within(prompt).getByLabelText('Reason for disagreeing with the verdict'),
+      'The registrar doubled the renewal cost',
+    );
+    await userEvent.click(within(prompt).getByRole('button', { name: 'Save decision' }));
+    await waitFor(() =>
+      expect(updateVerdict).toHaveBeenCalledWith('keep-domain.com', {
+        verdict: 'drop',
+        notes: 'The registrar doubled the renewal cost',
+      }),
+    );
   });
 
   it('shows the same renewal editors on mobile cards', async () => {

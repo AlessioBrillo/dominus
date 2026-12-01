@@ -9,11 +9,17 @@ import {
 } from './page-template.js';
 import { compareItemListJsonLd, breadcrumbJsonLd, organizationJsonLd, metaTags } from './jsonld.js';
 import type { JsonLdScoreData } from './jsonld.js';
+import {
+  hasValueRangeEvidence,
+  formatValueRangeEvidence,
+} from '../../scoring/decision-contract.js';
+import type { ValueRange } from '../../types/score.js';
 
 interface CompareScore {
   domain: string;
   score: {
     expectedValue: number;
+    valueRange?: ValueRange | undefined;
     confidence: number;
     suggestedBuyMax?: number | undefined;
     weightedScore: number;
@@ -24,13 +30,14 @@ interface CompareScore {
 }
 
 function toJsonLd(s: CompareScore['score'], domain: string): JsonLdScoreData {
+  const hasMoney = hasValueRangeEvidence(s.valueRange);
   return {
     domain,
-    expectedValue: s.expectedValue,
+    ...(hasMoney ? { expectedValue: s.expectedValue } : {}),
     confidence: s.confidence,
-    suggestedBuyMax: s.suggestedBuyMax,
+    ...(hasMoney && s.suggestedBuyMax !== undefined ? { suggestedBuyMax: s.suggestedBuyMax } : {}),
     weightedScore: s.weightedScore,
-    recommended: s.recommended,
+    recommended: s.recommended && hasMoney,
     scoredAt: s.scoredAt ?? new Date().toISOString(),
   };
 }
@@ -43,11 +50,13 @@ export function renderComparePage(
   siteUrl?: string,
 ): string {
   const site = siteUrl ?? DEFAULT_SITE_URL;
-  const title = `Compare ${escapeHtml(domain1)} vs ${escapeHtml(domain2)} — Domain Scores | ${SITE_NAME}`;
-  const description = `Side-by-side comparison of ${escapeHtml(domain1)} (EV: €${score1.score.expectedValue.toFixed(0)}) and ${escapeHtml(domain2)} (EV: €${score2.score.expectedValue.toFixed(0)}). Automated estimates, not appraisals.`;
+  const money1 = hasValueRangeEvidence(score1.score.valueRange);
+  const money2 = hasValueRangeEvidence(score2.score.valueRange);
+  const title = `Compare ${escapeHtml(domain1)} vs ${escapeHtml(domain2)} — Domain Decisions | ${SITE_NAME}`;
+  const description = `Side-by-side decision evidence for ${escapeHtml(domain1)} and ${escapeHtml(domain2)}. Monetary ranges are shown only when comparable sales support them.`;
   const canon = `/public/compare/${escapeHtml(domain1)}/${escapeHtml(domain2)}`;
   const ogTitle = `Compare ${escapeHtml(domain1)} vs ${escapeHtml(domain2)}`;
-  const ogDescription = `${escapeHtml(domain1)}: €${score1.score.expectedValue.toFixed(0)} EV — ${escapeHtml(domain2)}: €${score2.score.expectedValue.toFixed(0)} EV`;
+  const ogDescription = `Evidence-backed decision comparison — no invented prices.`;
 
   const il = compareItemListJsonLd(
     domain1,
@@ -71,22 +80,24 @@ export function renderComparePage(
     org,
   ].join('\n');
 
-  const col = (d: string, s: CompareScore): string =>
+  const col = (d: string, s: CompareScore, hasMoney: boolean): string =>
     [
       '<div class="col">',
       `<h2>${escapeHtml(d)}</h2>`,
-      `<div class="stat"><div class="stat-label">Expected Value</div><div class="stat-value ${s.score.expectedValue >= 100 ? 'positive' : ''}">€${s.score.expectedValue.toFixed(0)}</div></div>`,
+      hasMoney
+        ? `<div class="stat"><div class="stat-label">Evidence-backed range</div><div class="stat-value">${escapeHtml(formatValueRangeEvidence(s.score.valueRange))}</div></div>`
+        : '<div class="stat"><div class="stat-label">Range</div><div class="stat-value">not calculable (fewer than 3 comparable sales)</div></div>',
       `<div class="stat"><div class="stat-label">Weighted Score</div><div class="stat-value ${s.score.weightedScore >= 50 ? 'positive' : 'negative'}">${s.score.weightedScore.toFixed(2)}</div></div>`,
       `<div class="stat"><div class="stat-label">Confidence</div><div class="stat-value">${(s.score.confidence * 100).toFixed(0)}%</div></div>`,
-      `<div class="stat"><div class="stat-label">Verdict</div><div class="stat-value ${s.score.recommended ? 'positive' : 'negative'}">${s.score.recommended ? 'Buy' : 'Pass'}</div></div>`,
+      `<div class="stat"><div class="stat-label">Verdict</div><div class="stat-value ${s.score.recommended && hasMoney ? 'positive' : 'negative'}">${s.score.recommended && hasMoney ? 'Buy' : 'Pass'}</div></div>`,
       '</div>',
     ].join('\n');
 
   const bodyContent = [
     '<h1>Domain Score Comparison</h1>',
     '<div class="row">',
-    col(domain1, score1),
-    col(domain2, score2),
+    col(domain1, score1, money1),
+    col(domain2, score2, money2),
     '</div>',
     trackCtaHtml(site),
     '<p class="footer">Automated comparison by <a href="' +
