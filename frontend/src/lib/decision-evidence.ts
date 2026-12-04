@@ -45,7 +45,11 @@ export function summarizeDecision(score: ScoreResult, trademarkCleared = true): 
         ? (score.suggestedListPrice ?? null)
         : null,
     missingEvidence:
-      score.missingEvidence ?? (monetaryFiguresAllowed ? [] : ['at least 3 comparable sales']),
+      score.missingEvidence !== undefined && score.missingEvidence.length > 0
+        ? score.missingEvidence
+        : monetaryFiguresAllowed
+          ? []
+          : ['at least 3 comparable sales'],
   };
 }
 

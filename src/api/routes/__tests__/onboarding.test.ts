@@ -179,7 +179,7 @@ describe('API: /api/v1/onboarding', () => {
     };
 
     it('imports domains and returns verdict summary', async () => {
-      const res = await request(buildApp())
+      const res = await request(buildApp({ trademarkGate: makeTrademarkGate() }))
         .post('/api/v1/onboarding/portfolio/import')
         .send(validPayload);
       expect(res.status).toBe(201);
@@ -188,6 +188,34 @@ describe('API: /api/v1/onboarding', () => {
       expect(res.body.summary.drop).toBe(0);
       expect(res.body.verdicts[0].trademarkClear).toBe(true);
       expect(res.body.verdicts[0].suggestedBuyMax).toBe(350);
+    });
+
+    it('never clears a domain when no trademark gate ran', async () => {
+      const res = await request(buildApp())
+        .post('/api/v1/onboarding/portfolio/import')
+        .send(validPayload);
+
+      expect(res.status).toBe(201);
+      expect(res.body.verdicts[0].trademarkClear).toBe(false);
+      expect(res.body.verdicts[0].suggestedBuyMax).toBeNull();
+    });
+
+    it('never clears a domain on a partial trademark screen', async () => {
+      const gate = makeTrademarkGate();
+      (gate.check as ReturnType<typeof vi.fn>).mockResolvedValue({
+        domain: 'vintagecoffee.com',
+        verdict: GateVerdict.Clear,
+        verifiedSources: ['USPTO'],
+        partial: true,
+      });
+
+      const res = await request(buildApp({ trademarkGate: gate }))
+        .post('/api/v1/onboarding/portfolio/import')
+        .send(validPayload);
+
+      expect(res.status).toBe(201);
+      expect(res.body.verdicts[0].trademarkClear).toBe(false);
+      expect(res.body.verdicts[0].suggestedBuyMax).toBeNull();
     });
 
     it('withholds every monetary figure in a verdict without comparable sales', async () => {

@@ -148,8 +148,8 @@ function findColumn(headers: string[], patterns: readonly RegExp[]): number | un
 }
 
 const DOMAIN_COLUMN = [/domain/, /^name$/];
-const DATE_COLUMN = [/expir/, /renewal date/];
-const COST_COLUMN = [/renewal (price|cost|fee)/, /^price$/, /^cost$/, /annual/];
+const DATE_COLUMN = [/expir/, /renewal ?date/];
+const COST_COLUMN = [/renewal ?(price|cost|fee)/, /^price$/, /^cost$/, /annual/];
 
 export type RegistrarImportResult =
   | ({ ok: true; registrar: RegistrarId } & Extract<PortfolioImportParseResult, { ok: true }>)

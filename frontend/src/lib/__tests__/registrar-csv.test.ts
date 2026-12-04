@@ -62,6 +62,18 @@ describe('registrar CSV on-ramp', () => {
     expect(result.rows[0]?.renewalCost).toBe(18);
   });
 
+  it('accepts the documented camelCase canonical header', () => {
+    const result = parseRegistrarCsv(
+      'domain,renewalDate,renewalCost\nvintagecoffee.com,2027-04-10,18\n',
+      10,
+    );
+
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.rows[0]?.renewalDate).toBe('2027-04-10');
+    expect(result.rows[0]?.renewalCost).toBe(18);
+  });
+
   it('refuses the whole import when a registrar row has no valid renewal date', () => {
     const result = parseRegistrarCsv('Domain,Expiration Date\nexample.com,not a date\n', 10);
 

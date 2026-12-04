@@ -189,4 +189,19 @@ describe('decision contract', () => {
     expect(served).not.toHaveProperty('suggestedBuyMax');
     expect(served).toHaveProperty('expectedValue', 376.92);
   });
+
+  it('removes the buy signal when no trademark gate ran at all', () => {
+    const served = sanitizeScoreForDecision(BASE);
+
+    expect(served).not.toHaveProperty('suggestedBuyMax');
+    expect(served).toHaveProperty('expectedValue', 376.92);
+  });
+
+  it('does not invent a €0.00 buy figure in text when the gate did not clear', () => {
+    const text = formatDecisionText(BASE, { verdict: 'blocked', sources: ['USPTO'] });
+
+    expect(text).toContain('Expected value:');
+    expect(text).not.toContain('Suggested buy max: €0.00');
+    expect(text).not.toContain('Suggested buy max:');
+  });
 });

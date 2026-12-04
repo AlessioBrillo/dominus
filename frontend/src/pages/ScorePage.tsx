@@ -154,20 +154,10 @@ export function ScorePage() {
             <CardContent className="space-y-3">
               <div className="flex flex-wrap items-center gap-3">
                 <Badge
-                  variant={
-                    result.score.recommended &&
-                    result.trademark?.verdict === 'clear' &&
-                    !result.trademark.partial
-                      ? 'success'
-                      : 'outline'
-                  }
+                  variant={decision?.verdict === 'BUY' ? 'success' : 'outline'}
                   className="text-sm px-3 py-1"
                 >
-                  {result.score.recommended &&
-                  result.trademark?.verdict === 'clear' &&
-                  !result.trademark.partial
-                    ? 'BUY'
-                    : 'PASS'}
+                  {decision?.verdict ?? 'PASS'}
                 </Badge>
                 <span className="text-sm text-text-secondary">
                   Range: {decision?.rangeText ?? 'not calculable'}

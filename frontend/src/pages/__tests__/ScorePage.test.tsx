@@ -185,6 +185,12 @@ describe('ScorePage', () => {
   it('does not recommend a domain whose trademark is unverified', async () => {
     vi.mocked(scoreDomain).mockResolvedValueOnce({
       ...scoreResponse,
+      decision: {
+        ...scoreResponse.decision,
+        verdict: 'PASS',
+        recommended: false,
+        suggestedBuyMax: null,
+      },
       trademark: { verdict: 'unverified', verifiedSources: [] },
     } as never);
     render(<ScorePage />);
@@ -244,6 +250,12 @@ describe('ScorePage', () => {
   it('never presents a partial trademark verdict as clear', async () => {
     vi.mocked(scoreDomain).mockResolvedValueOnce({
       ...scoreResponse,
+      decision: {
+        ...scoreResponse.decision,
+        verdict: 'PASS',
+        recommended: false,
+        suggestedBuyMax: null,
+      },
       trademark: {
         verdict: 'clear',
         verifiedSources: ['USPTO', 'EUIPO'],

@@ -201,11 +201,14 @@ export function createOnboardingRouter(
               registrar: item.registrar,
             });
 
-            let trademarkClear = true;
+            // No gate, a partial screen or an unanswered source is never a
+            // clear verdict: withhold the buy figure in all three cases.
+            let trademarkClear = false;
             if (trademarkGate) {
               try {
                 const gateResult = await trademarkGate.check(item.domain);
-                trademarkClear = gateResult.verdict === GateVerdict.Clear;
+                trademarkClear =
+                  gateResult.verdict === GateVerdict.Clear && gateResult.partial !== true;
               } catch {
                 trademarkClear = false;
               }

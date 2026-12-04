@@ -249,7 +249,9 @@ describe('GET /api/v1/score/:domain', () => {
     // An unchecked domain is never a buy, even when the heuristic says yes
     // (ADR-0006). The structured decision agrees with the score.
     expect(res.body.score.recommended).toBe(false);
+    expect(res.body.score).not.toHaveProperty('suggestedBuyMax');
     expect(res.body.decision.verdict).toBe('PASS');
+    expect(res.body.trademarkBuyBlocked).toBe(true);
   });
 
   it('exposes one structured decision with money gated by comps and trademark', async () => {

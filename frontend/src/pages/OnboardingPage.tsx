@@ -460,8 +460,9 @@ export function OnboardingPage() {
                     detected for GoDaddy, Namecheap and Cloudflare. The canonical form{' '}
                     <code>domain,YYYY-MM-DD[,renewalCost]</code> still works. We copy the renewal
                     date from your registrar and never guess it: an invalid or missing date stops
-                    the whole import. Acquisition cost stays €0 because a registrar export does not
-                    include it.
+                    the whole import. Dates written with slashes are read as M/D/YYYY (US); use{' '}
+                    <code>YYYY-MM-DD</code> for European exports to avoid ambiguity. Acquisition
+                    cost stays €0 because a registrar export does not include it.
                   </p>
                 </div>
                 <div>

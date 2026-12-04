@@ -163,32 +163,13 @@ export class BacktestEngine {
     const biasPct = meanActual === 0 ? 0 : (biasEur / meanActual) * 100;
 
     const warnings: string[] = [];
-    // A missing portfolio row means the costs are UNKNOWN, not €0. Publishing
-    // profit for those signals would make a sale price look like pure profit.
-    const knownCosts = new Set<string>();
-    for (const domain of new Set(signals.map((signal) => signal.domain))) {
-      try {
-        const row = await this.db.queryOne<{
-          acquisition_cost: number;
-          renewal_cost: number;
-        }>(
-          'SELECT acquisition_cost, renewal_cost FROM portfolio_entries WHERE domain = ? AND tenant_id = ?',
-          [domain, resolveTenantId()],
-        );
-        // Both costs at zero means no cost was ever recorded: reporting
-        // profit there would just restate the sale price (ADR-0119).
-        if (
-          row !== null &&
-          row !== undefined &&
-          (Number(row.acquisition_cost) > 0 || Number(row.renewal_cost) > 0)
-        ) {
-          knownCosts.add(domain);
-        }
-      } catch {
-        // A failed lookup leaves the costs unknown; it never becomes €0.
-      }
-    }
-    const profitSignals = signals.filter((signal) => knownCosts.has(signal.domain));
+    // Use the costs captured in the signal, not the current portfolio row:
+    // a later edit must not change which historical signals count. Both costs
+    // at zero means no cost was recorded — profit would just restate the sale
+    // price, so the signal is excluded rather than reported (ADR-0119).
+    const profitSignals = signals.filter(
+      (signal) => signal.acquisitionCostEur > 0 || signal.totalRenewalCostPaidEur > 0,
+    );
     const excludedUnknownCost = signals.length - profitSignals.length;
     if (excludedUnknownCost > 0) {
       warnings.push(

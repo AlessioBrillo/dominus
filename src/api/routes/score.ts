@@ -5,6 +5,7 @@ import type { ScoringEngine } from '../../scoring/scoring-engine.js';
 import {
   buildDecisionView,
   hasMonetaryEvidence,
+  isTrademarkClear,
   sanitizeScoreForDecision,
 } from '../../scoring/decision-contract.js';
 import type { TrademarkGate } from '../../trademark/trademark-gate.js';
@@ -92,10 +93,16 @@ export function createScoreRouter(
           }
         }
 
-        let trademarkBuyBlocked = false;
-        if (trademark && trademark.verdict !== 'clear') {
-          trademarkBuyBlocked = true;
-        }
+        const trademarkView =
+          trademark !== undefined
+            ? {
+                verdict: String(trademark['verdict'] ?? 'not-run'),
+                partial: trademark['partial'] === true,
+              }
+            : undefined;
+        // The legacy flag must agree with the structured decision: a partial
+        // screen or a missing gate is a block, not "not blocked".
+        const trademarkBuyBlocked = !isTrademarkClear(trademarkView);
 
         await recordFunnelMilestone(
           eventRepo,
@@ -109,13 +116,6 @@ export function createScoreRouter(
         // comparable-sales range (ADR-0120). The single shared sanitizer is
         // the same one the CLI, the public router and the onboarding verdicts
         // use, so the surfaces cannot drift apart.
-        const trademarkView =
-          trademark !== undefined
-            ? {
-                verdict: String(trademark['verdict'] ?? 'not-run'),
-                partial: trademark['partial'] === true,
-              }
-            : undefined;
         const decision = buildDecisionView(scoreResult, trademarkView);
         const responseScore = {
           ...sanitizeScoreForDecision(scoreResult, trademarkView),

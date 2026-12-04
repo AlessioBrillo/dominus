@@ -132,7 +132,11 @@ export function buildDecisionView(
       quality: signal.quality,
     })),
     missingEvidence:
-      result.missingEvidence ?? (monetaryFiguresAllowed ? [] : ['at least 3 comparable sales']),
+      result.missingEvidence !== undefined && result.missingEvidence.length > 0
+        ? result.missingEvidence
+        : monetaryFiguresAllowed
+          ? []
+          : ['at least 3 comparable sales'],
     rationale: result.rationale ?? 'No additional evidence available.',
     comps: result.comps ?? [],
   };
@@ -162,7 +166,8 @@ export function sanitizeScoreForDecision(
     delete view['suggestedListPrice'];
     delete view['bidRange'];
   }
-  if (trademark !== undefined && !isTrademarkClear(trademark)) {
+  // An absent, blocked, unverified or partial gate never authorises a buy.
+  if (!isTrademarkClear(trademark)) {
     delete view['suggestedBuyMax'];
   }
   return view as DecisionScore;
@@ -194,7 +199,9 @@ export function formatDecisionText(result: ScoreResult, trademark?: TrademarkVie
   lines.push(`  Range:             ${view.rangeText}`);
   if (view.monetaryFiguresAllowed) {
     lines.push(`  Expected value:    €${String(view.expectedValue?.toFixed(2) ?? '0.00')}`);
-    lines.push(`  Suggested buy max: €${String(view.suggestedBuyMax?.toFixed(2) ?? '0.00')}`);
+    if (view.suggestedBuyMax !== null) {
+      lines.push(`  Suggested buy max: €${view.suggestedBuyMax.toFixed(2)}`);
+    }
     lines.push(`  List price:        €${String(view.suggestedListPrice?.toFixed(2) ?? '0.00')}`);
   } else {
     lines.push('  monetary figures: not calculable (no comparable-sales range)');
