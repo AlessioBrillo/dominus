@@ -16,7 +16,8 @@ import type {
   ValuateScore,
 } from '../services/anon-scoring-service.js';
 import { isValidDomain } from '../utils/domain.js';
-import { hasValueRangeEvidence } from '../scoring/decision-contract.js';
+import type { ScoreResult } from '../types/score.js';
+import { hasValueRangeEvidence, sanitizeScoreForDecision } from '../scoring/decision-contract.js';
 import { runWithTenant } from '../utils/tenant-context.js';
 import { getLogger } from '../logger.js';
 import type { RedisClient } from '../providers/redis/redis-client.js';
@@ -285,19 +286,13 @@ function sanitizePublicScore(
   score: ValuateScore,
   trademark: AnonTrademarkInfo | null | undefined,
 ): ValuateScore {
-  const view: Record<string, unknown> = { ...score };
   // A public decision never shows money without comparable sales, and the buy
-  // signal is removed unless the trademark screen positively cleared.
-  if (!hasValueRangeEvidence(score.valueRange)) {
-    delete view.expectedValue;
-    delete view.suggestedBuyMax;
-    delete view.suggestedListPrice;
-    delete view.bidRange;
-  }
-  if (trademark?.verdict !== 'clear') {
-    view.suggestedBuyMax = undefined;
-  }
-  return view as ValuateScore;
+  // signal is removed unless the trademark screen positively cleared. The
+  // rule lives in the shared decision contract, not in this router.
+  return sanitizeScoreForDecision(score as ScoreResult, {
+    verdict: trademark?.verdict ?? 'not-run',
+    partial: trademark?.partial,
+  }) as ValuateScore;
 }
 
 function scoreResponseData(data: PublicScoreData): object {

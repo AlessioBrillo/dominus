@@ -3,8 +3,10 @@ import { Router } from 'express';
 import type { Request, Response, NextFunction } from 'express';
 import { z } from 'zod';
 import type { OutcomeRepository } from '../../db/repositories/outcome-repository.js';
+import type { EventRepository } from '../../db/repositories/event-repository.js';
 import { isOutcomeType } from '../../types/outcome.js';
 import { getRouteParam } from '../route-utils.js';
+import { getLogger } from '../../logger.js';
 
 const outcomeInputSchema = z.object({
   domain: z.string().min(1),
@@ -31,6 +33,7 @@ function parseZodError(err: z.ZodError): { code: string; message: string; issues
 export function createOutcomesRouter(
   outcomeRepo: OutcomeRepository,
   onSaleRecorded?: (domain: string, salePriceEur: number) => void,
+  eventRepo?: EventRepository,
 ): Router {
   const router = Router();
 
@@ -69,6 +72,25 @@ export function createOutcomesRouter(
 
       if (parsed.data.type === 'sold' && parsed.data.salePriceEur !== undefined && onSaleRecorded) {
         onSaleRecorded(parsed.data.domain, parsed.data.salePriceEur);
+      }
+
+      // A recorded outcome is the last step of the validation funnel. The
+      // monetised saving itself is derived from outcomes + portfolio entries
+      // by RenewalSavingsService; no euro amount is guessed here (ADR-0120).
+      if (eventRepo !== undefined) {
+        try {
+          await eventRepo.recordOnce({
+            tenantId: req.tenantId ?? 'default',
+            type: 'outcome_recorded',
+            props: {
+              domain: outcome.domain,
+              outcomeType: outcome.type,
+              occurredAt: outcome.occurredAt,
+            },
+          });
+        } catch (err: unknown) {
+          getLogger().warn({ err }, 'Outcome funnel event could not be recorded');
+        }
       }
 
       res.status(201).json({ outcome });

@@ -125,6 +125,14 @@ async function preflight() {
   changelogSection(ver);
   log(`[ok] CHANGELOG.md has a section for ${ver}`);
 
+  // Functional-release evidence (ADR-0120). The merge gate stays unchanged;
+  // the tag is the gate that requires real decisions and realised savings.
+  // A missing database or unmet target exits non-zero and aborts before any
+  // tag, image or release is mutated.
+  log('release-cut: validation evidence (ADR-0120)');
+  nodeRun(['scripts/evidence-validation.mjs', '--strict']);
+  log('[ok] validation evidence meets the ADR-0120 targets');
+
   // Trademark canary: the one non-negotiable gate (Principle 6).
   log('release-cut: trademark canary (live registers)');
   nodeRun(['scripts/check-trademarks.mjs']);

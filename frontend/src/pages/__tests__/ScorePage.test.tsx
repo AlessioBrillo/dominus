@@ -30,6 +30,21 @@ const scoreResponse = {
       commercial: { score: 0.5, weight: 0.6 },
     },
   },
+  decision: {
+    domain: 'example.com',
+    verdict: 'BUY',
+    recommended: true,
+    range: { basis: 'comps', compsCount: 4, lowEur: 200, likelyEur: 500, highEur: 900 },
+    rangeText: '€200 / €500 / €900 (low / likely / high, 4 sales)',
+    monetaryFiguresAllowed: true,
+    expectedValue: 250,
+    suggestedBuyMax: 150,
+    suggestedListPrice: 1000,
+    confidence: 0.8,
+    signalQuality: [],
+    missingEvidence: [],
+    rationale: '',
+  },
   trademark: {
     verdict: 'clear',
     verifiedSources: ['USPTO'],
@@ -170,6 +185,12 @@ describe('ScorePage', () => {
   it('does not recommend a domain whose trademark is unverified', async () => {
     vi.mocked(scoreDomain).mockResolvedValueOnce({
       ...scoreResponse,
+      decision: {
+        ...scoreResponse.decision,
+        verdict: 'PASS',
+        recommended: false,
+        suggestedBuyMax: null,
+      },
       trademark: { verdict: 'unverified', verifiedSources: [] },
     } as never);
     render(<ScorePage />);
@@ -198,6 +219,17 @@ describe('ScorePage', () => {
         },
         missingEvidence: ['at least 3 comparable sales'],
       },
+      decision: {
+        ...scoreResponse.decision,
+        verdict: 'PASS',
+        recommended: false,
+        rangeText: 'not calculable (fewer than 3 comparable sales; 2 found)',
+        monetaryFiguresAllowed: false,
+        expectedValue: null,
+        suggestedBuyMax: null,
+        suggestedListPrice: null,
+        missingEvidence: ['at least 3 comparable sales'],
+      },
     } as never);
     render(<ScorePage />);
 
@@ -218,6 +250,12 @@ describe('ScorePage', () => {
   it('never presents a partial trademark verdict as clear', async () => {
     vi.mocked(scoreDomain).mockResolvedValueOnce({
       ...scoreResponse,
+      decision: {
+        ...scoreResponse.decision,
+        verdict: 'PASS',
+        recommended: false,
+        suggestedBuyMax: null,
+      },
       trademark: {
         verdict: 'clear',
         verifiedSources: ['USPTO', 'EUIPO'],

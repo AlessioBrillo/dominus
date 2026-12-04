@@ -144,7 +144,7 @@ describe('OnboardingPage', () => {
     renderWithProviders();
     await scoreFirstDomain(user);
     await user.type(
-      await screen.findByLabelText(/domains \(one per line\)/i),
+      await screen.findByLabelText(/registrar csv export/i),
       'a.com,2027-04-10,18\nb.com,2027-06-01',
     );
     await user.click(screen.getByRole('button', { name: /analyze portfolio/i }));
@@ -165,7 +165,7 @@ describe('OnboardingPage', () => {
     renderWithProviders();
     await scoreFirstDomain(user);
     await user.type(
-      await screen.findByLabelText(/domains \(one per line\)/i),
+      await screen.findByLabelText(/registrar csv export/i),
       'a.com,2027-04-10\nb.com,2027-06-01',
     );
     await user.click(screen.getByRole('button', { name: /analyze portfolio/i }));
@@ -192,7 +192,7 @@ describe('OnboardingPage', () => {
     renderWithProviders();
     await scoreFirstDomain(user);
     await user.type(
-      await screen.findByLabelText(/domains \(one per line\)/i),
+      await screen.findByLabelText(/registrar csv export/i),
       'VintageCoffee.com,2027-04-10,18\noldmaproom.net,2027-06-01',
     );
     await user.click(screen.getByRole('button', { name: /analyze portfolio/i }));
@@ -218,7 +218,7 @@ describe('OnboardingPage', () => {
     const user = userEvent.setup();
     renderWithProviders();
     await scoreFirstDomain(user);
-    await user.type(await screen.findByLabelText(/domains \(one per line\)/i), 'vintagecoffee.com');
+    await user.type(await screen.findByLabelText(/registrar csv export/i), 'vintagecoffee.com');
     await user.click(screen.getByRole('button', { name: /analyze portfolio/i }));
 
     expect(await screen.findByRole('alert')).toHaveTextContent(/YYYY-MM-DD/);

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import {
@@ -29,7 +29,8 @@ import { fetchUsageHistory } from '@/api/usage';
 import { createDevice, fetchPushStatus, subscribePush, type PushStatus } from '@/api/mobile';
 import { IS_STORE_BUILD, getStoredDeviceToken, storeDeviceToken } from '@/api/client';
 import { toApplicationServerKey } from '@/lib/web-push';
-import { parsePortfolioImport } from '@/lib/portfolio-import';
+import { parseRegistrarCsv } from '@/lib/registrar-csv';
+import { euro, hasComparableSales } from '@/lib/decision-evidence';
 import { SavingsCallout } from '@/components/SavingsCallout';
 import { ScoreGauge } from '@/components/ScoreGauge';
 import { Button } from '@/components/ui/button';
@@ -101,6 +102,12 @@ export function OnboardingPage() {
   const [importResult, setImportResult] = useState<PortfolioImportResponse | null>(null);
   const [importLoading, setImportLoading] = useState(false);
   const [importError, setImportError] = useState<string | null>(null);
+  // Dry-run preview: nothing is persisted until the investor confirms. Dates
+  // come from the registrar and are validated before any request is made.
+  const preview = useMemo(
+    () => parseRegistrarCsv(importData.domains, importData.renewalCost),
+    [importData.domains, importData.renewalCost],
+  );
 
   const [topics, setTopics] = useState({ renewal: true, watchlist: true, verdict: true });
   const [alertsLoading, setAlertsLoading] = useState(false);
@@ -179,9 +186,8 @@ export function OnboardingPage() {
 
     // Refuse the import on any missing or invalid date: a guessed renewal
     // date would silently corrupt the renewal clock and the keep/drop verdicts.
-    const parsed = parsePortfolioImport(importData.domains, importData.renewalCost);
-    if (!parsed.ok) {
-      setImportError(parsed.error);
+    if (!preview.ok) {
+      setImportError(preview.error);
       return;
     }
 
@@ -190,10 +196,10 @@ export function OnboardingPage() {
     // the user added the entries to their portfolio, not a guessed renewal
     // date and not a claim about when the domain was originally bought.
     const addedAt = new Date().toISOString();
-    const domains: PortfolioImportDomain[] = parsed.rows.map((row) => ({
+    const domains: PortfolioImportDomain[] = preview.rows.map((row) => ({
       ...row,
       acquiredAt: addedAt,
-      registrar: 'manual',
+      registrar: preview.registrar,
     }));
 
     try {
@@ -203,7 +209,7 @@ export function OnboardingPage() {
     } finally {
       setImportLoading(false);
     }
-  }, [importData]);
+  }, [preview]);
 
   const complete = useCallback(
     async (pushEnabled: boolean) => {
@@ -369,8 +375,14 @@ export function OnboardingPage() {
                   <div className="flex items-center justify-between gap-3">
                     <span className="font-medium text-text-primary">{scoreResult.domain}</span>
                     <span className="font-mono text-sm text-accent">
-                      €{scoreResult.score.expectedValue.toFixed(0)}{' '}
-                      <span className="text-xs text-text-muted">estimate</span>
+                      {hasComparableSales(scoreResult.score) ? (
+                        <>
+                          {euro(scoreResult.score.expectedValue)}{' '}
+                          <span className="text-xs text-text-muted">estimate</span>
+                        </>
+                      ) : (
+                        <span className="text-xs text-text-muted">not calculable (no comps)</span>
+                      )}
                     </span>
                   </div>
                   <div className="grid grid-cols-2 gap-3">
@@ -393,7 +405,7 @@ export function OnboardingPage() {
                     >
                       <span className="text-text-primary">{sample.domain}</span>
                       <span className="font-mono text-xs text-accent">
-                        €{sample.score.expectedValue.toFixed(0)} estimate
+                        {euro(sample.score.expectedValue)} estimate
                       </span>
                     </div>
                   ))}
@@ -427,7 +439,8 @@ export function OnboardingPage() {
               <div className="space-y-4">
                 <div>
                   <label htmlFor="import-domains" className="mb-1.5 block text-sm font-medium">
-                    Domains (one per line) — domain,YYYY-MM-DD,renewalCost
+                    Registrar CSV export — GoDaddy, Namecheap, Cloudflare, or
+                    domain,YYYY-MM-DD,renewalCost
                   </label>
                   <textarea
                     id="import-domains"
@@ -436,18 +449,20 @@ export function OnboardingPage() {
                       setImportData((prev) => ({ ...prev, domains: event.target.value }))
                     }
                     placeholder={
-                      'vintagecoffee.com,2027-04-10,18\noldmaproom.net,2027-06-01\ngreenharvest.io,2027-09-30,12'
+                      'Domain,Expiration Date,Renewal Price\nvintagecoffee.com,4/10/2027,$18.00\noldmaproom.net,6/1/2027,$12.50'
                     }
                     aria-describedby="import-domains-help"
                     rows={6}
                     className="w-full resize-none rounded-lg border border-border bg-bg-elevated px-3 py-2 text-sm text-text-primary placeholder:text-text-muted focus:outline-none focus:ring-2 focus:ring-brand-500/50"
                   />
                   <p id="import-domains-help" className="mt-1.5 text-xs text-text-muted">
-                    One domain per line: <code>domain,YYYY-MM-DD[,renewalCost]</code>. Copy the
-                    renewal date from your registrar — we never guess it, and an invalid or missing
-                    date stops the import. An optional header line (
-                    <code>domain,renewalDate,renewalCost</code>) is skipped. Acquisition cost
-                    defaults to €0 because the CSV does not include it.
+                    Paste the export as-is: the domain, expiry date and renewal-price columns are
+                    detected for GoDaddy, Namecheap and Cloudflare. The canonical form{' '}
+                    <code>domain,YYYY-MM-DD[,renewalCost]</code> still works. We copy the renewal
+                    date from your registrar and never guess it: an invalid or missing date stops
+                    the whole import. Dates written with slashes are read as M/D/YYYY (US); use{' '}
+                    <code>YYYY-MM-DD</code> for European exports to avoid ambiguity. Acquisition
+                    cost stays €0 because a registrar export does not include it.
                   </p>
                 </div>
                 <div>
@@ -471,6 +486,48 @@ export function OnboardingPage() {
                   </p>
                 </div>
               </div>
+
+              {importData.domains.trim() !== '' && (
+                <div
+                  data-testid="import-preview"
+                  role="region"
+                  aria-label="Dry-run import preview"
+                  className="rounded-lg border border-border bg-bg-muted p-3 text-sm"
+                >
+                  <p className="mb-2 text-xs text-text-muted">
+                    Preview — detected <strong>{preview.registrar}</strong> format ·{' '}
+                    {preview.ok ? `${String(preview.rows.length)} domains` : 'fix the error below'}.
+                    Nothing is saved until you confirm.
+                  </p>
+                  {preview.ok && (
+                    <table className="w-full text-left text-xs">
+                      <thead>
+                        <tr className="text-text-muted">
+                          <th scope="col">Domain</th>
+                          <th scope="col">Renews</th>
+                          <th scope="col">Cost</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {preview.rows.slice(0, 5).map((row) => (
+                          <tr key={row.domain}>
+                            <td className="font-mono text-text-primary">{row.domain}</td>
+                            <td className="font-mono text-text-primary">{row.renewalDate}</td>
+                            <td className="font-mono text-text-primary">
+                              €{row.renewalCost.toFixed(2)}
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  )}
+                  {preview.ok && preview.rows.length > 5 && (
+                    <p className="mt-1 text-xs text-text-muted">
+                      …and {String(preview.rows.length - 5)} more
+                    </p>
+                  )}
+                </div>
+              )}
 
               {importError && (
                 <p className="flex items-center gap-2 text-sm text-danger" role="alert">
@@ -548,7 +605,10 @@ export function OnboardingPage() {
                       >
                         <span className="text-text-primary">{verdict.domain}</span>
                         <span className="font-mono text-xs text-text-muted">
-                          €{verdict.expectedValue.toFixed(0)} · {verdict.verdict}
+                          {verdict.monetaryFiguresAllowed === false
+                            ? 'not calculable'
+                            : euro(verdict.expectedValue)}{' '}
+                          · {verdict.verdict}
                         </span>
                       </div>
                     ))}

@@ -593,11 +593,15 @@ async function main(): Promise<void> {
   protectedRouter.use('/providers', createProvidersRouter(deps.config));
   protectedRouter.use(
     '/outcomes',
-    createOutcomesRouter(deps.outcomeRepo, (domain, salePriceEur) => {
-      deps.jobQueueService.enqueueBacktestBuild().catch((err) => {
-        logger.error({ err, domain, salePriceEur }, 'Failed to enqueue backtest after sale');
-      });
-    }),
+    createOutcomesRouter(
+      deps.outcomeRepo,
+      (domain, salePriceEur) => {
+        deps.jobQueueService.enqueueBacktestBuild().catch((err) => {
+          logger.error({ err, domain, salePriceEur }, 'Failed to enqueue backtest after sale');
+        });
+      },
+      deps.eventRepo,
+    ),
   );
   protectedRouter.use(
     '/candidates',

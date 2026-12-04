@@ -71,7 +71,7 @@ export async function computeCommercialScore(
     logger.warn(
       {
         provider: provider.constructor.name,
-        keywordProvider: process.env.KEYWORD_PROVIDER ?? 'google-suggest',
+        keywordProvider: process.env.KEYWORD_PROVIDER ?? 'composite',
         coverage,
       },
       'Commercial signal: no measured demand - commercial weight will be redistributed to intrinsic. ' +

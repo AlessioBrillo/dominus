@@ -85,6 +85,12 @@ disagree.
   A retrieval failure is logged and the handler falls back to the metadata
   path, so a Stripe outage cannot block a subscription that Stripe has
   already confirmed.
+
+  **This fallback is superseded by ADR-0103.** The metadata path was the
+  defect: a Stripe outage could grant a plan from unverified metadata. The
+  plan is now resolved from the price id alone and an unresolvable price
+  grants nothing. ADR-0103 is the later decision; this ADR is kept for the
+  history of the retrieval mechanism only.
 - The plan is derived with the existing `resolvePlanForPriceId(priceId,
   tenantId)` — the same resolution the subscription lifecycle events use.
   One helper, one truth.

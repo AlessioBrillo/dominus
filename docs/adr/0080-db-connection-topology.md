@@ -5,6 +5,10 @@
 | Field | Value |
 |-------|-------|
 | **Status** | Proposed |
+
+> **Implementation note:** this ADR is not implemented. The adapter still
+> exposes the bulk-write and read pool factories. The consequences below are
+> the intended state of the chosen option, not a description of the code.
 | **Date** | 2026-10-02 |
 | **Authors** | AlessioBrillo |
 | **Deciders** | AlessioBrillo |

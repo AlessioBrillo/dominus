@@ -30,10 +30,13 @@ export interface ImportVerdict {
   domain: string;
   verdict: string;
   weightedScore: number;
-  expectedValue: number;
+  expectedValue: number | null;
   confidence: number;
-  suggestedBuyMax: number;
-  suggestedListPrice: number;
+  suggestedBuyMax: number | null;
+  suggestedListPrice: number | null;
+  /** The comparable-sales range, rendered verbatim when money is withheld. */
+  rangeText?: string;
+  monetaryFiguresAllowed?: boolean;
   trademarkClear: boolean;
   renewalCost: number;
 }

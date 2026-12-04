@@ -2,9 +2,12 @@
 import type { Command } from 'commander';
 import type { ScoringEngine } from '../../scoring/scoring-engine.js';
 import type { TrademarkGate } from '../../trademark/trademark-gate.js';
-import { GateVerdict } from '../../trademark/trademark-gate.js';
 import { isValidDomain } from '../../utils/domain.js';
-import { formatDecisionText } from '../../scoring/decision-contract.js';
+import {
+  buildDecisionView,
+  formatDecisionText,
+  sanitizeScoreForDecision,
+} from '../../scoring/decision-contract.js';
 
 export function registerScoreCommand(
   program: Command,
@@ -37,7 +40,6 @@ export function registerScoreCommand(
         // be a decision the reader already acted on. The gate is not
         // optional (Principle 6) - a domain that no register answered for
         // is never recommended.
-        let trademarkClear = false;
         let gateVerdict = 'not-run';
         let gateSources: string[] = [];
         let gatePartial = false;
@@ -47,7 +49,6 @@ export function registerScoreCommand(
         if (gate !== undefined) {
           try {
             const gateResult = await gate.check(domain);
-            trademarkClear = gateResult.verdict === GateVerdict.Clear;
             gateVerdict = gateResult.verdict;
             gateSources = gateResult.verifiedSources;
             gatePartial = gateResult.partial === true;
@@ -76,16 +77,24 @@ export function registerScoreCommand(
           process.exit(1);
         }
 
-        const recommended = result.recommended && trademarkClear;
+        const trademarkView = {
+          verdict: gateVerdict,
+          partial: gatePartial,
+        };
+        const decision = buildDecisionView(result, trademarkView);
+        const recommended = decision.recommended;
 
         if (options.json) {
           // The machine-readable form of the same decision. stdout carries
-          // exactly this object and nothing else, so it can be piped.
+          // exactly this object and nothing else, so it can be piped. Money is
+          // stripped by the shared contract: no comparable sales, no figure;
+          // no clear trademark, no buy figure (ADR-0115, ADR-0120).
           process.stdout.write(
             `${JSON.stringify(
               {
                 domain,
-                score: { ...result, recommended },
+                score: { ...sanitizeScoreForDecision(result, trademarkView), recommended },
+                decision,
                 trademark: {
                   verdict: gateVerdict,
                   sources: gateSources,

@@ -258,6 +258,46 @@ describe('ScoringEngine', () => {
     expect(result.signalStatus.find((s) => s.name === 'commercial')?.coverage).toBe(0.5);
   });
 
+  it('labels the heuristic intrinsic signal as estimated and the expiry signal by its provenance', async () => {
+    const { keyword, comps } = makeProviders(10000, 5);
+    const engine = new ScoringEngine(keyword, comps);
+    const result = await engine.score({
+      domain: 'labels.com',
+      tld: '.com',
+      sld: 'labels',
+      isCloseout: false,
+      domainAge: 8,
+      backlinks: 40,
+    });
+
+    const intrinsic = result.signalStatus.find((s) => s.name === 'intrinsic');
+    const expiry = result.signalStatus.find((s) => s.name === 'expiry');
+
+    expect(intrinsic?.quality).toBe('estimated');
+    expect(intrinsic?.source).toBe('heuristic-domain');
+    expect(expiry?.available).toBe(true);
+    expect(expiry?.quality).toBe('estimated');
+  });
+
+  it('distinguishes an unanswered comparable provider from an empty market', async () => {
+    const { keyword, comps } = makeProviders(10000, 0);
+    const compsProvider = comps as { lastError: string };
+    compsProvider.lastError = 'provider timed out';
+    const engine = new ScoringEngine(keyword, comps);
+    const result = await engine.score({
+      domain: 'failure.com',
+      tld: '.com',
+      sld: 'failure',
+      isCloseout: false,
+    });
+
+    const market = result.signalStatus.find((s) => s.name === 'market');
+    expect(market?.available).toBe(false);
+    expect(market?.quality).toBe('unavailable');
+    expect(market?.error).toContain('timed out');
+    expect(market?.unavailableReason).toBe('source-unavailable');
+  });
+
   it('applies full market anchor with dense recent sales (ADR-0055)', async () => {
     // 50 recent sales → dataDensity ≈ 1.0 → full anchor
     const recent = new Date();

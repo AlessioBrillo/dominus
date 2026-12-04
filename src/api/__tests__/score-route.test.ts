@@ -246,6 +246,27 @@ describe('GET /api/v1/score/:domain', () => {
     const res = await request(app).get('/api/v1/score/example.com');
     expect(res.status).toBe(200);
     expect(res.body.trademark).toBeUndefined();
-    expect(res.body.score.recommended).toBe(true);
+    // An unchecked domain is never a buy, even when the heuristic says yes
+    // (ADR-0006). The structured decision agrees with the score.
+    expect(res.body.score.recommended).toBe(false);
+    expect(res.body.score).not.toHaveProperty('suggestedBuyMax');
+    expect(res.body.decision.verdict).toBe('PASS');
+    expect(res.body.trademarkBuyBlocked).toBe(true);
+  });
+
+  it('exposes one structured decision with money gated by comps and trademark', async () => {
+    const engine = {
+      score: vi.fn().mockResolvedValue(makeScoreResult({ valueRange: undefined })),
+    } as unknown as ScoringEngine;
+    const app = express();
+    app.use('/api/v1/score', createScoreRouter(engine, makeStubGate()));
+    app.use(errorHandler);
+
+    const res = await request(app).get('/api/v1/score/example.com');
+
+    expect(res.body.decision.monetaryFiguresAllowed).toBe(false);
+    expect(res.body.decision.expectedValue).toBeNull();
+    expect(res.body.decision.suggestedBuyMax).toBeNull();
+    expect(res.body.decision.rangeText).toContain('not calculable');
   });
 });
