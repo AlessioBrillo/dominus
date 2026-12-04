@@ -2,7 +2,11 @@
 import { Router } from 'express';
 import type { Request, Response, NextFunction } from 'express';
 import type { ScoringEngine } from '../../scoring/scoring-engine.js';
-import { hasMonetaryEvidence } from '../../scoring/decision-contract.js';
+import {
+  buildDecisionView,
+  hasMonetaryEvidence,
+  sanitizeScoreForDecision,
+} from '../../scoring/decision-contract.js';
 import type { TrademarkGate } from '../../trademark/trademark-gate.js';
 import { isValidDomain, parseDomain } from '../../utils/domain.js';
 import { getRouteParam } from '../route-utils.js';
@@ -101,24 +105,24 @@ export function createScoreRouter(
         );
 
         // Defense in depth: the engine keeps its internal figures for
-        // analytics, but the response never exposes money without a
-        // comparable-sales range (ADR-0120). The buy signal is additionally
-        // removed when the trademark gate did not positively clear.
-        const responseScore: Record<string, unknown> = {
-          ...scoreResult,
-          recommended: scoreResult.recommended && !trademarkBuyBlocked,
+        // analytics, but the served copy never exposes money without a
+        // comparable-sales range (ADR-0120). The single shared sanitizer is
+        // the same one the CLI, the public router and the onboarding verdicts
+        // use, so the surfaces cannot drift apart.
+        const trademarkView =
+          trademark !== undefined
+            ? {
+                verdict: String(trademark['verdict'] ?? 'not-run'),
+                partial: trademark['partial'] === true,
+              }
+            : undefined;
+        const decision = buildDecisionView(scoreResult, trademarkView);
+        const responseScore = {
+          ...sanitizeScoreForDecision(scoreResult, trademarkView),
+          recommended: decision.recommended,
         };
-        if (!hasMonetaryEvidence(scoreResult)) {
-          delete responseScore['expectedValue'];
-          delete responseScore['suggestedBuyMax'];
-          delete responseScore['suggestedListPrice'];
-          delete responseScore['bidRange'];
-        }
-        if (trademarkBuyBlocked) {
-          delete responseScore['suggestedBuyMax'];
-        }
 
-        res.json({ domain, score: responseScore, trademark, trademarkBuyBlocked });
+        res.json({ domain, score: responseScore, decision, trademark, trademarkBuyBlocked });
       })
       .catch(next);
   });

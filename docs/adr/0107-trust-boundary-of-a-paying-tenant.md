@@ -56,10 +56,11 @@ silent no-op — and the operator's channels received the alerts.
 
 The registry of the tenant-scoped tables knew 32 tables when the work
 started; the row-level security policies of migration 0030 covered 15. The
-other 17 relied on the repository filter alone. The registry knows 36
-tables now (this branch adds the queue, the signup tokens and the tenant
-notification channels), and **22** of them are enforced by the database.
-The remaining 14 are control-plane: they have to be readable _before_ a
+other 17 relied on the repository filter alone. The registry knows 40
+tables now (the queue, the signup tokens, the tenant notification channels
+and the mobile device/push tables added after this ADR), and **23** of them
+are enforced by the database. The remaining 17 are control-plane: they have
+to be readable _before_ a
 tenant context exists (auth, billing, the queue) or they are the platform's
 own records, so their boundary is the repository that always carries the
 tenant id — and the registry, which the tests compare with the migration,
@@ -231,7 +232,8 @@ tenant) and `/api/v1/admin`.
   watchlist poll and the prune run for that customer, and the result
   reaches them.
 - A missing tenant context is an error, not a silent write to a phantom
-  tenant: the isolation is enforced by the database on 22 tables.
+  tenant: the isolation is enforced by the database on 23 tables (40 in the
+  registry; 17 control-plane tables remain repository-scoped).
 - The erasure of an account removes its queued work: the payloads carry
   the domains of the customer.
 - One customer cannot starve the others.

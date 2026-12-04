@@ -12,6 +12,14 @@
 | **Relates to** | ADR-0108, ADR-0111, ADR-0112, ADR-0115, ADR-0117, ADR-0119                                              |
 | **Project**    | DOMINUS                                                                                                 |
 
+> **Implementation note (validation instance):** the operator-owned NameBio
+> key of decision 7 is not required to start collecting evidence. The
+> validation instance uses `PublicReportsCompsProvider` with a stable public
+> sales-report URL and mandatory attribution; the community edition stays at
+> €0 with BYOK optional. The rule that matters is provenance — every monetary
+> figure carries a comparable-sales range and its source — not which provider
+> supplies the sales.
+
 ## Context
 
 Six months of work produced 646 commits, 114 ADRs, a five-stage pipeline, 23 CLI commands, 37 route modules and a 35-page dashboard. The public record is three GitHub stars, no forks, no watchers, no issue from a stranger, no design partner and no deployed instance. The repository itself says the product has "more surface than evidence" (ADR-0112) and that there are no design partners (ADR-0117). The constraint is not code; it is evidence that anyone can use the product to make a decision.

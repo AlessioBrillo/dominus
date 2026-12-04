@@ -252,7 +252,38 @@ describe('BacktestEngine', () => {
       expect(r.sampleSize).toBe(0);
       expect(r.meanAbsoluteErrorEur).toBe(0);
       expect(r.biasEur).toBe(0);
-      expect(r.buyMaxHitRate).toBe(0);
+      expect(r.underestimateRate).toBe(0);
+    });
+
+    it('leaves profit unknown when no acquisition or renewal cost was recorded', async () => {
+      await new PortfolioRepository(dbProvider).insert({
+        domain: 'freecom.com',
+        tld: '.com',
+        acquiredAt: '2025-01-01T00:00:00.000Z',
+        renewalDate: '2026-01-01T00:00:00.000Z',
+        acquisitionCost: 0,
+        renewalCost: 0,
+        registrar: 'test',
+      });
+      await seedScoringSnapshot(
+        dbProvider,
+        'freecom.com',
+        '2025-12-01T00:00:00.000Z',
+        1000,
+        500,
+        3000,
+        0.7,
+      );
+      await seedSoldOutcome(dbProvider, 'freecom.com', 1500, '2026-04-15T00:00:00.000Z');
+
+      await engine.snapshot();
+      const r = await engine.report();
+
+      expect(r.sampleSize).toBe(1);
+      expect(r.excludedUnknownCost).toBe(1);
+      expect(r.costCoverage).toBe(0);
+      expect(r.meanRealisedProfitEur).toBeUndefined();
+      expect(r.warnings.join(' ')).toContain('unknown');
     });
 
     it('computes MAE, bias, and buy-max accuracy on seeded signals', async () => {
@@ -301,7 +332,7 @@ describe('BacktestEngine', () => {
       // alpha: +500, beta: -200, gamma: +600 → mean +300
       expect(r.biasEur).toBeCloseTo(300, 1);
       // alpha 1500>500 ✓, beta 600>400 ✓, gamma 1800>600 ✓ → 3/3
-      expect(r.buyMaxHitRate).toBe(1);
+      expect(r.underestimateRate).toBe(1);
     });
 
     it('produces per-bucket calibration', async () => {

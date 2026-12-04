@@ -4,6 +4,7 @@ import type { Request, Response, NextFunction } from 'express';
 import { z } from 'zod';
 import type { DatabaseProvider } from '../../db/provider/interface.js';
 import type { ScoringEngine } from '../../scoring/scoring-engine.js';
+import { buildDecisionView } from '../../scoring/decision-contract.js';
 import { GateVerdict, type TrademarkGate } from '../../trademark/trademark-gate.js';
 import type { PortfolioManager } from '../../portfolio/portfolio-manager.js';
 import { parseDomain, isValidDomain } from '../../utils/domain.js';
@@ -160,10 +161,12 @@ export function createOnboardingRouter(
           domain: string;
           verdict: string;
           weightedScore: number;
-          expectedValue: number;
+          expectedValue: number | null;
           confidence: number;
-          suggestedBuyMax: number;
-          suggestedListPrice: number;
+          suggestedBuyMax: number | null;
+          suggestedListPrice: number | null;
+          rangeText: string;
+          monetaryFiguresAllowed: boolean;
           trademarkClear: boolean;
           renewalCost: number;
         }> = [];
@@ -209,6 +212,12 @@ export function createOnboardingRouter(
             }
 
             const verdict = scoreResult.recommended ? 'keep' : entry.verdict;
+            // A verdict shown to a customer is a decision surface: it carries
+            // no money unless comparable sales back it up, and no buy figure
+            // unless the trademark gate positively cleared (ADR-0115).
+            const decision = buildDecisionView(scoreResult, {
+              verdict: trademarkClear ? 'clear' : 'unverified',
+            });
 
             if (verdict === 'drop') {
               drop++;
@@ -223,10 +232,12 @@ export function createOnboardingRouter(
               domain: item.domain,
               verdict,
               weightedScore: scoreResult.weightedScore,
-              expectedValue: scoreResult.expectedValue,
+              expectedValue: decision.expectedValue,
               confidence: scoreResult.confidence,
-              suggestedBuyMax: scoreResult.suggestedBuyMax,
-              suggestedListPrice: scoreResult.suggestedListPrice,
+              suggestedBuyMax: decision.suggestedBuyMax,
+              suggestedListPrice: decision.suggestedListPrice,
+              rangeText: decision.rangeText,
+              monetaryFiguresAllowed: decision.monetaryFiguresAllowed,
               trademarkClear,
               renewalCost: item.renewalCost,
             });

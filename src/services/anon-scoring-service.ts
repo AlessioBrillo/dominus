@@ -8,7 +8,7 @@ import { isValidDomain, parseDomain } from '../utils/domain.js';
 import { MemoryCache } from '../providers/cached-provider.js';
 import type { PublicScoreRepository } from '../db/repositories/public-score-repository.js';
 import { getLogger } from '../logger.js';
-import { hasMonetaryEvidence } from '../scoring/decision-contract.js';
+import { sanitizeScoreForDecision } from '../scoring/decision-contract.js';
 
 const logger = getLogger();
 
@@ -23,16 +23,14 @@ function sanitizeScoreForPublic(
   score: ScoreResult,
   trademark: AnonTrademarkInfo | null,
 ): ValuateScore {
-  const verified = trademark?.verdict === 'clear' && trademark?.partial !== true;
-  const view: Record<string, unknown> = { ...score };
-  if (!hasMonetaryEvidence(score)) {
-    delete view.expectedValue;
-    delete view.suggestedBuyMax;
-    delete view.suggestedListPrice;
-    delete view.bidRange;
-  }
-  if (!verified) view.suggestedBuyMax = undefined;
-  return view as ValuateScore;
+  // Delegate to the one contract used by the CLI, the authenticated API and
+  // the onboarding verdicts. The served copy is stripped here; the internal
+  // ScoreResult keeps its figures for analytics.
+  const served = sanitizeScoreForDecision(score, {
+    verdict: trademark?.verdict ?? 'not-run',
+    partial: trademark?.partial,
+  });
+  return served as ValuateScore;
 }
 
 export interface AnonTrademarkInfo {

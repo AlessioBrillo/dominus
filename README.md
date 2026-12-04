@@ -203,7 +203,7 @@ Score: vintagecoffee.com
   monetary figures: not calculable (no comparable-sales range)
   Confidence:        20.0%
   Recommended:       NO (TM clear)
-  Signal quality:    commercial=unavailable, market=unavailable, expiry=unavailable
+  Signal quality:    intrinsic=estimated, commercial=unavailable, market=unavailable, expiry=unavailable
 
   Missing evidence:  commercial demand (no measured source); at least 3 comparable sales; expiry history (age, backlinks, snapshots)
   Rationale:         No sufficient comparable sales: a monetary range is not calculable, so no buy recommendation is supported by market evidence.

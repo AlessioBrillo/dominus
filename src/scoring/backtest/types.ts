@@ -20,11 +20,14 @@ export interface BacktestReport {
   biasEur: number;
   biasPct: number;
   buyMaxMeanAbsoluteErrorEur: number;
-  /** @deprecated Misleading name: this is the share of sales above the buy max. */
-  buyMaxHitRate: number;
   /** Share of realised sales priced above the advised ceiling (underestimates). */
-  underestimateRate?: number | undefined;
-  /** Sale price minus acquisition cost and renewal costs actually paid. */
+  underestimateRate: number;
+  /** Signals without a portfolio row: their costs are unknown, never €0. */
+  excludedUnknownCost: number;
+  /** Share of signals whose acquisition and renewal costs are known. */
+  costCoverage: number;
+  /** Sale price minus acquisition cost and renewal costs actually paid.
+   *  Undefined when no signal has known costs: never a profit built on €0. */
   meanRealisedProfitEur?: number | undefined;
   calibration: Record<ConfidenceBucket, CalibrationBucketStat>;
   warnings: string[];

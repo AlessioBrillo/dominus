@@ -1,6 +1,13 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { describe, it, expect } from 'vitest';
-import { buildValueRange, formatDecisionText, hasMonetaryEvidence } from '../decision-contract.js';
+import {
+  buildDecisionView,
+  buildValueRange,
+  formatDecisionText,
+  hasMonetaryEvidence,
+  isTrademarkClear,
+  sanitizeScoreForDecision,
+} from '../decision-contract.js';
 import type { ScoreResult } from '../../types/score.js';
 
 const BASE: ScoreResult = {
@@ -134,5 +141,52 @@ describe('decision contract', () => {
     expect(text).toContain('PASS (TM not-clear (partial))');
     expect(text).not.toContain('BUY (TM clear)');
     expect(text).not.toContain('Verdict:   clear');
+  });
+
+  it('builds a structured view with null money and the missing signal when comps are absent', () => {
+    const view = buildDecisionView({ ...BASE, valueRange: buildValueRange([]), recommended: true });
+
+    expect(view.verdict).toBe('PASS');
+    expect(view.monetaryFiguresAllowed).toBe(false);
+    expect(view.expectedValue).toBeNull();
+    expect(view.suggestedBuyMax).toBeNull();
+    expect(view.suggestedListPrice).toBeNull();
+    expect(view.rangeText).toContain('not calculable');
+    expect(view.missingEvidence).toContain('at least 3 comparable sales');
+  });
+
+  it('keeps the buy figure in the view only when the trademark gate positively cleared', () => {
+    const cleared = buildDecisionView({ ...BASE, recommended: true }, { verdict: 'clear' });
+    const blocked = buildDecisionView({ ...BASE, recommended: true }, { verdict: 'blocked' });
+
+    expect(cleared.verdict).toBe('BUY');
+    expect(cleared.suggestedBuyMax).toBe(188.46);
+    expect(blocked.verdict).toBe('PASS');
+    expect(blocked.suggestedBuyMax).toBeNull();
+    expect(blocked.expectedValue).toBe(376.92);
+  });
+
+  it('never treats a partial trademark result as clear', () => {
+    expect(isTrademarkClear({ verdict: 'clear', partial: true })).toBe(false);
+    expect(isTrademarkClear({ verdict: 'clear' })).toBe(true);
+    expect(isTrademarkClear(undefined)).toBe(false);
+  });
+
+  it('sanitizes money from the served score without mutating the internal score', () => {
+    const internal: ScoreResult = { ...BASE, valueRange: buildValueRange([]) };
+    const served = sanitizeScoreForDecision(internal, { verdict: 'clear' });
+
+    expect(served).not.toHaveProperty('expectedValue');
+    expect(served).not.toHaveProperty('suggestedBuyMax');
+    expect(served).not.toHaveProperty('bidRange');
+    expect(served.confidence).toBe(internal.confidence);
+    expect(internal.expectedValue).toBe(376.92);
+  });
+
+  it('removes the buy signal from a served score when the trademark gate did not clear', () => {
+    const served = sanitizeScoreForDecision(BASE, { verdict: 'unverified' });
+
+    expect(served).not.toHaveProperty('suggestedBuyMax');
+    expect(served).toHaveProperty('expectedValue', 376.92);
   });
 });

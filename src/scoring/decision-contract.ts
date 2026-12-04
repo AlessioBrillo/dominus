@@ -1,5 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-import type { ScoreResult, ValueRange } from '../types/score.js';
+import type {
+  ComparableEvidence,
+  ScoreResult,
+  SignalStatusItem,
+  ValueRange,
+} from '../types/score.js';
 
 /**
  * The one human-readable contract for a decision. The CLI, the public score
@@ -7,10 +12,13 @@ import type { ScoreResult, ValueRange } from '../types/score.js';
  * around them differs. The verdict and the evidence come first, the
  * heuristic estimate is explicitly a secondary figure (ADR-0115).
  */
-export interface TrademarkView {
+export interface DecisionTrademark {
   verdict: string;
-  sources: string[];
   partial?: boolean | undefined;
+}
+
+export interface TrademarkView extends DecisionTrademark {
+  sources: string[];
   matchedMark?: string | undefined;
   matchSource?: string | undefined;
 }
@@ -63,6 +71,103 @@ export function hasMonetaryEvidence(result: ScoreResult): boolean {
   return hasValueRangeEvidence(result.valueRange);
 }
 
+/** A partial screen is never a clear verdict, and an unanswered source is never clear. */
+export function isTrademarkClear(trademark: DecisionTrademark | undefined): boolean {
+  return trademark?.verdict === 'clear' && trademark.partial !== true;
+}
+
+/**
+ * The structured form of the same decision `formatDecisionText` renders. It is
+ * the only contract user-facing surfaces should consume: the money fields are
+ * already null when there is no comparable-sales range, and the buy figure is
+ * null unless the trademark gate positively cleared. Consumers never have to
+ * re-implement the gating rule (ADR-0115, ADR-0120).
+ */
+export interface DecisionView {
+  domain: string;
+  verdict: 'BUY' | 'PASS';
+  recommended: boolean;
+  range: ValueRange;
+  rangeText: string;
+  monetaryFiguresAllowed: boolean;
+  expectedValue: number | null;
+  suggestedBuyMax: number | null;
+  suggestedListPrice: number | null;
+  confidence: number;
+  signalQuality: Array<{
+    name: string;
+    quality: NonNullable<SignalStatusItem['quality']> | undefined;
+  }>;
+  missingEvidence: string[];
+  rationale: string;
+  comps: ComparableEvidence[];
+}
+
+export function buildDecisionView(
+  result: ScoreResult,
+  trademark?: DecisionTrademark,
+): DecisionView {
+  const monetaryFiguresAllowed = hasMonetaryEvidence(result);
+  const trademarkClear = isTrademarkClear(trademark);
+  const recommended = result.recommended && trademarkClear;
+  return {
+    domain: result.domain,
+    verdict: recommended ? 'BUY' : 'PASS',
+    recommended,
+    range: result.valueRange ?? {
+      basis: 'unavailable',
+      compsCount: 0,
+      lowEur: 0,
+      likelyEur: 0,
+      highEur: 0,
+    },
+    rangeText: formatValueRangeEvidence(result.valueRange),
+    monetaryFiguresAllowed,
+    expectedValue: monetaryFiguresAllowed ? result.expectedValue : null,
+    suggestedBuyMax: monetaryFiguresAllowed && trademarkClear ? result.suggestedBuyMax : null,
+    suggestedListPrice: monetaryFiguresAllowed ? result.suggestedListPrice : null,
+    confidence: result.confidence,
+    signalQuality: (result.signalStatus ?? []).map((signal) => ({
+      name: signal.name,
+      quality: signal.quality,
+    })),
+    missingEvidence:
+      result.missingEvidence ?? (monetaryFiguresAllowed ? [] : ['at least 3 comparable sales']),
+    rationale: result.rationale ?? 'No additional evidence available.',
+    comps: result.comps ?? [],
+  };
+}
+
+/** The monetary fields stripped from a public decision when evidence is absent. */
+export type DecisionScore = Omit<
+  ScoreResult,
+  'expectedValue' | 'suggestedBuyMax' | 'suggestedListPrice' | 'bidRange'
+> &
+  Partial<
+    Pick<ScoreResult, 'expectedValue' | 'suggestedBuyMax' | 'suggestedListPrice' | 'bidRange'>
+  >;
+
+/**
+ * The single sanitizer for every externally served ScoreResult. Internal
+ * analytics keep the full score; only the served copy is stripped.
+ */
+export function sanitizeScoreForDecision(
+  score: ScoreResult,
+  trademark?: DecisionTrademark,
+): DecisionScore {
+  const view: Record<string, unknown> = { ...score };
+  if (!hasMonetaryEvidence(score)) {
+    delete view['expectedValue'];
+    delete view['suggestedBuyMax'];
+    delete view['suggestedListPrice'];
+    delete view['bidRange'];
+  }
+  if (trademark !== undefined && !isTrademarkClear(trademark)) {
+    delete view['suggestedBuyMax'];
+  }
+  return view as DecisionScore;
+}
+
 export function formatValueRangeEvidence(range: ValueRange | undefined): string {
   if (range === undefined || range.basis === 'unavailable') {
     const count = range?.compsCount ?? 0;
@@ -79,21 +184,23 @@ export function formatValueRange(result: ScoreResult): string {
 export function formatDecisionText(result: ScoreResult, trademark?: TrademarkView): string {
   const partialTm = trademark?.partial === true;
   const tmVerdict = partialTm ? 'not-clear (partial)' : (trademark?.verdict ?? 'not-run');
-  const recommended = result.recommended && trademark?.verdict === 'clear' && !partialTm;
+  // One serializer drives text and structured views: a divergence between
+  // them would let one surface print a figure another surface withholds.
+  const view = buildDecisionView(result, trademark);
   const lines: string[] = [];
 
   lines.push(`Score: ${result.domain}`);
-  lines.push(`  Verdict:           ${recommended ? 'BUY' : 'PASS'} (TM ${tmVerdict})`);
-  lines.push(`  Range:             ${formatValueRange(result)}`);
-  if (hasMonetaryEvidence(result)) {
-    lines.push(`  Expected value:    €${result.expectedValue.toFixed(2)}`);
-    lines.push(`  Suggested buy max: €${result.suggestedBuyMax.toFixed(2)}`);
-    lines.push(`  List price:        €${result.suggestedListPrice.toFixed(2)}`);
+  lines.push(`  Verdict:           ${view.verdict} (TM ${tmVerdict})`);
+  lines.push(`  Range:             ${view.rangeText}`);
+  if (view.monetaryFiguresAllowed) {
+    lines.push(`  Expected value:    €${String(view.expectedValue?.toFixed(2) ?? '0.00')}`);
+    lines.push(`  Suggested buy max: €${String(view.suggestedBuyMax?.toFixed(2) ?? '0.00')}`);
+    lines.push(`  List price:        €${String(view.suggestedListPrice?.toFixed(2) ?? '0.00')}`);
   } else {
     lines.push('  monetary figures: not calculable (no comparable-sales range)');
   }
   lines.push(`  Confidence:        ${(result.confidence * 100).toFixed(1)}%`);
-  lines.push(`  Recommended:       ${recommended ? 'YES' : 'NO'} (TM ${tmVerdict})`);
+  lines.push(`  Recommended:       ${view.verdict === 'BUY' ? 'YES' : 'NO'} (TM ${tmVerdict})`);
 
   const comps = result.comps ?? [];
   if (comps.length > 0) {
@@ -114,23 +221,18 @@ export function formatDecisionText(result: ScoreResult, trademark?: TrademarkVie
     }
   }
 
-  const nonMeasured = (result.signalStatus ?? [])
+  const nonMeasured = view.signalQuality
     .filter((signal) => signal.quality !== undefined && signal.quality !== 'measured')
     .map((signal) => `${signal.name}=${String(signal.quality)}`);
   if (nonMeasured.length > 0) {
     lines.push(`  Signal quality:    ${nonMeasured.join(', ')}`);
   }
 
-  const missing =
-    result.missingEvidence ??
-    (result.valueRange === undefined || result.valueRange.basis === 'unavailable'
-      ? ['at least 3 comparable sales']
-      : []);
-  if (missing.length > 0) {
+  if (view.missingEvidence.length > 0) {
     lines.push('');
-    lines.push(`  Missing evidence:  ${missing.join('; ')}`);
+    lines.push(`  Missing evidence:  ${view.missingEvidence.join('; ')}`);
   }
-  lines.push(`  Rationale:         ${result.rationale ?? 'No additional evidence available.'}`);
+  lines.push(`  Rationale:         ${view.rationale}`);
 
   if (trademark !== undefined) {
     lines.push('');

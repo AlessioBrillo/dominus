@@ -40,14 +40,20 @@ import { LegalFooter } from '@/components/LegalFooter';
 import { cn } from '@/lib/utils';
 import { inviteTokenFromPath, rememberInvite, takeInvite } from '@/lib/pending-invite';
 
-const navItems = [
+/** The decision-first destinations: one question per candidate or holding. */
+const primaryNavItems = [
   { to: '/', label: 'Dashboard', icon: LayoutDashboard },
-  { to: '/candidates', label: 'Candidates', icon: ListChecks },
-  { to: '/runs', label: 'Runs', icon: Play },
   { to: '/score', label: 'Score', icon: Search },
+  { to: '/candidates', label: 'Candidates', icon: ListChecks },
   { to: '/portfolio', label: 'Portfolio', icon: Briefcase },
   { to: '/renewal-review', label: 'Renewal review', icon: Clock },
+  { to: '/alerts', label: 'Renewal alerts', icon: Bell },
   { to: '/buy', label: 'Buy', icon: ShoppingBag },
+] as const;
+
+/** Operator and configuration surfaces, available but not in the first line. */
+const advancedNavItems = [
+  { to: '/runs', label: 'Runs', icon: Play },
   { to: '/listings', label: 'Listings', icon: ShoppingCart },
   { to: '/bids', label: 'Bids', icon: Gavel },
   { to: '/outcomes', label: 'Outcomes', icon: History },
@@ -98,7 +104,8 @@ export function Layout() {
   // outlive the request that proved the API is reachable.
   const healthLabel = healthFailed ? 'Disconnected' : healthy ? 'Connected' : 'Connecting';
   const healthDot = healthFailed ? 'bg-red-500' : healthy ? 'bg-green-500' : 'bg-amber-500';
-  const visibleNav = isOperator ? [...navItems, ...operatorNavItems] : navItems;
+  const allNavItems = [...primaryNavItems, ...advancedNavItems];
+  const visibleNav = isOperator ? [...allNavItems, ...operatorNavItems] : allNavItems;
   const navigate = useNavigate();
   const { pathname } = useLocation();
   const [sidebarOpen, setSidebarOpen] = useState(true);
@@ -171,7 +178,7 @@ export function Layout() {
         </div>
 
         <nav aria-label="Main" className="flex-1 p-2 space-y-1">
-          {visibleNav.map(({ to, label, icon: Icon }) => (
+          {primaryNavItems.map(({ to, label, icon: Icon }) => (
             <NavLink
               key={to}
               to={to}
@@ -190,6 +197,40 @@ export function Layout() {
               {sidebarOpen && label}
             </NavLink>
           ))}
+          <details className="pt-1 border-t border-border">
+            <summary
+              aria-label="Advanced settings"
+              className={cn(
+                'flex cursor-pointer items-center gap-3 rounded-lg px-3 py-2 text-sm text-text-muted hover:text-text-primary hover:bg-bg-hover',
+                !sidebarOpen && 'justify-center px-2',
+              )}
+            >
+              <Settings className="h-4 w-4 shrink-0" />
+              {sidebarOpen && 'Advanced settings'}
+            </summary>
+            <div className="space-y-1 pt-1">
+              {[...advancedNavItems, ...(isOperator ? operatorNavItems : [])].map(
+                ({ to, label, icon: Icon }) => (
+                  <NavLink
+                    key={to}
+                    to={to}
+                    aria-label={label}
+                    className={({ isActive }) =>
+                      cn(
+                        'flex items-center gap-3 px-3 py-2 rounded-lg text-sm transition-colors',
+                        isActive
+                          ? 'bg-brand-100 text-brand-800 font-medium dark:bg-brand-900/40 dark:text-brand-300'
+                          : 'text-text-muted hover:text-text-primary hover:bg-bg-hover',
+                      )
+                    }
+                  >
+                    <Icon className="h-4 w-4 shrink-0" />
+                    {sidebarOpen && label}
+                  </NavLink>
+                ),
+              )}
+            </div>
+          </details>
         </nav>
 
         <div className={cn('border-t border-border space-y-2', sidebarOpen ? 'p-4' : 'p-2')}>

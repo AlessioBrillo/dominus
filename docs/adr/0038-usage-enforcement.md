@@ -210,8 +210,11 @@ schema is stable regardless of feature (see `error-handler.ts`).
 | Plan       | candidates_scored | api_calls | domains_tracked |
 | ---------- | ----------------- | --------- | --------------- |
 | free       | 50                | 1000      | 25              |
-| pro        | 500               | 10000     | 250             |
+| pro        | 500               | 10000     | 500             |
 | enterprise | unlimited         | unlimited | unlimited       |
+
+The 250-domain Pro limit was revised to 500 by ADR-0111; the table above
+records the current contract, not the original v0.10 plan shape.
 
 Seeded in migration 0045, read from the `plan_feature_limits` table and
 joined to each tenant via `plan_name`. Enterprise entries are `NULL`, meaning
