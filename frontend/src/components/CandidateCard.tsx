@@ -16,6 +16,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
+import { euro, summarizeDecision } from '@/lib/decision-evidence';
 import type { Candidate } from '@/types/domain';
 
 interface CandidateCardProps {
@@ -33,6 +34,13 @@ export function CandidateCard({
 }: CandidateCardProps) {
   const [showBuyDialog, setShowBuyDialog] = useState(false);
   const score = candidate.scoreResult;
+  // The range is always shown; monetary figures exist only when comparable
+  // sales back them up, and the buy figure only when the trademark gate
+  // cleared (ADR-0115, ADR-0120).
+  const decision =
+    score !== null && score !== undefined
+      ? summarizeDecision(score, candidate.status === 'recommended')
+      : undefined;
 
   const statusVariant =
     candidate.status === 'recommended'
@@ -69,68 +77,116 @@ export function CandidateCard({
           </div>
         </CardHeader>
         <CardContent className="space-y-3">
-          {score && (
-            <div className="grid grid-cols-2 gap-3">
-              <div className="bg-bg-muted rounded-lg p-2">
-                <div className="text-[10px] text-text-muted uppercase tracking-wider">
-                  Expected Value
+          {score && decision && (
+            <>
+              <div className="rounded-lg bg-bg-muted p-2">
+                <div className="text-[10px] uppercase tracking-wider text-text-muted">
+                  Comparable-sales range
                 </div>
-                <div className="text-sm font-bold text-text-primary font-mono">
-                  €{score.expectedValue.toFixed(0)}
-                </div>
+                <div className="text-sm font-medium text-text-primary">{decision.rangeText}</div>
               </div>
-              <div className="bg-bg-muted rounded-lg p-2">
-                <div className="text-[10px] text-text-muted uppercase tracking-wider">
-                  Confidence
-                </div>
-                <div
-                  className="text-sm font-bold font-mono"
-                  style={{
-                    color:
-                      score.confidence >= 0.5 ? 'var(--color-success)' : 'var(--color-warning)',
-                  }}
-                >
-                  {(score.confidence * 100).toFixed(0)}%
-                </div>
-              </div>
-              <div className="bg-bg-muted rounded-lg p-2">
-                <div className="text-[10px] text-text-muted uppercase tracking-wider">Buy Max</div>
-                <div className="text-sm font-bold text-text-primary font-mono">
-                  €{score.suggestedBuyMax.toFixed(0)}
-                </div>
-              </div>
-              <div className="bg-bg-muted rounded-lg p-2">
-                <div className="text-[10px] text-text-muted uppercase tracking-wider">
-                  List Price
-                </div>
-                <div className="text-sm font-bold text-accent font-mono">
-                  €{score.suggestedListPrice.toFixed(0)}
-                </div>
-              </div>
-            </div>
-          )}
 
-          {score?.breakdown && (
-            <div className="space-y-2 pt-2 border-t border-border">
-              <ScoreGauge label="Intrinsic" value={score.breakdown.intrinsic.score} />
-              <ScoreGauge label="Commercial" value={score.breakdown.commercial.score} />
-              <ScoreGauge label="Market" value={score.breakdown.market.score} />
-              <ScoreGauge label="Expiry" value={score.breakdown.expiry.score} />
-            </div>
+              {decision.monetaryFiguresAllowed ? (
+                <div className="grid grid-cols-2 gap-3">
+                  <div className="bg-bg-muted rounded-lg p-2">
+                    <div className="text-[10px] text-text-muted uppercase tracking-wider">
+                      Expected Value (estimate)
+                    </div>
+                    <div className="text-sm font-bold text-text-primary font-mono">
+                      {euro(decision.expectedValue)}
+                    </div>
+                  </div>
+                  <div className="bg-bg-muted rounded-lg p-2">
+                    <div className="text-[10px] text-text-muted uppercase tracking-wider">
+                      Confidence
+                    </div>
+                    <div
+                      className="text-sm font-bold font-mono"
+                      style={{
+                        color:
+                          score.confidence >= 0.5 ? 'var(--color-success)' : 'var(--color-warning)',
+                      }}
+                    >
+                      {(score.confidence * 100).toFixed(0)}%
+                    </div>
+                  </div>
+                  {decision.suggestedBuyMax !== null && (
+                    <div className="bg-bg-muted rounded-lg p-2">
+                      <div className="text-[10px] text-text-muted uppercase tracking-wider">
+                        Buy Max
+                      </div>
+                      <div className="text-sm font-bold text-text-primary font-mono">
+                        {euro(decision.suggestedBuyMax)}
+                      </div>
+                    </div>
+                  )}
+                  <div className="bg-bg-muted rounded-lg p-2">
+                    <div className="text-[10px] text-text-muted uppercase tracking-wider">
+                      List Price
+                    </div>
+                    <div className="text-sm font-bold text-accent font-mono">
+                      {euro(decision.suggestedListPrice)}
+                    </div>
+                  </div>
+                </div>
+              ) : (
+                <>
+                  <p className="text-xs text-text-muted" role="note">
+                    No monetary figure: {decision.missingEvidence.join('; ')}.
+                  </p>
+                  <div className="rounded-lg bg-bg-muted p-2">
+                    <div className="text-[10px] uppercase tracking-wider text-text-muted">
+                      Confidence
+                    </div>
+                    <div className="text-sm font-bold font-mono">
+                      {(score.confidence * 100).toFixed(0)}%
+                    </div>
+                  </div>
+                </>
+              )}
+
+              {(score.signalStatus ?? []).some(
+                (signal) => signal.quality !== undefined && signal.quality !== 'measured',
+              ) && (
+                <div className="flex flex-wrap gap-1" aria-label="Signal quality">
+                  {(score.signalStatus ?? [])
+                    .filter(
+                      (signal) => signal.quality !== undefined && signal.quality !== 'measured',
+                    )
+                    .map((signal) => (
+                      <Badge key={signal.name} variant="outline" className="text-[10px]">
+                        {signal.name}={signal.quality}
+                      </Badge>
+                    ))}
+                </div>
+              )}
+
+              {score.breakdown && (
+                <div className="space-y-2 pt-2 border-t border-border">
+                  <ScoreGauge label="Intrinsic" value={score.breakdown.intrinsic.score} />
+                  <ScoreGauge label="Commercial" value={score.breakdown.commercial.score} />
+                  <ScoreGauge label="Market" value={score.breakdown.market.score} />
+                  <ScoreGauge label="Expiry" value={score.breakdown.expiry.score} />
+                </div>
+              )}
+            </>
           )}
 
           <div className="flex gap-2 mt-2">
-            {onBuy && candidate.status === 'recommended' && (
-              <Button
-                variant="success"
-                size="sm"
-                className="flex-1"
-                onClick={() => setShowBuyDialog(true)}
-              >
-                <ShoppingCart className="h-4 w-4 mr-1" />
-                Buy €{score?.suggestedBuyMax.toFixed(0) ?? '?'}
-              </Button>
-            )}
+            {onBuy &&
+              candidate.status === 'recommended' &&
+              decision?.suggestedBuyMax !== null &&
+              decision?.suggestedBuyMax !== undefined && (
+                <Button
+                  variant="success"
+                  size="sm"
+                  className="flex-1"
+                  onClick={() => setShowBuyDialog(true)}
+                >
+                  <ShoppingCart className="h-4 w-4 mr-1" />
+                  Buy {euro(decision.suggestedBuyMax)}
+                </Button>
+              )}
             {score && <ShareButton domain={candidate.domain} />}
           </div>
         </CardContent>
@@ -141,8 +197,8 @@ export function CandidateCard({
           <AlertDialogHeader>
             <AlertDialogTitle>Purchase {candidate.domain}</AlertDialogTitle>
             <AlertDialogDescription>
-              This will open a purchase session for {candidate.domain} at up to €
-              {score?.suggestedBuyMax.toFixed(0)}. Continue?
+              This will open a purchase session for {candidate.domain} at up to{' '}
+              {euro(decision?.suggestedBuyMax ?? null)}. Continue?
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>

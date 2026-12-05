@@ -141,13 +141,15 @@ export class BacktestEngine {
         biasEur: 0,
         biasPct: 0,
         buyMaxMeanAbsoluteErrorEur: 0,
-        buyMaxHitRate: 0,
+        underestimateRate: 0,
+        excludedUnknownCost: 0,
+        costCoverage: 0,
+        warnings: ['No backtest signals — run `dominus backtest snapshot` first'],
         calibration: {
           low: { ...ZERO_CALIBRATION },
           mid: { ...ZERO_CALIBRATION },
           high: { ...ZERO_CALIBRATION },
         },
-        warnings: ['No backtest signals — run `dominus backtest snapshot` first'],
       };
     }
 
@@ -161,6 +163,20 @@ export class BacktestEngine {
     const biasPct = meanActual === 0 ? 0 : (biasEur / meanActual) * 100;
 
     const warnings: string[] = [];
+    // Use the costs captured in the signal, not the current portfolio row:
+    // a later edit must not change which historical signals count. Both costs
+    // at zero means no cost was recorded — profit would just restate the sale
+    // price, so the signal is excluded rather than reported (ADR-0119).
+    const profitSignals = signals.filter(
+      (signal) => signal.acquisitionCostEur > 0 || signal.totalRenewalCostPaidEur > 0,
+    );
+    const excludedUnknownCost = signals.length - profitSignals.length;
+    if (excludedUnknownCost > 0) {
+      warnings.push(
+        `${String(excludedUnknownCost)} signal(s) have unknown portfolio costs; they are excluded from realised profit`,
+      );
+    }
+
     const calibration: Record<string, CalibrationBucketStat> = {};
     for (const bucket of CONFIDENCE_BUCKETS) {
       const subset = signals.filter((s) => s.confidenceBucket === bucket);
@@ -190,11 +206,21 @@ export class BacktestEngine {
       biasEur,
       biasPct,
       buyMaxMeanAbsoluteErrorEur: mean(buyMaxAbsErrors),
-      buyMaxHitRate: buyMaxHits.length / sampleSize,
       underestimateRate: buyMaxHits.length / sampleSize,
-      meanRealisedProfitEur: mean(
-        signals.map((s) => s.actualSalePriceEur - s.acquisitionCostEur - s.totalRenewalCostPaidEur),
-      ),
+      excludedUnknownCost,
+      costCoverage: profitSignals.length / sampleSize,
+      ...(profitSignals.length > 0
+        ? {
+            meanRealisedProfitEur: mean(
+              profitSignals.map(
+                (signal) =>
+                  signal.actualSalePriceEur -
+                  signal.acquisitionCostEur -
+                  signal.totalRenewalCostPaidEur,
+              ),
+            ),
+          }
+        : {}),
       calibration: calibration as Record<'low' | 'mid' | 'high', CalibrationBucketStat>,
       warnings,
     };

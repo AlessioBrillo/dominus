@@ -8,6 +8,7 @@ import { SqliteProvider } from '../../db/provider/sqlite-adapter.js';
 import { createOutcomesRouter } from '../routes/outcomes.js';
 import { errorHandler } from '../middleware/error-handler.js';
 import { OutcomeRepository } from '../../db/repositories/outcome-repository.js';
+import type { EventRepository } from '../../db/repositories/event-repository.js';
 import { PortfolioRepository } from '../../db/repositories/portfolio-repository.js';
 
 function openTestDb(): SqliteProvider {
@@ -54,6 +55,29 @@ describe('Standalone outcomes API', () => {
     expect(res.status).toBe(201);
     expect(res.body.outcome).toHaveProperty('domain', 'example.com');
     expect(res.body.outcome).toHaveProperty('type', 'sold');
+  });
+
+  it('records the outcome milestone without inventing a monetary saving', async () => {
+    await seedPortfolio(provider, 'example.com');
+    const recordOnce = vi.fn().mockResolvedValue(true);
+    const eventRepo = { recordOnce } as unknown as EventRepository;
+    const app = express();
+    app.use(express.json());
+    app.use('/api/v1/outcomes', createOutcomesRouter(outcomeRepo, undefined, eventRepo));
+    app.use(errorHandler);
+
+    const res = await request(app)
+      .post('/api/v1/outcomes')
+      .send({ domain: 'example.com', type: 'dropped', occurredAt: '2025-06-01' });
+
+    expect(res.status).toBe(201);
+    expect(recordOnce).toHaveBeenCalledWith(
+      expect.objectContaining({
+        type: 'outcome_recorded',
+        props: expect.objectContaining({ domain: 'example.com', outcomeType: 'dropped' }),
+      }),
+    );
+    expect(JSON.stringify(recordOnce.mock.calls)).not.toContain('realisedSavingEur');
   });
 
   it('POST /api/v1/outcomes returns 400 on invalid body', async () => {

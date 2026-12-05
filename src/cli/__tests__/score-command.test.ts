@@ -152,14 +152,22 @@ describe('CLI: dominus score (input validation)', () => {
     const parsed = JSON.parse(out) as {
       domain: string;
       recommended: boolean;
-      score: { expectedValue: number; suggestedBuyMax: number };
+      score: { expectedValue: number; suggestedBuyMax?: number };
+      decision: {
+        verdict: string;
+        monetaryFiguresAllowed: boolean;
+        suggestedBuyMax: number | null;
+      };
       trademark: { verdict: string };
     };
     expect(parsed.domain).toBe('example.com');
     expect(parsed.score.expectedValue).toBe(100);
-    expect(parsed.score.suggestedBuyMax).toBe(50);
-    // No trademark gate was given: the domain could not be checked, and a
-    // domain that could not be checked is never recommended (Principle 6).
+    // No trademark gate was given: the domain could not be checked, so the
+    // buy figure is withheld even though comparable sales exist (ADR-0006).
+    expect(parsed.score.suggestedBuyMax).toBeUndefined();
+    expect(parsed.decision.verdict).toBe('PASS');
+    expect(parsed.decision.monetaryFiguresAllowed).toBe(true);
+    expect(parsed.decision.suggestedBuyMax).toBeNull();
     expect(parsed.recommended).toBe(false);
     expect(parsed.trademark.verdict).toBe('not-run');
   });
@@ -179,8 +187,16 @@ describe('CLI: dominus score (input validation)', () => {
     const out = await captureStdout(async () => {
       await cleared.parseAsync(['node', 'dominus', 'score', 'example.com', '--json']);
     });
-    const parsed = JSON.parse(out) as { recommended: boolean; trademark: { verdict: string } };
+    const parsed = JSON.parse(out) as {
+      recommended: boolean;
+      score: { suggestedBuyMax?: number };
+      decision: { verdict: string; suggestedBuyMax: number | null };
+      trademark: { verdict: string };
+    };
     expect(parsed.recommended).toBe(true);
+    expect(parsed.score.suggestedBuyMax).toBe(50);
+    expect(parsed.decision.verdict).toBe('BUY');
+    expect(parsed.decision.suggestedBuyMax).toBe(50);
     expect(parsed.trademark.verdict).toBe(GateVerdict.Clear);
   });
 

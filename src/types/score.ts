@@ -28,6 +28,8 @@ export interface SignalStatusItem {
    * presented as a measured market signal (ADR-0115).
    */
   quality?: 'measured' | 'estimated' | 'synthetic' | 'unavailable' | undefined;
+  /** Distinguishes a provider that failed from a source that had no data. */
+  unavailableReason?: 'source-unavailable' | 'no-data' | undefined;
   /** Provider provenance, when the provider declares it. */
   source?: string | undefined;
   /**

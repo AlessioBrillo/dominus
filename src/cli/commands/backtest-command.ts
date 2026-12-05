@@ -271,15 +271,15 @@ function formatReport(r: BacktestReport): string {
   lines.push('');
   lines.push('Buy-max accuracy (the metric that matters for capital):');
   lines.push(`  MAE         ${eur(r.buyMaxMeanAbsoluteErrorEur)}`);
+  lines.push(`  Underestimates ${pct(r.underestimateRate)}  (sale_price > suggested_buy_max)`);
   lines.push(
-    `  Underestimates ${pct(r.underestimateRate ?? r.buyMaxHitRate)}  (sale_price > suggested_buy_max)`,
-  );
-  lines.push(
-    `  Realised profit ${eur(r.meanRealisedProfitEur ?? 0)}  (sale − acquisition − renewals)`,
+    r.meanRealisedProfitEur === undefined
+      ? '  Realised profit unknown (no portfolio costs recorded; never printed as €0)'
+      : `  Realised profit ${eur(r.meanRealisedProfitEur)}  (sale − acquisition − renewals)`,
   );
   lines.push('');
   lines.push(
-    `Excluded: ${String(r.excludedNoPrediction)} without a prior score, ${String(r.excludedNoOutcome)} without a sale price`,
+    `Excluded: ${String(r.excludedNoPrediction)} without a prior score, ${String(r.excludedNoOutcome)} without a sale price, ${String(r.excludedUnknownCost)} with unknown costs`,
   );
   lines.push('');
   lines.push('Confidence calibration:');

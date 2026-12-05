@@ -171,10 +171,23 @@ export class ScoringEngine {
       commercialCoverage,
     );
     const marketQuality = signalQuality(hasMarketData, market.details, marketSource, undefined);
+    const expiryQuality = signalQuality(
+      expiryHasData,
+      expiry.details,
+      providerSource(expiry.details),
+      undefined,
+    );
     const compsAreSynthetic = marketQuality === 'synthetic';
 
     const signalStatus: SignalStatusItem[] = [
-      { name: 'intrinsic', available: true },
+      {
+        name: 'intrinsic',
+        available: true,
+        // Derived from the name itself by a heuristic: it is never a
+        // measurement of real market demand (ADR-0115).
+        source: 'heuristic-domain',
+        quality: 'estimated',
+      },
       {
         name: 'commercial',
         available: hasCommercialData,
@@ -192,6 +205,9 @@ export class ScoringEngine {
         name: 'market',
         available: hasMarketData,
         ...(market.providerError ? { error: market.providerError } : {}),
+        ...(market.details['sourceUnavailable'] === true
+          ? { unavailableReason: 'source-unavailable' as const }
+          : {}),
         ...(hasMarketData ? { dataDensity: market.dataDensity } : {}),
         ...(marketSource !== undefined ? { source: marketSource } : {}),
         ...(typeof market.details.provenance === 'string'
@@ -202,9 +218,14 @@ export class ScoringEngine {
       {
         name: 'expiry',
         available: expiryHasData,
+        ...(expiry.providerError ? { error: expiry.providerError } : {}),
+        ...(providerSource(expiry.details) !== undefined
+          ? { source: providerSource(expiry.details) }
+          : {}),
         // Age/backlinks come from an operator CSV or the Wayback API, never
-        // from an independent backlink index: treat the values as estimated.
-        quality: expiryHasData ? ('estimated' as const) : ('unavailable' as const),
+        // from an independent backlink index. `signalQuality` labels them
+        // estimated unless a provider explicitly declares measured provenance.
+        quality: expiryQuality,
       },
     ];
 

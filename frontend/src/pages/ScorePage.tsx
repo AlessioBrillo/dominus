@@ -10,6 +10,7 @@ import { Input } from '@/components/ui/input';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Badge } from '@/components/ui/badge';
 import type { ScoreResponse } from '@/api/score';
+import { euro } from '@/lib/decision-evidence';
 
 export function ScorePage() {
   const [domainInput, setDomainInput] = useState('');
@@ -21,8 +22,10 @@ export function ScorePage() {
   const [backlinks, setBacklinks] = useState('');
   const [wayback, setWayback] = useState('');
 
-  const valueRange = result?.score.valueRange;
-  const hasMonetaryEvidence = valueRange?.basis === 'comps' && valueRange.compsCount >= 3;
+  // The backend decision is the single source of truth: this page must not
+  // re-implement the money-gating rule (ADR-0115, ADR-0120).
+  const decision = result?.decision;
+  const hasMonetaryEvidence = decision?.monetaryFiguresAllowed === true;
 
   const handleScore = async () => {
     const domain = domainInput.trim();
@@ -151,26 +154,13 @@ export function ScorePage() {
             <CardContent className="space-y-3">
               <div className="flex flex-wrap items-center gap-3">
                 <Badge
-                  variant={
-                    result.score.recommended &&
-                    result.trademark?.verdict === 'clear' &&
-                    !result.trademark.partial
-                      ? 'success'
-                      : 'outline'
-                  }
+                  variant={decision?.verdict === 'BUY' ? 'success' : 'outline'}
                   className="text-sm px-3 py-1"
                 >
-                  {result.score.recommended &&
-                  result.trademark?.verdict === 'clear' &&
-                  !result.trademark.partial
-                    ? 'BUY'
-                    : 'PASS'}
+                  {decision?.verdict ?? 'PASS'}
                 </Badge>
                 <span className="text-sm text-text-secondary">
-                  Range:{' '}
-                  {valueRange !== undefined && hasMonetaryEvidence
-                    ? `€${valueRange.lowEur} / €${valueRange.likelyEur} / €${valueRange.highEur} (low / likely / high, ${valueRange.compsCount} sales)`
-                    : `not calculable (fewer than 3 comparable sales)`}
+                  Range: {decision?.rangeText ?? 'not calculable'}
                 </span>
               </div>
               <p className="text-sm text-text-muted">{result.score.rationale}</p>
@@ -224,7 +214,7 @@ export function ScorePage() {
                   </CardHeader>
                   <CardContent>
                     <div className="text-2xl font-bold font-mono text-accent">
-                      €{result.score.expectedValue.toFixed(0)}
+                      {euro(decision?.expectedValue ?? null)}
                     </div>
                   </CardContent>
                 </Card>
@@ -247,7 +237,7 @@ export function ScorePage() {
                   </CardHeader>
                   <CardContent>
                     <div className="text-2xl font-bold font-mono text-brand-400">
-                      €{result.score.suggestedBuyMax.toFixed(0)}
+                      {euro(decision?.suggestedBuyMax ?? null)}
                     </div>
                   </CardContent>
                 </Card>
@@ -257,7 +247,7 @@ export function ScorePage() {
                   </CardHeader>
                   <CardContent>
                     <div className="text-2xl font-bold font-mono text-success">
-                      €{result.score.suggestedListPrice.toFixed(0)}
+                      {euro(decision?.suggestedListPrice ?? null)}
                     </div>
                   </CardContent>
                 </Card>
@@ -277,7 +267,7 @@ export function ScorePage() {
                       .share({
                         title: `DOMINUS — ${result.domain}`,
                         text: hasMonetaryEvidence
-                          ? `Buy max €${result.score.suggestedBuyMax.toFixed(0)} · trademark ${result.trademark?.verdict ?? 'unverified'}. Estimate, not an appraisal.`
+                          ? `Buy max ${euro(decision?.suggestedBuyMax ?? null)} · trademark ${result.trademark?.verdict ?? 'unverified'}. Estimate, not an appraisal.`
                           : `No comparable-sales range, so no buy figure · trademark ${result.trademark?.verdict ?? 'unverified'}. Estimate, not an appraisal.`,
                         url: `${window.location.origin}/public/domain/${encodeURIComponent(result.domain)}`,
                       })

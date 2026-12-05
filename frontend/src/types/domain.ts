@@ -1,11 +1,14 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 export interface ScoreResult {
   domain: string;
-  expectedValue: number;
+  /** Absent when the server stripped monetary figures for lack of comps. */
+  expectedValue?: number;
   confidence: number;
-  suggestedBuyMax: number;
-  suggestedListPrice: number;
-  bidRange: {
+  /** Absent when there are no comps or the trademark gate did not clear. */
+  suggestedBuyMax?: number;
+  /** Absent when the server stripped monetary figures for lack of comps. */
+  suggestedListPrice?: number;
+  bidRange?: {
     conservative: number;
     aggressive: number;
   };

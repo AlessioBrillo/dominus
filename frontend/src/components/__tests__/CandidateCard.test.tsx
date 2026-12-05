@@ -30,11 +30,33 @@ const baseCandidate: Candidate = {
   },
 };
 
+const withComps: Candidate = {
+  ...baseCandidate,
+  scoreResult: {
+    ...baseCandidate.scoreResult!,
+    valueRange: {
+      basis: 'comps',
+      compsCount: 5,
+      lowEur: 1200,
+      likelyEur: 2400,
+      highEur: 4000,
+    },
+  },
+};
+
 describe('CandidateCard', () => {
-  it('renders domain name and expected value', () => {
+  it('withholds every monetary figure when no comparable-sales range exists', () => {
     render(<CandidateCard candidate={baseCandidate} />);
     expect(screen.getByText('example.com')).toBeInTheDocument();
+    expect(screen.getByText(/not calculable/)).toBeInTheDocument();
+    expect(screen.queryByText('€2500')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /buy/i })).not.toBeInTheDocument();
+  });
+
+  it('renders the evidence-backed range and money when comparable sales exist', () => {
+    render(<CandidateCard candidate={withComps} />);
     expect(screen.getByText('€2500')).toBeInTheDocument();
+    expect(screen.getByText(/€1200 \/ €2400 \/ €4000/)).toBeInTheDocument();
   });
 
   it('renders recommended badge for recommended status', () => {
@@ -42,14 +64,14 @@ describe('CandidateCard', () => {
     expect(screen.getByText('recommended')).toBeInTheDocument();
   });
 
-  it('shows buy button for recommended candidates when onBuy is provided', () => {
-    render(<CandidateCard candidate={baseCandidate} onBuy={vi.fn()} />);
+  it('shows buy button for recommended candidates with evidence when onBuy is provided', () => {
+    render(<CandidateCard candidate={withComps} onBuy={vi.fn()} />);
     expect(screen.getByRole('button', { name: /buy €1250/i })).toBeInTheDocument();
   });
 
   it('calls onBuy when buy dialog is confirmed', () => {
     const onBuy = vi.fn();
-    render(<CandidateCard candidate={baseCandidate} onBuy={onBuy} />);
+    render(<CandidateCard candidate={withComps} onBuy={onBuy} />);
     fireEvent.click(screen.getByRole('button', { name: /Buy/ }));
     expect(screen.getByText(/Purchase example/)).toBeInTheDocument();
     fireEvent.click(screen.getByText('Proceed'));

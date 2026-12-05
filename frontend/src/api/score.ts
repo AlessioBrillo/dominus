@@ -9,9 +9,33 @@ export interface ScoreQuery {
   wayback?: number;
 }
 
+/** The structured decision produced by the backend contract, not a local re-derivation. */
+export interface DecisionView {
+  domain: string;
+  verdict: 'BUY' | 'PASS';
+  recommended: boolean;
+  range: {
+    basis: 'comps' | 'unavailable';
+    compsCount: number;
+    lowEur: number;
+    likelyEur: number;
+    highEur: number;
+  };
+  rangeText: string;
+  monetaryFiguresAllowed: boolean;
+  expectedValue: number | null;
+  suggestedBuyMax: number | null;
+  suggestedListPrice: number | null;
+  confidence: number;
+  signalQuality: Array<{ name: string; quality?: string }>;
+  missingEvidence: string[];
+  rationale: string;
+}
+
 export interface ScoreResponse {
   domain: string;
   score: ScoreResult;
+  decision: DecisionView;
   trademark?: {
     verdict: string;
     verifiedSources: string[];
