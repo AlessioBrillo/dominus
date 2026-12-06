@@ -183,7 +183,11 @@ export class PortfolioManager {
     const summary = await this.#rescoreService.rescore(entries);
 
     for (const r of summary.results) {
-      await this.repo.updateScore(r.domain, r.calibratedScore, r.suggestedListPrice);
+      await this.repo.updateScore(
+        r.domain,
+        r.calibratedScore,
+        r.suggestedListPrice > 0 ? r.suggestedListPrice : null,
+      );
     }
 
     await this.refreshVerdicts();

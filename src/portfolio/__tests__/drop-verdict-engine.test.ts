@@ -173,3 +173,13 @@ describe('DropVerdictEngine (NPV method)', () => {
     expect(result.npv).toBeUndefined();
   });
 });
+
+describe('computeDropVerdict — NPV without evidence (ADR-0119)', () => {
+  it('never issues a Drop from an invented value when no list price is evidence-backed', () => {
+    const entry = makeEntryNpv(10, 5, undefined, 50, 40);
+    const result = computeDropVerdict(entry, npvConfig);
+    expect(result.verdict).toBe(Verdict.Reprice);
+    expect(result.npv).toBeUndefined();
+    expect(result.reason).toMatch(/not calculable/i);
+  });
+});

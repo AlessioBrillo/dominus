@@ -29,8 +29,8 @@ export function registerBuyCommand(program: Command, deps: BuyCommandDeps): void
                 `${check.available ? 'AVAILABLE' : 'UNAVAILABLE'.padEnd(12)} ` +
                 `${check.registerPriceEur !== null ? `€${check.registerPriceEur.toFixed(2)}`.padEnd(10) : 'N/A'.padEnd(10)} ` +
                 `${check.renewalPriceEur !== null ? `€${check.renewalPriceEur.toFixed(2)}/yr` : ''} ` +
-                `${check.expectedValue !== null ? ` EV: €${check.expectedValue.toFixed(0)}` : ''} ` +
-                `${check.trademarkClear ? '\u2713 TM clear' : check.trademarkClear === false ? '\u2717 TM' : ''}` +
+                `${check.expectedValue !== null ? ` EV: €${check.expectedValue.toFixed(0)}` : ' EV: not calculable'} ` +
+                `${check.trademarkClear ? '\u2713 TM clear' : `\u2717 TM ${check.trademarkVerdict ?? 'unverified'}`}` +
                 '\n',
             );
           }
@@ -62,7 +62,7 @@ export function registerBuyCommand(program: Command, deps: BuyCommandDeps): void
         // even with --yes.
         if (!check.trademarkClear) {
           process.stderr.write(
-            `ERROR: Domain ${domain} did NOT pass the trademark gate (${check.trademarkClear === false ? 'Blocked' : 'Unverified'}). Purchase aborted.\n`,
+            `ERROR: Domain ${domain} did NOT pass the trademark gate (${check.trademarkVerdict ?? 'unverified'}). Purchase aborted.\n`,
           );
           process.exit(1);
           return;
@@ -78,10 +78,12 @@ export function registerBuyCommand(program: Command, deps: BuyCommandDeps): void
         process.stdout.write(`  Price:         ${priceStr}\n`);
         process.stdout.write(`  Renewal:       ${renewalStr}\n`);
         process.stdout.write(`  Registrar:     ${purchaseService.registrarName}\n`);
-        if (check.expectedValue !== null) {
+        if (check.expectedValue !== null && check.suggestedBuyMax !== null) {
           process.stdout.write(`  Expected Val:  €${check.expectedValue.toFixed(2)}\n`);
           process.stdout.write(`  Confidence:    ${((check.confidence ?? 0) * 100).toFixed(0)}%\n`);
-          process.stdout.write(`  Buy Max:       €${(check.suggestedBuyMax ?? 0).toFixed(2)}\n`);
+          process.stdout.write(`  Buy Max:       €${check.suggestedBuyMax.toFixed(2)}\n`);
+        } else {
+          process.stdout.write('  Value:         not calculable (fewer than 3 comparable sales)\n');
         }
         process.stdout.write(`  TM Status:     CLEAR\n`);
         process.stdout.write('\n');

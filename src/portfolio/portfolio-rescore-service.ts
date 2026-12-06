@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto';
 import { toBatches } from '../utils/array.js';
 import type { PortfolioEntry } from '../types/portfolio.js';
 import type { ScoringEngine } from '../scoring/scoring-engine.js';
+import { hasMonetaryEvidence } from '../scoring/decision-contract.js';
 import { GateVerdict, type TrademarkGate } from '../trademark/trademark-gate.js';
 import type { CandidateRepository } from '../db/repositories/candidate-repository.js';
 import type { ScoringRepository } from '../db/repositories/scoring-repository.js';
@@ -124,7 +125,8 @@ export class PortfolioRescoreService {
         domain: entry.domain,
         weightedScore: score.weightedScore,
         calibratedScore: Math.round(score.weightedScore * 100),
-        suggestedListPrice: score.suggestedListPrice,
+        // Persisted only with a comparable-sales range (0 = no evidence).
+        suggestedListPrice: hasMonetaryEvidence(score) ? score.suggestedListPrice : 0,
         expectedValue: score.expectedValue,
         confidence: score.confidence,
         trademarkClear: gate.verdict === GateVerdict.Clear,

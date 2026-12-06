@@ -143,13 +143,17 @@ export function BuyPage() {
                     Expected Value
                   </div>
                   <div className="text-lg font-bold text-success">
-                    €{check.expectedValue?.toFixed(0) ?? '—'}
+                    {check.expectedValue !== null && check.expectedValue !== undefined
+                      ? `€${check.expectedValue.toFixed(0)}`
+                      : 'Not calculable'}
                   </div>
                 </div>
                 <div className="bg-bg-muted rounded-lg p-3">
                   <div className="text-xs text-text-muted uppercase tracking-wider">Buy Max</div>
                   <div className="text-lg font-bold text-accent">
-                    €{check.suggestedBuyMax?.toFixed(0) ?? '—'}
+                    {check.suggestedBuyMax !== null && check.suggestedBuyMax !== undefined
+                      ? `€${check.suggestedBuyMax.toFixed(0)}`
+                      : 'Not calculable'}
                   </div>
                 </div>
               </div>

@@ -54,7 +54,9 @@ describe('PortfolioManager.rescoreAll', () => {
     expect(summary.results).toHaveLength(1);
     const stored = await repo.findByDomain('alpha.com');
     expect(stored?.currentScore).toBe(summary.results[0]?.calibratedScore);
-    expect(stored?.suggestedListPrice).toBe(summary.results[0]?.suggestedListPrice);
+    // A list price is persisted only when it is evidence-backed (0 → none).
+    const price = summary.results[0]?.suggestedListPrice ?? 0;
+    expect(stored?.suggestedListPrice).toBe(price > 0 ? price : undefined);
   });
 
   it('throws clearly when the rescore service has not been configured', async () => {

@@ -52,17 +52,16 @@ export function renderDomainPage(
 ): string {
   const site = siteUrl ?? DEFAULT_SITE_URL;
   const hasMoney = hasValueRangeEvidence(score.valueRange);
-  const verdict =
-    score.recommended && trademark?.verdict === 'clear' && hasMoney
-      ? 'Recommended'
-      : 'Not Recommended';
-  const tmStatus =
-    trademark?.verdict === 'clear'
-      ? 'Clear'
-      : trademark?.verdict === 'blocked'
-        ? 'Blocked'
-        : trademark?.verdict === 'unverified' || trademark?.partial === true
-          ? `${trademark?.partial === true ? 'Partial (US/EU only) — not clear' : 'Unverified'}`
+  const tmClear = trademark?.verdict === 'clear' && trademark.partial !== true;
+  const verdict = score.recommended && tmClear && hasMoney ? 'Recommended' : 'Not Recommended';
+  const tmStatus = tmClear
+    ? 'Clear'
+    : trademark?.verdict === 'blocked'
+      ? 'Blocked'
+      : trademark?.partial === true
+        ? 'Partial (US/EU only) — not clear'
+        : trademark?.verdict === 'unverified'
+          ? 'Unverified'
           : null;
 
   const title = `${escapeHtml(domain)} — Domain Decision & Score | ${SITE_NAME}`;

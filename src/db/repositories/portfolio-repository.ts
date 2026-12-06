@@ -111,7 +111,7 @@ export class PortfolioRepository {
     );
   }
 
-  async updateScore(domain: string, score: number, listPrice: number): Promise<void> {
+  async updateScore(domain: string, score: number, listPrice: number | null): Promise<void> {
     const existing = await this.findByDomain(domain);
     if (existing === null) throw new DomainNotFoundError(domain);
     await this.db.exec(
