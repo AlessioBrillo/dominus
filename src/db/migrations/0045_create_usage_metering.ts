@@ -38,7 +38,7 @@ export function up(db: Database.Database): void {
     INSERT OR IGNORE INTO plan_limits (plan, feature, limit_value) VALUES
       ('free', 'candidates_scored', 50),
       ('free', 'api_calls', 1000),
-      ('free', 'domains_tracked', 25),
+      ('free', 'domains_tracked', 50),
       ('pro', 'candidates_scored', 500),
       ('pro', 'api_calls', 10000),
       ('pro', 'domains_tracked', 250),
@@ -65,7 +65,7 @@ export async function upPg(db: DatabaseProvider): Promise<void> {
     `INSERT INTO plan_limits (plan, feature, limit_value) VALUES
       ('free', 'candidates_scored', 50),
       ('free', 'api_calls', 1000),
-      ('free', 'domains_tracked', 25),
+      ('free', 'domains_tracked', 50),
       ('pro', 'candidates_scored', 500),
       ('pro', 'api_calls', 10000),
       ('pro', 'domains_tracked', 250),

@@ -41,7 +41,11 @@ export function RenewalReviewPage() {
     .map((entry) => ({ entry, days: daysUntil(entry.renewalDate) }))
     .filter((item): item is { entry: PortfolioEntry; days: number } => item.days !== undefined)
     .filter((item) => item.days >= 0 && item.days <= 60)
-    .sort((a, b) => a.days - b.days);
+    .sort((a, b) => {
+      const priorityA = a.entry.renewalCost / (a.days + 1);
+      const priorityB = b.entry.renewalCost / (b.days + 1);
+      return priorityB - priorityA; // Descending order of priority
+    });
 
   const requestVerdict = (domain: string, verdict: 'keep' | 'drop' | 'reprice'): void => {
     const toolVerdict = portfolio.find((entry) => entry.domain === domain)?.verdict ?? 'unknown';
@@ -135,6 +139,7 @@ export function RenewalReviewPage() {
                   <th className="py-2 font-medium">Domain</th>
                   <th className="py-2 font-medium">Renews in</th>
                   <th className="py-2 font-medium">Cost (€)</th>
+                  <th className="py-2 font-medium">Priority</th>
                   <th className="py-2 font-medium">Verdict</th>
                   <th className="py-2 font-medium">Decision</th>
                 </tr>
@@ -145,6 +150,9 @@ export function RenewalReviewPage() {
                     <td className="py-2 font-mono text-text-primary">{entry.domain}</td>
                     <td className="py-2 text-text-secondary">{days} day(s)</td>
                     <td className="py-2 text-text-secondary">{entry.renewalCost}</td>
+                    <td className="py-2 text-text-secondary">
+                      {(entry.renewalCost / (days + 1)).toFixed(1)}
+                    </td>
                     <td className="py-2">
                       <Badge
                         variant={

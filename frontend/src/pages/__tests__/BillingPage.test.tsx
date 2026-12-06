@@ -108,7 +108,7 @@ describe('BillingPage', () => {
     expect(screen.queryByText(/VAT for business/)).not.toBeInTheDocument();
   });
 
-  it('advertises the real hosted plan limits (25/5 free, 500/500 Pro)', async () => {
+  it('advertises the real hosted plan limits (50/50 free, 500/500 Pro)', async () => {
     vi.mocked(useSubscription).mockReturnValue({
       data: { subscription: null, isStripeConfigured: true, plans },
       isLoading: false,
@@ -118,10 +118,10 @@ describe('BillingPage', () => {
 
     await waitFor(() => expect(screen.getByText('500 domains tracked')).toBeInTheDocument());
     expect(screen.getByText('500 candidates scored per month')).toBeInTheDocument();
-    expect(screen.getByText('25 candidates scored per month')).toBeInTheDocument();
-    expect(screen.getByText('5 domains tracked')).toBeInTheDocument();
+    expect(screen.getByText('50 candidates scored per month')).toBeInTheDocument();
+    expect(screen.getByText('50 domains tracked')).toBeInTheDocument();
     expect(screen.queryByText('250 domains tracked')).not.toBeInTheDocument();
-    expect(screen.queryByText('50 candidates scored per month')).not.toBeInTheDocument();
+    expect(screen.queryByText('25 candidates scored per month')).not.toBeInTheDocument();
   });
 
   it('offers the cancellation to a subscriber', async () => {

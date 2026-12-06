@@ -58,7 +58,9 @@ const portfolioImportSchema = z.object({
  */
 const registrarImportPreviewSchema = z.object({
   csv: z.string().min(1),
-  registrar: z.enum(['godaddy', 'namecheap', 'cloudflare', 'canonical']).default('canonical'),
+  registrar: z
+    .enum(['godaddy', 'namecheap', 'cloudflare', 'dynadot', 'porkbun', 'canonical'])
+    .default('canonical'),
   defaultRenewalCost: z.number().nonnegative(),
 });
 

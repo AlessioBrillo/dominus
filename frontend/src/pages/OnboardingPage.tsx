@@ -496,8 +496,8 @@ export function OnboardingPage() {
                 >
                   <p className="mb-2 text-xs text-text-muted">
                     Preview — detected <strong>{preview.registrar}</strong> format ·{' '}
-                    {preview.ok ? `${String(preview.rows.length)} domains` : 'fix the error below'}.
-                    Nothing is saved until you confirm.
+                    {preview.ok ? `${String(preview.rows.length)} domains` : 'fix the error below'}{' '}
+                    · <strong>Dates invented: 0</strong>. Nothing is saved until you confirm.
                   </p>
                   {preview.ok && (
                     <table className="w-full text-left text-xs">
