@@ -11,6 +11,8 @@ export interface SubscriptionData {
   currentPeriodStart: string | null;
   currentPeriodEnd: string | null;
   trialEnd: string | null;
+  /** True when the subscription ends at the close of the paid period. */
+  cancelAtPeriodEnd: boolean;
   canceledAt: string | null;
   createdAt: string;
   updatedAt: string;
@@ -100,6 +102,10 @@ export function changeSubscription(
 
 export function cancelSubscription(mode: 'immediate' | 'period_end'): Promise<CancelResponse> {
   return api.post<CancelResponse>('/billing/subscription', { action: 'cancel', mode });
+}
+
+export function resumeSubscription(): Promise<{ subscriptionId: string }> {
+  return api.post<{ subscriptionId: string }>('/billing/subscription', { action: 'resume' });
 }
 
 export interface SubscriptionChangeResponse {

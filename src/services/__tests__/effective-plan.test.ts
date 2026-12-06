@@ -14,6 +14,7 @@ function sub(status: Subscription['status']): Subscription {
     currentPeriodStart: null,
     currentPeriodEnd: null,
     trialEnd: null,
+    cancelAtPeriodEnd: false,
     pastDueSince: null,
     canceledAt: null,
     createdAt: '2026-07-01T00:00:00.000Z',
@@ -48,14 +49,14 @@ describe('effectivePlanFor', () => {
     it('does not restart the grace when Stripe retries and refreshes updatedAt', () => {
       const failed = {
         ...sub('past_due'),
-        pastDueSince: '2026-11-17T10:00:00.000Z',
+        pastDueSince: '2026-11-01T10:00:00.000Z',
         updatedAt: '2026-11-25T11:59:00.000Z',
       };
       expect(effectivePlanFor(failed, null, now)).toBe('free');
     });
 
-    it('drops to free once the seven-day grace has elapsed', () => {
-      const failed = { ...sub('past_due'), pastDueSince: '2026-11-17T10:00:00.000Z' };
+    it('drops to free once the 21-day grace has elapsed', () => {
+      const failed = { ...sub('past_due'), pastDueSince: '2026-11-01T10:00:00.000Z' };
       expect(effectivePlanFor(failed, null, now)).toBe('free');
     });
 
@@ -93,5 +94,13 @@ describe('effectivePlanFor', () => {
       expect(effectivePlanFor(sub('active'))).toBe('pro');
       expect(effectivePlanFor(null)).toBe('free');
     });
+  });
+});
+
+describe('dunning grace window (ADR-0121)', () => {
+  it('still grants the paid plan 20 days after the first failed payment', () => {
+    const now = Date.parse('2026-11-25T12:00:00.000Z');
+    const failed = { ...sub('past_due'), pastDueSince: '2026-11-05T12:00:00.000Z' };
+    expect(effectivePlanFor(failed, null, now)).toBe('pro');
   });
 });

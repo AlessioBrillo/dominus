@@ -88,17 +88,24 @@ describe('PortfolioManager (CRUD)', () => {
       expect(tracked).toBe(2);
     });
 
-    it('rejects the add when the domains_tracked allowance is exhausted', async () => {
-      const usageRepo = new UsageRepository(db);
+    // domains_tracked is a stock (ADR-0121): the free plan allows 15 live domains.
+    async function makeStockManager(): Promise<PortfolioManager> {
       const subRepo = new SubscriptionRepository(db);
       await subRepo.ensureDefault('default');
-      const usageService = new UsageMeterService(usageRepo, subRepo);
-      await usageService.record('default', 'domains_tracked', 50, PERIOD);
+      const usageService = new UsageMeterService(new UsageRepository(db), subRepo, {
+        trackedCounter: async (): Promise<number> => (await repo.findAll()).length,
+      });
+      return new PortfolioManager(repo, 50, 60, {}, new PipelineUsageEnforcer(usageService, true));
+    }
 
-      const enforcer = new PipelineUsageEnforcer(usageService, true);
-      const guarded = new PortfolioManager(repo, 50, 60, {}, enforcer);
+    it('rejects the add past the free allowance and frees a slot when a domain is removed', async () => {
+      const guarded = await makeStockManager();
+      for (let i = 0; i < 15; i++) await guarded.add(makeAddInput(`d${i}.com`));
 
-      await expect(guarded.add(makeAddInput('c.com'))).rejects.toThrow(/usage limit exceeded/i);
+      await expect(guarded.add(makeAddInput('over.com'))).rejects.toThrow(/usage limit exceeded/i);
+
+      await guarded.remove('d0.com');
+      await expect(guarded.add(makeAddInput('over.com'))).resolves.toBeDefined();
     });
 
     it('does not record when enforcement is disabled', async () => {
@@ -131,19 +138,11 @@ describe('PortfolioManager (CRUD)', () => {
     });
 
     it('skipUsageMeter bypasses the gate when the allowance is exhausted (bookkeeping carve-out)', async () => {
-      const usageRepo = new UsageRepository(db);
-      const subRepo = new SubscriptionRepository(db);
-      await subRepo.ensureDefault('default');
-      const usageService = new UsageMeterService(usageRepo, subRepo);
-      await usageService.record('default', 'domains_tracked', 50, PERIOD);
-
-      const enforcer = new PipelineUsageEnforcer(usageService, true);
-      const guarded = new PortfolioManager(repo, 50, 60, {}, enforcer);
+      const guarded = await makeStockManager();
+      for (let i = 0; i < 15; i++) await guarded.add(makeAddInput(`d${i}.com`));
 
       const entry = await guarded.add(makeAddInput('purchased.com'), { skipUsageMeter: true });
       expect(entry.domain).toBe('purchased.com');
-      const tracked = await usageRepo.getUsageForPeriod('default', 'domains_tracked', PERIOD);
-      expect(tracked).toBe(50);
     });
   });
 

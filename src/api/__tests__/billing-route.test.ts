@@ -35,17 +35,17 @@ function fakeBillingService(overrides: Partial<BillingService> = {}): BillingSer
 }
 
 describe('billing router', () => {
-  it('lists pro, team and enterprise plans', async () => {
+  it('sells only the Pro plan self-service (ADR-0111)', async () => {
     const res = await request(buildApp(fakeBillingService())).get('/billing');
     expect(res.status).toBe(200);
     const ids = res.body.plans.map((p: { id: string }) => p.id);
-    expect(ids).toEqual(['pro', 'team', 'enterprise']);
+    expect(ids).toEqual(['pro']);
   });
 
-  it('accepts a team checkout and forwards the plan', async () => {
+  it('accepts an annual Pro checkout and forwards the interval', async () => {
     const service = fakeBillingService();
     const res = await request(buildApp(service)).post('/billing/checkout').send({
-      plan: 'team',
+      plan: 'pro',
       interval: 'year',
       successUrl: 'https://dominus.app/billing?ok=1',
       cancelUrl: 'https://dominus.app/billing?cancel=1',
@@ -54,7 +54,7 @@ describe('billing router', () => {
     expect(res.body.url).toBe('https://checkout.stripe.com/pay_1');
     expect(service.createCheckoutSession).toHaveBeenCalledWith(
       'default',
-      'team',
+      'pro',
       'year',
       'https://dominus.app/billing?ok=1',
       'https://dominus.app/billing?cancel=1',

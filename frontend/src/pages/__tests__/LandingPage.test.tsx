@@ -130,7 +130,7 @@ describe('LandingPage', () => {
     // display multiplication. The hosted free tier is an evaluation, and
     // annual billing is the same plan paid for ten months.
     expect(screen.getByText('€29')).toBeInTheDocument();
-    expect(screen.getByText(/€290/)).toBeInTheDocument();
+    expect(screen.getAllByText(/€290/).length).toBeGreaterThan(0);
     expect(screen.getByText('Hosted free')).toBeInTheDocument();
     expect(screen.queryByText(/35\.38/)).not.toBeInTheDocument();
     expect(screen.queryByText(/96\.38/)).not.toBeInTheDocument();

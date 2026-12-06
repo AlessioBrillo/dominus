@@ -14,13 +14,14 @@ export const ACTIVE_PLAN_STATUSES: ReadonlySet<SubscriptionStatus> = new Set([
 ]);
 
 /**
- * A failed card must not turn a 500-domain workspace into a 5-domain
- * workspace the same day. Stripe usually retries successfully within days,
- * so `past_due` keeps the paid limits for a short, explicit grace window
+ * A failed card must not turn a 500-domain workspace into a 15-domain
+ * workspace the same day. Stripe's default retry schedule runs for about
+ * three weeks, so `past_due` keeps the paid limits for an explicit 21-day grace window (ADR-0121)
  * counted from the webhook's last status update. After the window the
  * fail-closed path applies.
  */
-export const PAST_DUE_GRACE_MS = 7 * 24 * 60 * 60 * 1000;
+export const PAST_DUE_GRACE_DAYS = 21;
+export const PAST_DUE_GRACE_MS = PAST_DUE_GRACE_DAYS * 24 * 60 * 60 * 1000;
 
 /** True while a `past_due` subscription is inside its dunning grace window. */
 export function isWithinDunningGrace(sub: Subscription, now = Date.now()): boolean {

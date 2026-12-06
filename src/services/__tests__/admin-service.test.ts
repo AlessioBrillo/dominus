@@ -111,7 +111,7 @@ describe('AdminService', () => {
       expect(usageByFeature['domains_tracked']).toEqual({
         feature: 'domains_tracked',
         used: 0,
-        limit: 250,
+        limit: 500,
       });
     });
 

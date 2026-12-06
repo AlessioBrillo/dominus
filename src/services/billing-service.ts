@@ -11,6 +11,7 @@ import type {
 } from '../types/subscription.js';
 import { getLogger } from '../logger.js';
 import type { LifecycleMailer } from './lifecycle-mailer.js';
+import { PAST_DUE_GRACE_MS } from './effective-plan.js';
 import type Stripe from 'stripe';
 
 const logger = getLogger();
@@ -315,12 +316,6 @@ export class BillingService {
 
     const sub = await this.#subRepo.findByTenantId(tenantId);
 
-    // Trial only for first-ever checkout: once a tenant has a Stripe
-    // customer, new subscriptions (upgrades, re-subscribes) start on a
-    // paid cycle — Stripe's trial_period_days would otherwise re-grant 14
-    // days on every plan change.
-    const firstCheckout = sub?.stripeCustomerId == null;
-
     // Idempotency window bucket: same tenant+plan+interval within 24h reuses
     // the same key, so Stripe returns the original session on retry instead
     // of creating a second one. See:
@@ -371,7 +366,6 @@ export class BillingService {
         // the subscription event BEFORE `checkout.session.completed` often
         // enough that relying on the customer lookup alone lost the event.
         subscription_data: {
-          ...(firstCheckout ? { trial_period_days: 14 } : {}),
           metadata: { tenantId, plan },
         },
       },
@@ -453,6 +447,7 @@ export class BillingService {
       const updated = await stripe.subscriptions.update(sub.stripeSubscriptionId, {
         cancel_at_period_end: true,
       });
+      await this.#subRepo.setCancelAtPeriodEnd(tenantId, true);
       logger.info({ tenantId, subscriptionId: updated.id }, 'Subscription cancelled at period end');
       return { subscriptionId: updated.id, cancelAtPeriodEnd: true };
     }
@@ -460,6 +455,20 @@ export class BillingService {
     const cancelled = await stripe.subscriptions.cancel(sub.stripeSubscriptionId);
     logger.info({ tenantId, subscriptionId: cancelled.id }, 'Subscription cancelled');
     return { subscriptionId: cancelled.id, cancelAtPeriodEnd: false };
+  }
+
+  /** Undo a cancellation scheduled for the end of the period. */
+  async resumeSubscription(tenantId: string): Promise<{ subscriptionId: string } | null> {
+    const stripe = await this.#getStripe();
+    if (!stripe) return null;
+    const sub = await this.#subRepo.findByTenantId(tenantId);
+    if (!sub?.stripeSubscriptionId || !sub.cancelAtPeriodEnd) return null;
+    const updated = await stripe.subscriptions.update(sub.stripeSubscriptionId, {
+      cancel_at_period_end: false,
+    });
+    await this.#subRepo.setCancelAtPeriodEnd(tenantId, false);
+    logger.info({ tenantId, subscriptionId: updated.id }, 'Subscription resumed');
+    return { subscriptionId: updated.id };
   }
 
   /**
@@ -725,6 +734,7 @@ export class BillingService {
           status?: string;
           current_period_start?: number;
           current_period_end?: number;
+          cancel_at_period_end?: boolean;
           metadata?: Record<string, string>;
           items?: { data?: { price?: { id?: string } }[] };
         };
@@ -818,19 +828,8 @@ export class BillingService {
           periodStart,
           periodEnd,
           plan,
+          sub.cancel_at_period_end === true,
         );
-        break;
-      }
-
-      case 'customer.subscription.trial_will_end': {
-        const trialSub = event.data.object as {
-          customer?: string;
-          metadata?: Record<string, string>;
-        };
-        const trialTenant =
-          trialSub.metadata?.tenantId ??
-          (await this.#subRepo.findByStripeCustomerId(trialSub.customer ?? ''))?.tenantId;
-        if (trialTenant) await this.#lifecycle?.send('trial_ending', trialTenant);
         break;
       }
 
@@ -838,7 +837,8 @@ export class BillingService {
         const paid = event.data.object as { customer?: string; amount_paid?: number };
         const paidTenant = (await this.#subRepo.findByStripeCustomerId(paid.customer ?? ''))
           ?.tenantId;
-        if (paidTenant) {
+        // A zero-amount invoice is not a receipt worth sending.
+        if (paidTenant && (paid.amount_paid ?? 0) > 0) {
           const amount = ((paid.amount_paid ?? 0) / 100).toFixed(2);
           await this.#lifecycle?.send('receipt', paidTenant, `€${amount}`);
         }
@@ -856,7 +856,15 @@ export class BillingService {
         if (failTenant) {
           await this.#subRepo.updateStatus(failTenant, 'past_due');
           logger.warn({ tenantId: failTenant, eventId: event.id }, 'Invoice payment failed');
-          await this.#lifecycle?.send('payment_failed', failTenant);
+          // Every Stripe retry raises this event again, so each one repeats the
+          // reminder with the date the workspace falls back to the free plan.
+          const failed = await this.#subRepo.findByTenantId(failTenant);
+          const graceEnd = failed?.pastDueSince
+            ? new Date(Date.parse(failed.pastDueSince) + PAST_DUE_GRACE_MS)
+                .toISOString()
+                .slice(0, 10)
+            : undefined;
+          await this.#lifecycle?.send('payment_failed', failTenant, graceEnd);
         }
         break;
       }

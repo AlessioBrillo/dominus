@@ -25,12 +25,20 @@ export interface UsageMeterServiceOptions {
    * purely subscription-driven.
    */
   planOverrideProvider?: (tenantId: string) => Promise<SubscriptionPlan | null>;
+  /**
+   * Live count of tracked domains (portfolio + watchlist) for a tenant.
+   * When supplied, `domains_tracked` is a STOCK, not a monthly flow: the
+   * allowance is the current size of the portfolio, deleting frees a slot
+   * and nothing is recorded in usage_records (ADR-0121).
+   */
+  trackedCounter?: (tenantId: string) => Promise<number>;
 }
 
 export class UsageMeterService {
   readonly #usageRepo: UsageRepository;
   readonly #subRepo: SubscriptionRepository;
   readonly #autoProvisionTenants: boolean;
+  readonly #trackedCounter: ((tenantId: string) => Promise<number>) | undefined;
   readonly #planOverrideProvider:
     ((tenantId: string) => Promise<SubscriptionPlan | null>) | undefined;
 
@@ -43,6 +51,11 @@ export class UsageMeterService {
     this.#subRepo = subRepo;
     this.#autoProvisionTenants = options.autoProvisionTenants ?? false;
     this.#planOverrideProvider = options.planOverrideProvider;
+    this.#trackedCounter = options.trackedCounter;
+  }
+
+  #isStock(feature: UsageFeature): boolean {
+    return feature === 'domains_tracked' && this.#trackedCounter !== undefined;
   }
 
   /** Effective plan for a tenant: operator override first, then subscription. */
@@ -84,6 +97,16 @@ export class UsageMeterService {
     const limit = await this.#usageRepo.getPlanLimit(plan, feature);
     const limitValue = limit?.limitValue ?? null;
 
+    if (this.#isStock(feature)) {
+      // ponytail: read-then-insert, so concurrent adds can overshoot by the
+      // number of in-flight requests; add a guarded insert if that matters.
+      const current = await this.#trackedCounter!(tenantId);
+      if (limitValue !== null && current + amount > limitValue) {
+        throw new UsageLimitExceededError(feature, current, amount, limitValue);
+      }
+      return this.getUsageForPeriod(tenantId, feature, periodStart);
+    }
+
     // Atomic check-and-increment: the repository applies the increment in a
     // single guarded statement, so concurrent requests cannot overshoot the
     // limit (no TOCTOU race between read and write).
@@ -113,6 +136,7 @@ export class UsageMeterService {
     amount: number,
     periodStart: string,
   ): Promise<void> {
+    if (this.#isStock(feature)) return; // nothing was recorded for a stock
     await this.#usageRepo.decrementUsage(tenantId, feature, amount, periodStart);
   }
 
@@ -135,7 +159,9 @@ export class UsageMeterService {
     const limit = await this.#usageRepo.getPlanLimit(plan, feature);
     const limitValue = limit?.limitValue ?? null;
 
-    const currentUsage = await this.#usageRepo.getUsageForPeriod(tenantId, feature, periodStart);
+    const currentUsage = this.#isStock(feature)
+      ? await this.#trackedCounter!(tenantId)
+      : await this.#usageRepo.getUsageForPeriod(tenantId, feature, periodStart);
 
     const periodEnd = this.#periodEnd(periodStart);
 
@@ -191,7 +217,11 @@ export class UsageMeterService {
       const month = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - offset, 1));
       const periodStart = UsageMeterService.periodStart(month.toISOString());
       const periodEnd = this.#periodEnd(periodStart);
-      const periodSums = sums.get(periodStart) ?? {};
+      const periodSums = { ...(sums.get(periodStart) ?? {}) };
+      // The stock is only knowable for today: past months keep what was recorded.
+      if (offset === 0 && this.#isStock('domains_tracked')) {
+        periodSums.domains_tracked = await this.#trackedCounter!(tenantId);
+      }
 
       const usage = {} as Record<UsageFeature, UsageForPeriod>;
       for (const feature of USAGE_FEATURES) {

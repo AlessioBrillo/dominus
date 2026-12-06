@@ -47,6 +47,7 @@ describe('useSubscription', () => {
         currentPeriodStart: null,
         currentPeriodEnd: null,
         trialEnd: null,
+        cancelAtPeriodEnd: false,
         canceledAt: null,
         createdAt: '2026-06-01T00:00:00Z',
         updatedAt: '2026-06-01T00:00:00Z',

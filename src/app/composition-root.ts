@@ -904,6 +904,15 @@ export async function createDependencies(config: Config): Promise<DominusDepende
     // Operator plan overrides (ADR-0057) win over subscription-derived plans.
     planOverrideProvider: (tenantId: string): Promise<SubscriptionPlan | null> =>
       repos.adminRepo.getAdminFlag(tenantId).then((flag) => flag?.planOverride ?? null),
+    // `domains_tracked` is the live size of the portfolio + watchlist (ADR-0121).
+    trackedCounter: async (tenantId: string): Promise<number> => {
+      const row = await repos.provider.queryOne<{ n: number | string }>(
+        `SELECT (SELECT COUNT(*) FROM portfolio_entries WHERE tenant_id = ?) +
+                (SELECT COUNT(*) FROM watchlist_entries WHERE tenant_id = ?) AS n`,
+        [tenantId, tenantId],
+      );
+      return Number(row?.n ?? 0);
+    },
   });
 
   // Platform admin read model + tenant lifecycle (ADR-0057): cross-tenant

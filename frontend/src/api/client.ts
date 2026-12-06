@@ -80,6 +80,24 @@ export class ApiError extends Error {
   }
 }
 
+const USAGE_LABELS: Record<string, string> = {
+  domains_tracked: 'tracked domains',
+  candidates_scored: 'scored candidates per month',
+  api_calls: 'API calls per month',
+};
+
+function usageLimitMessage(usage?: { feature?: string; limitValue?: number | null }): string {
+  const what = USAGE_LABELS[usage?.feature ?? ''] ?? 'this feature';
+  const limit = usage?.limitValue;
+  return limit != null
+    ? `Your plan allows ${limit} ${what}. Upgrade on the Billing page to continue.`
+    : 'You reached the limit of your plan. Upgrade on the Billing page to continue.';
+}
+
+export function isUsageLimitError(err: unknown): boolean {
+  return err instanceof ApiError && err.code === 'USAGE_LIMIT_EXCEEDED';
+}
+
 let onUnauthorized: (() => void) | null = null;
 
 export function setOnUnauthorized(handler: () => void): void {
@@ -155,6 +173,11 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
     const body = await res
       .json()
       .catch(() => ({ error: { code: 'UNKNOWN', message: res.statusText } }));
+    // A plan limit is a product moment, not a failure: say what the plan
+    // allows and where to change it, instead of "50 + 1 > 50".
+    if (res.status === 429 && body?.error?.code === 'USAGE_LIMIT_EXCEEDED') {
+      throw new ApiError(res.status, 'USAGE_LIMIT_EXCEEDED', usageLimitMessage(body?.usage));
+    }
     throw new ApiError(
       res.status,
       body?.error?.code ?? 'UNKNOWN',

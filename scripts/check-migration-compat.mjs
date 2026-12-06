@@ -36,6 +36,7 @@
 //   exit 0 = green, exit 1 = red (destructive DDL or failing fixture)
 
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -286,6 +287,47 @@ function runTests() {
 
 // --- CLI ------------------------------------------------------------------
 
+/**
+ * A migration that shipped in a tag is immutable: existing databases already
+ * ran it, so editing it forks fresh installs from upgraded ones (the free
+ * tier drifted 25 vs 50 this way). The fix is always a NEW migration.
+ * Skipped with a notice when git or the tags are unavailable (a throwaway
+ * CI copy of the tree has no history).
+ */
+function checkReleasedMigrationsImmutable() {
+  const git = (args) =>
+    execFileSync('git', args, {
+      cwd: join(HERE, '..'),
+      encoding: 'utf8',
+      stdio: ['ignore', 'pipe', 'ignore'],
+    });
+  let tag;
+  try {
+    tag = git(['tag', '--list', 'v*', '--sort=-v:refname']).split('\n')[0]?.trim();
+  } catch {
+    tag = undefined;
+  }
+  if (!tag) {
+    console.error('check-migration-compat: released-migration immutability SKIPPED (no git tags)');
+    return [];
+  }
+  const findings = [];
+  const dir = 'src/db/migrations';
+  for (const file of git(['ls-tree', '--name-only', `${tag}:${dir}/`]).split('\n')) {
+    if (!/^\d{4}_.*\.ts$/.test(file)) continue;
+    const local = join(DEFAULT_ROOT, file);
+    const released = git(['show', `${tag}:${dir}/${file}`]);
+    if (!existsSync(local)) {
+      findings.push(`${file}: released in ${tag} but missing from the tree`);
+    } else if (
+      readFileSync(local, 'utf8').replace(/\r\n/g, '\n') !== released.replace(/\r\n/g, '\n')
+    ) {
+      findings.push(`${file}: modified after release ${tag} — add a new migration instead`);
+    }
+  }
+  return findings;
+}
+
 function main() {
   const args = process.argv.slice(2);
   if (args.includes('--test')) {
@@ -294,6 +336,7 @@ function main() {
   }
   const roots = args.length > 0 ? args : [DEFAULT_ROOT];
   const findings = runGuard(roots);
+  if (args.length === 0) findings.push(...checkReleasedMigrationsImmutable());
   if (findings.length > 0) {
     console.error(
       `check-migration-compat: FAIL — ${findings.length} destructive migration finding(s)`,
