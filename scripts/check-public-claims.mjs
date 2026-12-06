@@ -99,7 +99,7 @@ const FORBIDDEN_PATTERNS = [
     message: EDITION_LIMIT_MESSAGE,
   },
   {
-    pattern: /25 domains tracked/i,
+    pattern: /50 domains tracked/i,
     files: [LANDING_PAGE],
     message: EDITION_LIMIT_MESSAGE,
   },

@@ -134,7 +134,7 @@ describe('API: /api/v1/watchlist', () => {
     it('returns structured 429 when the usage allowance is exhausted', async () => {
       const service = makeStubService();
       (service.add as ReturnType<typeof vi.fn>).mockImplementation(() => {
-        throw new UsageLimitExceededError('domains_tracked', 25, 1, 25);
+        throw new UsageLimitExceededError('domains_tracked', 50, 1, 50);
       });
       const res = await request(buildApp(service))
         .post('/api/v1/watchlist')
@@ -142,9 +142,9 @@ describe('API: /api/v1/watchlist', () => {
       expect(res.status).toBe(429);
       expect(res.body.error.code).toBe('USAGE_LIMIT_EXCEEDED');
       expect(res.body.usage.feature).toBe('domains_tracked');
-      expect(res.body.usage.current).toBe(25);
+      expect(res.body.usage.current).toBe(50);
       expect(res.body.usage.requested).toBe(1);
-      expect(res.body.usage.limitValue).toBe(25);
+      expect(res.body.usage.limitValue).toBe(50);
     });
   });
 

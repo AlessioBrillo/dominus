@@ -77,7 +77,7 @@ describe('PortfolioManager (CRUD)', () => {
       await subRepo.ensureDefault('default');
       const usageService = new UsageMeterService(usageRepo, subRepo);
       const enforcer = new PipelineUsageEnforcer(usageService, true);
-      return { manager: new PortfolioManager(repo, 25, 60, {}, enforcer), usageRepo };
+      return { manager: new PortfolioManager(repo, 50, 60, {}, enforcer), usageRepo };
     }
 
     it('meters one tracked domain per add when enforcement is enabled', async () => {
@@ -93,10 +93,10 @@ describe('PortfolioManager (CRUD)', () => {
       const subRepo = new SubscriptionRepository(db);
       await subRepo.ensureDefault('default');
       const usageService = new UsageMeterService(usageRepo, subRepo);
-      await usageService.record('default', 'domains_tracked', 25, PERIOD);
+      await usageService.record('default', 'domains_tracked', 50, PERIOD);
 
       const enforcer = new PipelineUsageEnforcer(usageService, true);
-      const guarded = new PortfolioManager(repo, 25, 60, {}, enforcer);
+      const guarded = new PortfolioManager(repo, 50, 60, {}, enforcer);
 
       await expect(guarded.add(makeAddInput('c.com'))).rejects.toThrow(/usage limit exceeded/i);
     });
@@ -106,7 +106,7 @@ describe('PortfolioManager (CRUD)', () => {
       const subRepo = new SubscriptionRepository(db);
       const usageService = new UsageMeterService(usageRepo, subRepo);
       const enforcer = new PipelineUsageEnforcer(usageService, false);
-      const unguarded = new PortfolioManager(repo, 25, 60, {}, enforcer);
+      const unguarded = new PortfolioManager(repo, 50, 60, {}, enforcer);
 
       await unguarded.add(makeAddInput('d.com'));
       const tracked = await usageRepo.getUsageForPeriod('default', 'domains_tracked', PERIOD);
@@ -135,15 +135,15 @@ describe('PortfolioManager (CRUD)', () => {
       const subRepo = new SubscriptionRepository(db);
       await subRepo.ensureDefault('default');
       const usageService = new UsageMeterService(usageRepo, subRepo);
-      await usageService.record('default', 'domains_tracked', 25, PERIOD);
+      await usageService.record('default', 'domains_tracked', 50, PERIOD);
 
       const enforcer = new PipelineUsageEnforcer(usageService, true);
-      const guarded = new PortfolioManager(repo, 25, 60, {}, enforcer);
+      const guarded = new PortfolioManager(repo, 50, 60, {}, enforcer);
 
       const entry = await guarded.add(makeAddInput('purchased.com'), { skipUsageMeter: true });
       expect(entry.domain).toBe('purchased.com');
       const tracked = await usageRepo.getUsageForPeriod('default', 'domains_tracked', PERIOD);
-      expect(tracked).toBe(25);
+      expect(tracked).toBe(50);
     });
   });
 

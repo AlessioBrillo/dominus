@@ -165,10 +165,10 @@ describe('Portfolio API', () => {
       const subRepo = new SubscriptionRepository(provider);
       await subRepo.ensureDefault('default');
       const usageService = new UsageMeterService(usageRepo, subRepo);
-      await usageService.record('default', 'domains_tracked', 25, PERIOD);
+      await usageService.record('default', 'domains_tracked', 50, PERIOD);
 
       const enforcer = new PipelineUsageEnforcer(usageService, true);
-      const manager = new PortfolioManager(new PortfolioRepository(provider), 25, 60, {}, enforcer);
+      const manager = new PortfolioManager(new PortfolioRepository(provider), 50, 60, {}, enforcer);
       const deps = makeFakeRescoreDeps(provider);
       manager.setRescoreService(makeServiceFromFakes(deps).service);
 
@@ -189,7 +189,7 @@ describe('Portfolio API', () => {
       expect(res.status).toBe(429);
       expect(res.body.error.code).toBe('USAGE_LIMIT_EXCEEDED');
       expect(res.body.usage.feature).toBe('domains_tracked');
-      expect(res.body.usage.limitValue).toBe(25);
+      expect(res.body.usage.limitValue).toBe(50);
     });
   });
 

@@ -9,7 +9,8 @@
  * no cost is silently inferred from a sale price or an appraisal.
  */
 
-export type RegistrarImportKind = 'godaddy' | 'namecheap' | 'cloudflare' | 'canonical';
+export type RegistrarImportKind =
+  'godaddy' | 'namecheap' | 'cloudflare' | 'dynadot' | 'porkbun' | 'canonical';
 
 export interface NormalisedImportRow {
   domain: string;

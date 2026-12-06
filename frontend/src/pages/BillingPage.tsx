@@ -360,8 +360,8 @@ export function BillingPage() {
                 price="Free"
                 features={[
                   // Cloud Free limits from src/types/team.ts (TEAM_PLAN_LIMITS.free).
-                  '25 candidates scored per month',
-                  '5 domains tracked',
+                  '50 candidates scored per month',
+                  '50 domains tracked',
                   '1 seat, 1 machine key',
                   'Managed hosting',
                 ]}

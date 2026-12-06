@@ -11,7 +11,8 @@ import {
  * Dates are copied from the registrar and validated; they are never invented.
  * Acquisition cost is not in a registrar export, so it stays an explicit €0.
  */
-export type RegistrarId = 'godaddy' | 'namecheap' | 'cloudflare' | 'canonical';
+export type RegistrarId =
+  'godaddy' | 'namecheap' | 'cloudflare' | 'dynadot' | 'porkbun' | 'canonical';
 
 export interface RegistrarCsvAdapter {
   id: RegistrarId;
@@ -58,7 +59,31 @@ const cloudflare: RegistrarCsvAdapter = {
     header.some((cell) => normalize(cell).includes('expires on')),
 };
 
-export const REGISTRAR_ADAPTERS: readonly RegistrarCsvAdapter[] = [godaddy, cloudflare, namecheap];
+/** Dynadot: "Domain,Expiration Date,..." */
+const dynadot: RegistrarCsvAdapter = {
+  id: 'dynadot',
+  label: 'Dynadot',
+  detect: (header) =>
+    header.some((cell) => normalize(cell).includes('domain')) &&
+    header.some((cell) => normalize(cell).includes('expiration')),
+};
+
+/** Porkbun: "Domain,Status,Expiration Date,..." */
+const porkbun: RegistrarCsvAdapter = {
+  id: 'porkbun',
+  label: 'Porkbun',
+  detect: (header) =>
+    header.some((cell) => normalize(cell).includes('domain')) &&
+    header.some((cell) => normalize(cell).includes('expiration')),
+};
+
+export const REGISTRAR_ADAPTERS: readonly RegistrarCsvAdapter[] = [
+  godaddy,
+  cloudflare,
+  namecheap,
+  dynadot,
+  porkbun,
+];
 
 /** RFC4180-ish row parser: quoted fields may contain commas and escaped quotes. */
 export function parseCsvRows(text: string): string[][] {
