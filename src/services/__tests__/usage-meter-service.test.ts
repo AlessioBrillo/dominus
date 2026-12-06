@@ -222,7 +222,7 @@ describe('UsageMeterService', () => {
       expect(first.usage.candidates_scored.limitValue).toBe(50);
       expect(first.usage.candidates_scored.isOverLimit).toBe(false);
       expect(first.usage.api_calls.limitValue).toBe(1000);
-      expect(first.usage.domains_tracked.limitValue).toBe(25);
+      expect(first.usage.domains_tracked.limitValue).toBe(50);
     });
 
     it('aggregates usage per feature per month, oldest first', async () => {

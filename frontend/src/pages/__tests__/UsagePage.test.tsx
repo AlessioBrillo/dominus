@@ -36,7 +36,7 @@ const history = [
     usage: {
       candidates_scored: usageEntry('candidates_scored', 10, 50, 'free'),
       api_calls: usageEntry('api_calls', 100, 1000, 'free'),
-      domains_tracked: usageEntry('domains_tracked', 2, 25, 'free'),
+      domains_tracked: usageEntry('domains_tracked', 2, 50, 'free'),
     },
   },
   {
@@ -46,7 +46,7 @@ const history = [
     usage: {
       candidates_scored: usageEntry('candidates_scored', 25, 50, 'free'),
       api_calls: usageEntry('api_calls', 250, 1000, 'free'),
-      domains_tracked: usageEntry('domains_tracked', 4, 25, 'free'),
+      domains_tracked: usageEntry('domains_tracked', 4, 50, 'free'),
     },
   },
   {
@@ -56,7 +56,7 @@ const history = [
     usage: {
       candidates_scored: usageEntry('candidates_scored', 40, 50, 'free'),
       api_calls: usageEntry('api_calls', 400, 1000, 'free'),
-      domains_tracked: usageEntry('domains_tracked', 6, 25, 'free'),
+      domains_tracked: usageEntry('domains_tracked', 6, 50, 'free'),
     },
   },
   {
@@ -66,7 +66,7 @@ const history = [
     usage: {
       candidates_scored: usageEntry('candidates_scored', 45, 50, 'free'),
       api_calls: usageEntry('api_calls', 500, 1000, 'free'),
-      domains_tracked: usageEntry('domains_tracked', 8, 25, 'free'),
+      domains_tracked: usageEntry('domains_tracked', 8, 50, 'free'),
     },
   },
   {
@@ -76,7 +76,7 @@ const history = [
     usage: {
       candidates_scored: usageEntry('candidates_scored', 48, 50, 'free'),
       api_calls: usageEntry('api_calls', 600, 1000, 'free'),
-      domains_tracked: usageEntry('domains_tracked', 10, 25, 'free'),
+      domains_tracked: usageEntry('domains_tracked', 10, 50, 'free'),
     },
   },
   {
