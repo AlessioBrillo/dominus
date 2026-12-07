@@ -259,3 +259,27 @@ describe('URL resolution', () => {
     expect(lastFetchUrl()).toBe('/public/s/abcdefgh');
   });
 });
+
+describe('plan limit (429 USAGE_LIMIT_EXCEEDED)', () => {
+  it('turns the raw counter into a message that says what the plan allows', async () => {
+    globalThis.fetch = vi.fn().mockResolvedValue(
+      mockResponse({
+        ok: false,
+        status: 429,
+        json: async () => ({
+          error: {
+            code: 'USAGE_LIMIT_EXCEEDED',
+            message: 'Usage limit exceeded for x: 15 + 1 > 15',
+          },
+          usage: { feature: 'domains_tracked', limitValue: 15 },
+        }),
+      }),
+    );
+    const error = await api.get('/portfolio').catch((err: unknown) => err);
+    expect(error).toBeInstanceOf(ApiError);
+    expect((error as ApiError).code).toBe('USAGE_LIMIT_EXCEEDED');
+    expect((error as ApiError).message).toBe(
+      'Your plan allows 15 tracked domains. Upgrade on the Billing page to continue.',
+    );
+  });
+});
