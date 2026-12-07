@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+import { hasMonetaryEvidence, isTrademarkClear } from '../scoring/decision-contract.js';
 import type { ListingProvider } from '../providers/listing/listing-provider.js';
 import type { ListingRepository } from '../db/repositories/listing-repository.js';
 import type { ScoringEngine } from '../scoring/scoring-engine.js';
@@ -90,6 +91,13 @@ export class ListingManager {
     let finalPrice = priceEur;
     if (finalPrice === undefined) {
       const score = await this.#engine.score({ domain, isCloseout: false });
+      if (!hasMonetaryEvidence(score)) {
+        throw new DominusError(
+          `No price for ${domain}: fewer than 3 comparable sales. Pass a price explicitly.`,
+          'LISTING_PRICE_REQUIRED',
+          { domain },
+        );
+      }
       finalPrice = score.suggestedListPrice;
       logger.info(
         { domain, suggestedPrice: finalPrice },
@@ -180,9 +188,9 @@ export class ListingManager {
     // was created, and pre-gate drafts bypassed listDomain entirely.
     // Publishing is the legal-exposure point, so Unverified blocks here.
     const gate = await this.#trademarkGate.check(listing.domain);
-    if (gate.verdict !== GateVerdict.Clear) {
+    if (!isTrademarkClear(gate)) {
       throw new TrademarkGateError(
-        `Refusing to publish ${listing.domain}: trademark verdict is ${gate.verdict}`,
+        `Refusing to publish ${listing.domain}: trademark verdict is ${gate.partial === true ? 'partial' : gate.verdict}`,
       );
     }
 

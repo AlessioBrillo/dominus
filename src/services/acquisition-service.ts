@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+import { isTrademarkClear } from '../scoring/decision-contract.js';
 import type { AcquisitionRepository } from '../db/repositories/acquisition-repository.js';
 import type { PortfolioManager } from '../portfolio/portfolio-manager.js';
 import type { OutcomeRepository } from '../db/repositories/outcome-repository.js';
@@ -7,7 +8,6 @@ import { BidStatus, addYearsToDate } from '../types/acquisition.js';
 import { DuplicateDomainError } from '../types/errors.js';
 import type { ScoringEngine } from '../scoring/scoring-engine.js';
 import type { TrademarkGate } from '../trademark/trademark-gate.js';
-import { GateVerdict } from '../trademark/trademark-gate.js';
 import type { DatabaseProvider } from '../db/provider/interface.js';
 import type { AutoListingService, AutoListEnqueuer } from './auto-listing-service.js';
 import type { PostAcquisitionTrigger } from './post-acquisition-service.js';
@@ -90,7 +90,7 @@ export class AcquisitionService {
     if (this.#gate) {
       try {
         const result = await this.#gate.check(input.domain);
-        if (result.verdict !== GateVerdict.Clear) {
+        if (!isTrademarkClear(result)) {
           const sources = (result.verifiedSources ?? []).join(', ');
           const detail = result.matchedMark
             ? `matched mark "${result.matchedMark}" on ${result.matchSource ?? sources}`

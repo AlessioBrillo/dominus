@@ -117,6 +117,7 @@ export function createOnboardingRouter(
                 trademark = {
                   verdict: gateResult.verdict,
                   verifiedSources: gateResult.verifiedSources,
+                  partial: gateResult.partial,
                 };
               } catch {
                 trademark = { verdict: 'unverified', verifiedSources: [] };

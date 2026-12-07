@@ -219,6 +219,21 @@ describe('AnonScoringService', () => {
       expect(result.score.suggestedBuyMax).toBeUndefined();
     });
 
+    it('omits suggestedBuyMax when the screen is partial', async () => {
+      trademarkGate = {
+        check: vi.fn().mockResolvedValue({
+          verdict: 'clear',
+          partial: true,
+          verifiedSources: ['USPTO'],
+        }),
+      } as unknown as TrademarkGate;
+      service = new AnonScoringService(engine, trademarkGate, 5000);
+
+      const result = await service.valuate('example.com');
+
+      expect(result.score.suggestedBuyMax).toBeUndefined();
+    });
+
     it('omits suggestedBuyMax when trademark verdict is blocked', async () => {
       trademarkGate = createMockTrademarkGate('blocked');
       service = new AnonScoringService(engine, trademarkGate, 5000);

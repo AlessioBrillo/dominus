@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+import { hasMonetaryEvidence } from '../scoring/decision-contract.js';
 import type { DomainSiteRepository } from '../db/repositories/domain-site-repository.js';
 import type { ScoringEngine } from '../scoring/scoring-engine.js';
 import type { DomainSite, DomainSiteScore } from '../types/domain-site.js';
@@ -65,19 +66,23 @@ export class SiteService {
       isCloseout: false,
     });
 
-    const askingPriceEur = result.suggestedListPrice;
+    const compsBacked = hasMonetaryEvidence(result);
+    const askingPriceEur = compsBacked ? result.suggestedListPrice : null;
     const score: DomainSiteScore = {
-      expectedValue: result.expectedValue,
+      compsBacked,
+      ...(compsBacked
+        ? { expectedValue: result.expectedValue, suggestedListPrice: result.suggestedListPrice }
+        : {}),
       confidence: result.confidence,
-      suggestedListPrice: result.suggestedListPrice,
       weightedScore: result.weightedScore,
     };
 
     const headline = `${domain} is for sale`;
-    const summary =
-      `${domain} is available for purchase. Asking price €${askingPriceEur.toFixed(0)}. ` +
-      `Independent appraisal: expected value €${score.expectedValue.toFixed(0)} ` +
-      `with ${(score.confidence * 100).toFixed(0)}% confidence.`;
+    const summary = compsBacked
+      ? `${domain} is available for purchase. Asking price €${result.suggestedListPrice.toFixed(0)}. ` +
+        `Automated estimate: expected value €${result.expectedValue.toFixed(0)} ` +
+        `with ${(score.confidence * 100).toFixed(0)}% confidence.`
+      : `${domain} is available for purchase. Price on request.`;
 
     return { headline, summary, askingPriceEur, score };
   }

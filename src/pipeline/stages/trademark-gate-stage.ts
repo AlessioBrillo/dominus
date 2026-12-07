@@ -4,6 +4,7 @@ import { toBatches } from '../../utils/array.js';
 import type { DomainCandidate } from '../../types/candidate.js';
 import { GateVerdict } from '../../trademark/trademark-gate.js';
 import type { TrademarkGate } from '../../trademark/trademark-gate.js';
+import { isTrademarkClear } from '../../scoring/decision-contract.js';
 import type { Stage, StageDegradation, StageResult } from '../stage.js';
 
 export class TrademarkGateStage<T extends DomainCandidate> implements Stage<T> {
@@ -26,7 +27,7 @@ export class TrademarkGateStage<T extends DomainCandidate> implements Stage<T> {
       if (signal?.aborted) break;
       const tasks = batch.map(async (candidate) => {
         const result = await this.gate.check(candidate.domain, signal);
-        return { candidate, verdict: result.verdict };
+        return { candidate, verdict: result.verdict, partial: result.partial };
       });
 
       const settled = await Promise.allSettled(tasks);
@@ -36,11 +37,11 @@ export class TrademarkGateStage<T extends DomainCandidate> implements Stage<T> {
         const candidate = batch[i]!;
 
         if (result.status === 'fulfilled') {
-          const { verdict } = result.value;
+          const { verdict, partial } = result.value;
           if (verdict === GateVerdict.Blocked) {
             filtered.push({ ...candidate, status: CandidateStatus.TrademarkBlocked });
-          } else if (verdict === GateVerdict.Unverified) {
-            // No answer is not "clear" (ADR-0097). Keep the candidate out of
+          } else if (!isTrademarkClear({ verdict, partial })) {
+            // No answer, or a partial one, is not "clear" (ADR-0097, ADR-0120). Keep the candidate out of
             // `passed`, but mark it as retryable rather than unscored: the
             // trademark evidence is missing, not the commercial evidence.
             pending++;

@@ -3,7 +3,7 @@ import { randomUUID } from 'node:crypto';
 import { toBatches } from '../utils/array.js';
 import type { PortfolioEntry } from '../types/portfolio.js';
 import type { ScoringEngine } from '../scoring/scoring-engine.js';
-import { hasMonetaryEvidence } from '../scoring/decision-contract.js';
+import { hasMonetaryEvidence, isTrademarkClear } from '../scoring/decision-contract.js';
 import { GateVerdict, type TrademarkGate } from '../trademark/trademark-gate.js';
 import type { CandidateRepository } from '../db/repositories/candidate-repository.js';
 import type { ScoringRepository } from '../db/repositories/scoring-repository.js';
@@ -18,6 +18,7 @@ export interface RescoreOutcome {
   expectedValue: number;
   confidence: number;
   trademarkClear: boolean;
+  trademarkPartial?: boolean;
   trademarkVerdict: GateVerdict;
   verifiedSources: string[];
   matchedMark?: string | undefined;
@@ -127,9 +128,10 @@ export class PortfolioRescoreService {
         calibratedScore: Math.round(score.weightedScore * 100),
         // Persisted only with a comparable-sales range (0 = no evidence).
         suggestedListPrice: hasMonetaryEvidence(score) ? score.suggestedListPrice : 0,
-        expectedValue: score.expectedValue,
+        expectedValue: hasMonetaryEvidence(score) ? score.expectedValue : 0,
         confidence: score.confidence,
-        trademarkClear: gate.verdict === GateVerdict.Clear,
+        trademarkClear: isTrademarkClear(gate),
+        trademarkPartial: gate.partial === true,
         trademarkVerdict: gate.verdict,
         verifiedSources: gate.verifiedSources,
         matchedMark: gate.matchedMark,

@@ -50,6 +50,7 @@ function createMockEngine(): ScoringEngine {
   return {
     score: vi.fn().mockResolvedValue({
       suggestedListPrice: 2000,
+      valueRange: { basis: 'comps', compsCount: 5, lowEur: 100, likelyEur: 200, highEur: 300 },
     }),
   } as unknown as ScoringEngine;
 }
@@ -210,5 +211,30 @@ describe('Listing gate hardening', () => {
     );
     await manager.respondToOffer(offer.id, a.id, 'accepted');
     await expect(manager.respondToOffer(offer.id, a.id, 'declined')).rejects.toThrow(/not pending/);
+  });
+
+  it('refuses to publish on a partial screen', async () => {
+    const provider = { name: 'manual', createListing: vi.fn() } as unknown as ListingProvider;
+    const gate = {
+      check: vi.fn().mockResolvedValue({
+        verdict: GateVerdict.Clear,
+        partial: true,
+        verifiedSources: ['USPTO'],
+      }),
+    } as unknown as TrademarkGate;
+    const repo = new ListingRepository(createTestDb());
+    const manager = new ListingManager(provider, repo, createMockEngine(), gate);
+    const draft = await manager.listDomain('example.com', 'afternic', 500);
+    await expect(manager.listOnMarketplace(draft.id)).rejects.toThrow(/partial/);
+  });
+
+  it('does not invent a price without comparable sales', async () => {
+    const provider = { name: 'manual' } as unknown as ListingProvider;
+    const engine = {
+      score: vi.fn().mockResolvedValue({ suggestedListPrice: 2000 }),
+    } as unknown as ScoringEngine;
+    const repo = new ListingRepository(createTestDb());
+    const manager = new ListingManager(provider, repo, engine, createGate());
+    await expect(manager.listDomain('example.com', 'afternic')).rejects.toThrow(/comparable sales/);
   });
 });

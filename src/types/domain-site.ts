@@ -61,8 +61,10 @@ export function domainSiteFromRow(row: DomainSiteRow): DomainSite {
 /** Public snapshot of the score shown on a for-sale page. Never includes
  *  private portfolio data (acquisition cost, renewal dates). */
 export interface DomainSiteScore {
-  expectedValue: number;
+  /** Money is present only when `compsBacked` (ADR-0119). */
+  compsBacked?: boolean;
+  expectedValue?: number;
   confidence: number;
-  suggestedListPrice: number;
+  suggestedListPrice?: number;
   weightedScore: number;
 }

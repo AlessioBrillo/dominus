@@ -167,6 +167,18 @@ describe('AcquisitionService', () => {
       expect(repo.insert).not.toHaveBeenCalled();
     });
 
+    it('rejects bid when the screen is partial', async () => {
+      const gate = {
+        check: vi.fn().mockResolvedValue({ verdict: GateVerdict.Clear, partial: true }),
+      } as unknown as TrademarkGate;
+      const svcWithGate = new AcquisitionService(repo, pm, outcomeRepo, db, undefined, gate);
+      repo.findByDomain.mockReturnValue(null);
+      await expect(
+        svcWithGate.place({ domain: 'example.com', venue: 'sedo', bidAmountEur: 100 }),
+      ).rejects.toThrow(/trademark gate/);
+      expect(repo.insert).not.toHaveBeenCalled();
+    });
+
     it('rejects bid when trademark gate errors (fail-closed)', async () => {
       const gate = {
         check: vi.fn().mockRejectedValue(new Error('USPTO down')),

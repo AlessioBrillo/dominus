@@ -17,7 +17,11 @@ import type {
 } from '../services/anon-scoring-service.js';
 import { isValidDomain } from '../utils/domain.js';
 import type { ScoreResult } from '../types/score.js';
-import { hasValueRangeEvidence, sanitizeScoreForDecision } from '../scoring/decision-contract.js';
+import {
+  hasValueRangeEvidence,
+  isTrademarkClear,
+  sanitizeScoreForDecision,
+} from '../scoring/decision-contract.js';
 import { runWithTenant } from '../utils/tenant-context.js';
 import { getLogger } from '../logger.js';
 import type { RedisClient } from '../providers/redis/redis-client.js';
@@ -29,6 +33,7 @@ import {
   renderScorePage,
   renderDomainPage,
   renderForSalePage,
+  parseForSaleScore,
   renderComparePage,
   renderErrorPage,
   dataSourcesPageHtml,
@@ -268,14 +273,6 @@ export function createSecurityTxtHandler(
 }
 
 /** Never let a malformed stored snapshot turn a public read into a 500. */
-function parseScoreSafely(json: string): unknown {
-  try {
-    return JSON.parse(json) as unknown;
-  } catch {
-    return null;
-  }
-}
-
 /**
  * Defense-in-depth: strip the buy signal (suggestedBuyMax) from any public
  * response whose trademark verdict is not 'clear'. The service layer already
@@ -386,6 +383,7 @@ export function createPublicRouter(
    */
   router.post(
     '/for-sale/:domain/ownership/start',
+    postRateLimiter,
     async (req: Request, res: Response, next: NextFunction) => {
       try {
         const repo = options.domainSiteRepo;
@@ -418,6 +416,7 @@ export function createPublicRouter(
 
   router.post(
     '/for-sale/:domain/ownership/verify',
+    postRateLimiter,
     async (req: Request, res: Response, next: NextFunction) => {
       try {
         const repo = options.domainSiteRepo;
@@ -760,7 +759,7 @@ export function createPublicRouter(
             headline: site.headline,
             summary: site.summary,
             askingPriceEur: site.askingPriceEur,
-            score: parseScoreSafely(site.scoreJson),
+            score: parseForSaleScore(site.scoreJson),
             contact: site.contact,
             publishedAt: site.publishedAt,
           });
@@ -957,7 +956,7 @@ export function createPublicRouter(
 
         const score = JSON.parse(row.score_json);
         const trademark = row.trademark_json
-          ? (JSON.parse(row.trademark_json) as { verdict: string })
+          ? (JSON.parse(row.trademark_json) as { verdict: string; partial?: boolean })
           : { verdict: 'unverified' };
 
         const hasMoney = hasValueRangeEvidence(score?.valueRange);
@@ -966,8 +965,8 @@ export function createPublicRouter(
           ...(hasMoney ? { expectedValue: score.expectedValue as number } : {}),
           confidence: score.confidence ?? 0,
           weightedScore: score.weightedScore ?? 0,
-          recommended: (score.recommended ?? false) && hasMoney,
-          trademark: trademark.verdict ?? 'unverified',
+          recommended: (score.recommended ?? false) && hasMoney && isTrademarkClear(trademark),
+          trademark: trademark.partial === true ? 'partial' : (trademark.verdict ?? 'unverified'),
         });
 
         res.setHeader('Content-Type', 'image/png');

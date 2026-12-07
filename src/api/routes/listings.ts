@@ -155,6 +155,12 @@ export function createListingsRouter(
       );
       res.status(201).json({ listing });
     } catch (err) {
+      if ((err as { code?: string }).code === 'LISTING_PRICE_REQUIRED') {
+        res.status(400).json({
+          error: { code: 'LISTING_PRICE_REQUIRED', message: (err as Error).message },
+        });
+        return;
+      }
       next(err);
     }
   });

@@ -100,6 +100,28 @@ describe('PortfolioRescoreService', () => {
       expect(r.matchedMark).toBe('alpha');
     });
 
+    it('is not clear when one configured provider errors (partial)', async () => {
+      const deps = makeFakeRescoreDeps(dbProvider);
+      vi.mocked(deps.euipo.search).mockRejectedValue(new Error('upstream 503'));
+      const { service } = makeServiceFromFakes(deps);
+
+      const summary = await service.rescore([makePortfolioEntry({ domain: 'alpha.com' })]);
+
+      const r = summary.results[0]!;
+      expect(r.trademarkClear).toBe(false);
+      expect(r.trademarkPartial).toBe(true);
+    });
+
+    it('stores no money without comparable sales', async () => {
+      const deps = makeFakeRescoreDeps(dbProvider);
+      const { service } = makeServiceFromFakes(deps);
+
+      const summary = await service.rescore([makePortfolioEntry({ domain: 'alpha.com' })]);
+
+      expect(summary.results[0]!.expectedValue).toBe(0);
+      expect(summary.results[0]!.suggestedListPrice).toBe(0);
+    });
+
     it('reports Unverified when every TM provider errors', async () => {
       // Arrange
       const deps = makeFakeRescoreDeps(dbProvider);

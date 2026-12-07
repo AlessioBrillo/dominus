@@ -2642,7 +2642,12 @@ const configSchema = z
         'DNS_UNBOUND_STRICT with QUORUM_MODE=all requires at least 2 hosts. For QUORUM_MODE=majority with 3+ hosts, MIN_HEALTHY_HOSTS must be >= 2.',
       path: ['DNS_UNBOUND_QUORUM_MODE'],
     },
-  );
+  )
+  .refine((data) => !data.STRIPE_SECRET_KEY || Boolean(data.STRIPE_WEBHOOK_SECRET), {
+    message:
+      'STRIPE_SECRET_KEY requires STRIPE_WEBHOOK_SECRET, otherwise subscription events are acknowledged and dropped.',
+    path: ['STRIPE_WEBHOOK_SECRET'],
+  });
 
 export type Config = z.infer<typeof configSchema> & {
   /** True when running in cloud mode (managed multi-tenant: PostgreSQL + managed auth). */

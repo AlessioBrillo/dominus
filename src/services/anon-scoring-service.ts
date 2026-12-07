@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+import { isTrademarkClear } from '../scoring/decision-contract.js';
 import { randomUUID } from 'node:crypto';
 import type { ScoringEngine } from '../scoring/index.js';
 import type { ScoreResult } from '../types/score.js';
@@ -200,7 +201,7 @@ export class AnonScoringService {
     // A buy recommendation (suggestedBuyMax) is only exposed when the
     // trademark gate positively clears the domain. Any other outcome —
     // blocked, unverified, or no gate at all — strips the buy signal.
-    const verified = trademark?.verdict === 'clear';
+    const verified = isTrademarkClear(trademark ?? undefined);
     const score: ValuateScore = verified
       ? scoreResult
       : { ...scoreResult, suggestedBuyMax: undefined };

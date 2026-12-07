@@ -56,6 +56,7 @@ function createMockEngine(): ScoringEngine {
       confidence: 0.65,
       suggestedBuyMax: 350,
       suggestedListPrice: 2000,
+      valueRange: { basis: 'comps', compsCount: 5, lowEur: 500, likelyEur: 800, highEur: 2000 },
       weightedScore: 0.72,
       breakdown: {} as never,
       recommended: true,

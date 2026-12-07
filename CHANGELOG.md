@@ -4,6 +4,12 @@ All notable changes to this project will be documented in this file. See [standa
 
 ### Unreleased
 
+- **evidence (follow-up):** a partial trademark screen now also holds the
+  pipeline candidate, refuses bids and listing publication, and strips the buy
+  figure from anonymous scores, rescore output and the social image; the
+  for-sale page, its JSON and listing drafts carry no price without
+  comparable sales (republish older for-sale pages to restore figures).
+  `STRIPE_SECRET_KEY` without `STRIPE_WEBHOOK_SECRET` is a start-up error.
 - **evidence:** a partial trademark screen is never clear on the buy path, the
   CLI or the public domain page; no monetary figure without a comparable-sales
   range in the buy preflight, the portfolio report and the NPV drop verdict.

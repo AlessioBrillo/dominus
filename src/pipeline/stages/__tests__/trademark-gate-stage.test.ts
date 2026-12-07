@@ -39,7 +39,7 @@ describe('TrademarkGateStage', () => {
     expect(result.filtered).toHaveLength(0);
   });
 
-  it('passes a domain with partial Clear verdict', async () => {
+  it('holds a partial Clear verdict as pending: partial is never clear', async () => {
     const gate = makeMockGate({
       domain: 'example.com',
       verdict: GateVerdict.Clear,
@@ -48,8 +48,8 @@ describe('TrademarkGateStage', () => {
     });
     const stage = new TrademarkGateStage(gate);
     const result = await stage.process([makeCandidate('example.com')]);
-    expect(result.passed).toHaveLength(1);
-    expect(result.filtered).toHaveLength(0);
+    expect(result.passed).toHaveLength(0);
+    expect(result.filtered[0]?.status).toBe(CandidateStatus.TrademarkPending);
   });
 
   it('filters a blocked domain with TrademarkBlocked status', async () => {

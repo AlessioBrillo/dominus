@@ -115,7 +115,7 @@ export function renderDomainPage(
       ? `<div class="stat"><div class="stat-label">Suggested Buy Max</div><div class="stat-value">€${score.suggestedBuyMax.toFixed(0)}</div></div>`
       : '';
   const listPriceHtml =
-    hasMoney && trademark?.verdict === 'clear'
+    hasMoney && tmClear
       ? `<div class="stat"><div class="stat-label">Suggested List Price</div><div class="stat-value">€${score.suggestedListPrice.toFixed(0)}</div></div>`
       : '';
 

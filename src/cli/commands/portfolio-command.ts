@@ -231,9 +231,11 @@ Imported ${String(imported)} of ${String(result.rows.length)} domains.
       if (!options.quiet) {
         process.stdout.write('\n');
         for (const r of summary.results) {
-          const tm =
-            r.trademarkVerdict === GateVerdict.Clear
-              ? 'TM:clear'
+          const price = r.suggestedListPrice > 0 ? `€${r.suggestedListPrice.toFixed(0)}` : 'n/a';
+          const tm = r.trademarkClear
+            ? 'TM:clear'
+            : r.trademarkPartial === true && r.trademarkVerdict === GateVerdict.Clear
+              ? 'TM:partial'
               : r.trademarkVerdict === GateVerdict.Blocked
                 ? `TM:blocked(${r.matchedMark ?? '?'})`
                 : 'TM:unverified';
@@ -244,12 +246,12 @@ Imported ${String(imported)} of ${String(result.rows.length)} domains.
           } else if (!r.trademarkClear && r.trademarkVerdict === GateVerdict.Blocked) {
             blocked++;
             process.stdout.write(
-              `  ${r.domain.padEnd(30)} score: ${String(r.calibratedScore).padStart(3)}  list: €${r.suggestedListPrice.toFixed(0).padStart(5)}  ${tm}\n`,
+              `  ${r.domain.padEnd(30)} score: ${String(r.calibratedScore).padStart(3)}  list: ${price.padStart(6)}  ${tm}\n`,
             );
           } else {
             ok++;
             process.stdout.write(
-              `  ${r.domain.padEnd(30)} score: ${String(r.calibratedScore).padStart(3)}  list: €${r.suggestedListPrice.toFixed(0).padStart(5)}  ${tm}\n`,
+              `  ${r.domain.padEnd(30)} score: ${String(r.calibratedScore).padStart(3)}  list: ${price.padStart(6)}  ${tm}\n`,
             );
           }
         }

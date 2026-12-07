@@ -6,7 +6,7 @@ import type { DomainSite, DomainSiteScore } from '../../types/domain-site.js';
 
 export function renderForSalePage(sitePage: DomainSite, siteUrl?: string): string {
   const origin = siteUrl ?? DEFAULT_SITE_URL;
-  const score = parseScore(sitePage.scoreJson);
+  const score = parseForSaleScore(sitePage.scoreJson);
 
   const title = `${escapeHtml(sitePage.domain)} is for sale | ${SITE_NAME}`;
   const description = `${escapeHtml(sitePage.headline)}. Asking price €${sitePage.askingPriceEur !== null ? sitePage.askingPriceEur.toFixed(0) : 'on request'}.`;
@@ -38,9 +38,9 @@ export function renderForSalePage(sitePage: DomainSite, siteUrl?: string): strin
   const scoreHtml = score
     ? [
         '<div class="grid">',
-        `<div class="stat"><div class="stat-label">Expected Value</div><div class="stat-value">€${score.expectedValue.toFixed(0)}</div></div>`,
+        `<div class="stat"><div class="stat-label">Expected Value</div><div class="stat-value">€${score.expectedValue!.toFixed(0)}</div></div>`,
         `<div class="stat"><div class="stat-label">Confidence</div><div class="stat-value">${(score.confidence * 100).toFixed(0)}%</div></div>`,
-        `<div class="stat"><div class="stat-label">Suggested List Price</div><div class="stat-value">€${score.suggestedListPrice.toFixed(0)}</div></div>`,
+        `<div class="stat"><div class="stat-label">Suggested List Price</div><div class="stat-value">€${score.suggestedListPrice!.toFixed(0)}</div></div>`,
         '</div>',
         '<p class="disclaimer">Automated estimate, not an appraisal and not a valuation by a professional.</p>',
       ].join('\n')
@@ -71,10 +71,12 @@ export function renderForSalePage(sitePage: DomainSite, siteUrl?: string): strin
   return pageHtml(title, headExtras, BASE_CSS_HREF, bodyContent);
 }
 
-function parseScore(json: string): DomainSiteScore | null {
+export function parseForSaleScore(json: string): DomainSiteScore | null {
   try {
     const parsed = JSON.parse(json) as Partial<DomainSiteScore>;
+    // Snapshots without the evidence flag show no figures (ADR-0119).
     if (
+      parsed.compsBacked !== true ||
       typeof parsed.expectedValue !== 'number' ||
       typeof parsed.confidence !== 'number' ||
       typeof parsed.suggestedListPrice !== 'number'
@@ -82,6 +84,7 @@ function parseScore(json: string): DomainSiteScore | null {
       return null;
     }
     return {
+      compsBacked: true,
       expectedValue: parsed.expectedValue,
       confidence: parsed.confidence,
       suggestedListPrice: parsed.suggestedListPrice,

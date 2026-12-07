@@ -91,7 +91,7 @@ export function registerBidCommand(program: Command, deps: BidCommandDeps): void
             process.stdout.write(
               `    EV: \u20AC${bid.expectedValueAtBid.toFixed(0)}  ` +
                 `Conf: ${((bid.confidenceAtBid ?? 0) * 100).toFixed(0)}%  ` +
-                `Buy max: \u20AC${(bid.suggestedBuyMaxAtBid ?? 0).toFixed(0)}\n`,
+                `Buy max: ${bid.suggestedBuyMaxAtBid === undefined ? 'not given' : bid.suggestedBuyMaxAtBid.toFixed(0) + ' EUR'}\n`,
             );
           }
         } catch (err: unknown) {
