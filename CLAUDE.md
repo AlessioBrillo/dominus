@@ -52,7 +52,7 @@ are manual and out of scope:
    never reports Available without DNSSEC validation)
 3. **RDAP confirmation** — precise availability status + premium detection via public RDAP
 4. **Scoring** — heuristic engine (see below)
-5. **Trademark gate** — mandatory USPTO/EUIPO check; any match blocks the candidate
+5. **Trademark gate** — mandatory USPTO/EUIPO check; any match blocks the candidate, and a partial screen is never clear
 
 Pipeline runs are **async by default**: the CLI and API enqueue jobs to the
 `job_queue` table and return immediately. The in-process `JobWorker` polls for

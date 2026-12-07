@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+import { withCanonicalHead } from './api/views/spa-head.js';
 import { createFeedbackRouter } from './api/routes/feedback.js';
 import { DEFAULT_DROP_VERDICT_CONFIG } from './portfolio/drop-verdict-engine.js';
 import express from 'express';
 import cors from 'cors';
 import rateLimit from 'express-rate-limit';
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 
 import { loadConfig } from './config.js';
@@ -633,7 +634,12 @@ async function main(): Promise<void> {
   );
   protectedRouter.use(
     '/candidates',
-    createCandidatesRouter(deps.runService, deps.candidateRepo, deps.writeProvider),
+    createCandidatesRouter(
+      deps.runService,
+      deps.candidateRepo,
+      deps.writeProvider,
+      deps.scoringRepo,
+    ),
   );
   const renewalSavings = new RenewalSavingsService(deps.outcomeRepo, deps.portfolioRepo);
   protectedRouter.use(
@@ -755,6 +761,13 @@ async function main(): Promise<void> {
   };
 
   if (existsSync(frontendDir)) {
+    const indexFile = join(frontendDir, 'index.html');
+    if (config.PUBLIC_APP_URL && !config.FRONTEND_BASE_PATH && existsSync(indexFile)) {
+      const frontPage = withCanonicalHead(readFileSync(indexFile, 'utf8'), config.PUBLIC_APP_URL);
+      app.get('/', (_req, res) => {
+        res.type('html').send(frontPage);
+      });
+    }
     app.use(express.static(frontendDir));
     app.get(spaPattern, rejectApiAndPublic, (_req, res) => {
       res.sendFile(join(frontendDir, 'index.html'));

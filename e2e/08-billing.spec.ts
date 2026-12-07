@@ -18,9 +18,7 @@ test.describe('billing surface (community edition, no Stripe)', () => {
     await expect(page.getByText('Current Plan', { exact: true })).toBeVisible();
     await expect(page.getByText('Community', { exact: true })).toBeVisible();
     await expect(page.getByText('active', { exact: true })).toBeVisible();
-    await expect(
-      page.getByText(/Billing is not configured on this instance/),
-    ).toBeVisible();
+    await expect(page.getByText(/Billing is not active/)).toBeVisible();
   });
 
   test('paid plans are not offered when Stripe is not configured', async ({ page }) => {
@@ -30,9 +28,7 @@ test.describe('billing surface (community edition, no Stripe)', () => {
     await expect(page.getByText('Plans', { exact: true })).toHaveCount(0);
   });
 
-  test('billing API reports the free subscription and unconfigured Stripe', async ({
-    request,
-  }) => {
+  test('billing API reports the free subscription and unconfigured Stripe', async ({ request }) => {
     const res = await request.get('/api/v1/billing', {
       headers: { Authorization: `Bearer ${E2E_API_KEY}` },
     });
@@ -50,7 +46,7 @@ test.describe('billing surface (community edition, no Stripe)', () => {
     }
   });
 
-  test('checkout is refused with BILLING_NOT_CONFIGURED', async ({ request }) => {
+  test('checkout is closed while nothing is on sale', async ({ request }) => {
     const res = await request.post('/api/v1/billing/checkout', {
       headers: {
         Authorization: `Bearer ${E2E_API_KEY}`,
@@ -64,9 +60,9 @@ test.describe('billing surface (community edition, no Stripe)', () => {
       },
     });
 
-    expect(res.status()).toBe(400);
+    expect(res.status()).toBe(503);
     const body = await res.json();
-    expect(body.error.code).toBe('BILLING_NOT_CONFIGURED');
+    expect(body.error.code).toBe('CHECKOUT_DISABLED');
   });
 
   test('portal session is refused with NO_STRIPE_CUSTOMER', async ({ request }) => {
@@ -81,24 +77,5 @@ test.describe('billing surface (community edition, no Stripe)', () => {
     expect(res.status()).toBe(400);
     const body = await res.json();
     expect(body.error.code).toBe('NO_STRIPE_CUSTOMER');
-  });
-
-  test('checkout rejects invalid payloads with VALIDATION_ERROR', async ({ request }) => {
-    const res = await request.post('/api/v1/billing/checkout', {
-      headers: {
-        Authorization: `Bearer ${E2E_API_KEY}`,
-        'Content-Type': 'application/json',
-      },
-      data: {
-        plan: 'mega',
-        interval: 'month',
-        successUrl: 'not-a-url',
-        cancelUrl: 'not-a-url',
-      },
-    });
-
-    expect(res.status()).toBe(400);
-    const body = await res.json();
-    expect(body.error.code).toBe('VALIDATION_ERROR');
   });
 });

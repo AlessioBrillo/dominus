@@ -40,7 +40,9 @@ test.describe('mobile device and push', () => {
   test('push opt-in fails closed when VAPID is not configured', async ({ page }) => {
     await page.goto('/account');
     await expect(
-      page.getByText('Push is not configured on this server. Alerts remain available in the Alerts tab.'),
+      page.getByText(
+        'Push is not configured on this server. Alerts remain available in the Alerts tab.',
+      ),
     ).toBeVisible();
   });
 
@@ -48,7 +50,10 @@ test.describe('mobile device and push', () => {
     await page.goto('/');
     await expect(page.getByTestId('today-evidence')).toBeVisible();
     await expect(page.getByText(/market data:/i)).toBeVisible();
-    await page.getByRole('navigation', { name: 'Mobile' }).getByRole('button', { name: 'Alerts' }).click();
+    await page
+      .getByRole('navigation', { name: 'Mobile' })
+      .getByRole('button', { name: 'Alerts' })
+      .click();
     await expect(page).toHaveURL(/\/alerts$/);
   });
 });

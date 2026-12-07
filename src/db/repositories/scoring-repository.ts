@@ -18,6 +18,7 @@ export interface ScoringRow {
   weighted_score: number;
   recommended: number;
   signal_scores: string;
+  value_range?: string | null;
   scored_at: string;
 }
 
@@ -30,8 +31,8 @@ export class ScoringRepository {
       `INSERT INTO scoring_runs
        (candidate_id, run_id, expected_value, confidence, suggested_buy_max,
         suggested_list_price, intrinsic_score, commercial_score, market_score,
-        expiry_score, weighted_score, recommended, signal_scores, tenant_id)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        expiry_score, weighted_score, recommended, signal_scores, value_range, tenant_id)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
         candidateId,
         runId,
@@ -46,6 +47,7 @@ export class ScoringRepository {
         result.weightedScore,
         result.recommended ? 1 : 0,
         JSON.stringify(result.breakdown),
+        result.valueRange ? JSON.stringify(result.valueRange) : null,
         tid,
       ],
     );

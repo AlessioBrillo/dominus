@@ -27,7 +27,8 @@ test.describe('public entry points', () => {
 
     await expect(page.getByText('Create your workspace', { exact: true })).toBeVisible();
     await page.getByPlaceholder('Name').fill('E2E Workspace');
-    await page.getByPlaceholder('Email (optional)').fill('e2e@example.com');
+    await page.getByPlaceholder('Email').fill('e2e@example.com');
+    for (const box of await page.getByRole('checkbox').all()) await box.check();
     await page.getByRole('button', { name: 'Create workspace' }).click();
 
     // POST /api/v1/auth/register is only mounted with the Cloud

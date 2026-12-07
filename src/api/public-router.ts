@@ -907,7 +907,7 @@ export function createPublicRouter(
           return;
         }
 
-        const staticUrls = ['/public/methodology', '/public/data-sources']
+        const staticUrls = ['/', '/public/methodology', '/public/data-sources']
           .map(
             (path) => `
   <url>

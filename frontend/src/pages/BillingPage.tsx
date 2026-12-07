@@ -57,6 +57,9 @@ const STATUS_VARIANTS: Record<string, 'success' | 'warning' | 'danger' | 'defaul
 export function BillingPage() {
   const { data, isLoading } = useSubscription();
   const { data: legal } = useLegalContent();
+  // A self-hosted install has no "Cloud Free" plan: it is the community edition.
+  const planLabel = (plan: string) =>
+    plan === 'free' && legal?.status === 'community' ? 'Community' : (PLAN_LABELS[plan] ?? plan);
   const checkoutMutation = useCreateCheckoutSession();
   const portalMutation = useCreatePortalSession();
   const changeMutation = useChangeSubscription();
@@ -287,7 +290,7 @@ export function BillingPage() {
               <CardTitle>Current Plan</CardTitle>
               <CardDescription>
                 {subscription
-                  ? `You are on the ${PLAN_LABELS[subscription.plan] ?? subscription.plan} plan`
+                  ? `You are on the ${planLabel(subscription.plan)} plan`
                   : 'Loading...'}
               </CardDescription>
             </div>
@@ -301,7 +304,7 @@ export function BillingPage() {
             <>
               <div className="flex items-center gap-3">
                 <span className="text-lg font-semibold text-text-primary">
-                  {PLAN_LABELS[subscription.plan] ?? subscription.plan}
+                  {planLabel(subscription.plan)}
                 </span>
                 <Badge variant={STATUS_VARIANTS[subscription.status] ?? 'default'}>
                   {subscription.status}

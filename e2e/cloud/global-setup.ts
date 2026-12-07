@@ -8,7 +8,9 @@ import { loadCloudFixtures } from './fixtures';
 
 export default async function globalSetup(): Promise<void> {
   const fixtures = loadCloudFixtures();
-  const res = await fetch(`${process.env.ACCEPTANCE_BASE_URL ?? 'http://127.0.0.1:3210'}/api/v1/health`);
+  const res = await fetch(
+    `${process.env.ACCEPTANCE_BASE_URL ?? 'http://127.0.0.1:3210'}/api/v1/health`,
+  );
   if (!res.ok) {
     throw new Error(
       'The acceptance stack is not answering on /api/v1/health. Start it with:\n' +

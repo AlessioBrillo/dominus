@@ -1,6 +1,6 @@
 # DOMINUS — Open-Source Domain Decision Support & Portfolio Management Software
 
-> Open-source renewal-discipline tool for domain investors: import a real registrar list, decide keep / drop / reprice, and see the renewal money you actually saved. It does not appraise domains: every decision shows the evidence behind it and says plainly when the evidence is missing. Available self-hosted, as an installable PWA, or as a managed cloud service.
+> Open-source renewal-discipline tool for domain investors: import a real registrar list, decide keep / drop / reprice, and see the renewal money you actually saved. It does not appraise domains: every decision shows the evidence behind it and says plainly when the evidence is missing. Available self-hosted and as an installable PWA; a managed cloud edition is not on sale yet.
 
 [![License: AGPL v3](https://img.shields.io/badge/License-AGPL%20v3-blue.svg)](LICENSE)
 [![Node](https://img.shields.io/badge/node-%3E%3D22-brightgreen)](package.json)
@@ -13,7 +13,7 @@ DOMINUS is an **open-source renewal-discipline tool**. The recurring job is deci
 
 **DOMINUS Community** (AGPL v3) — self-hosted, the full scoring engine and pipeline, with unlimited use in your own deployment and no paid tier required.
 
-**DOMINUS Cloud** — the managed edition: multi-tenant workspaces, PostgreSQL, automated backups, team seats and SSO. It is **not on sale yet**: the hosted edition is a waitlist while the operator identity and the fiscal position are completed. That is the *paid* gate; the *functional* gate is a separate, free validation instance used to prove the renewal decision with real portfolios (ADR-0120). The self-hosted community edition is available now and has the same engine.
+**DOMINUS Cloud** — the managed edition: multi-tenant workspaces, PostgreSQL, automated backups, team seats and SSO. It is **not on sale yet**: the hosted edition is a waitlist while the operator identity and the fiscal position are completed. That is the _paid_ gate; the _functional_ gate is a separate, free validation instance used to prove the renewal decision with real portfolios (ADR-0120). The self-hosted community edition is available now and has the same engine.
 
 ---
 
@@ -60,8 +60,8 @@ platform supports it). Five decision destinations — Today, Renewals, Holdings,
 Alerts and Account — replace the wide desktop tables on a phone; the desktop
 dashboard is unchanged.
 
-|                                          |                                           |
-| ---------------------------------------- | ----------------------------------------- |
+|                                               |                                                      |
+| --------------------------------------------- | ---------------------------------------------------- |
 | ![Mobile Today](docs/assets/mobile-today.png) | ![Mobile Holdings](docs/assets/mobile-portfolio.png) |
 
 The PWA is free and contains no prices, checkout or upgrade button. Web push
@@ -312,31 +312,31 @@ npm run selfhost:up
 
 | Layer              | Technology                                      | Why                                                        |
 | ------------------ | ----------------------------------------------- | ---------------------------------------------------------- |
-| **Backend**        | Node.js 22+, Express 5                          | No licence fee, forkable, large ecosystem                 |
+| **Backend**        | Node.js 22+, Express 5                          | No licence fee, forkable, large ecosystem                  |
 | **Database**       | SQLite (community) / PostgreSQL (cloud)         | Abstraction layer supports both — choose your deployment   |
 | **CLI**            | Commander                                       | Full functionality without a browser                       |
 | **API**            | Express REST                                    | Dashboard-ready, swappable frontend                        |
 | **Frontend**       | React 19 + Vite 8 + Tailwind 4                  | Professional SaaS dashboard with Recharts + TanStack Table |
 | **Trademark**      | USPTO public API (no key) + EUIPO OAuth2 (free) | public TIAs, no trademark fee                              |
-| **Infrastructure** | Docker, Docker Compose, Woodpecker CI       | Deploy anywhere, one pipeline as the gate                  |
+| **Infrastructure** | Docker, Docker Compose, Woodpecker CI           | Deploy anywhere, one pipeline as the gate                  |
 
 ## Editions
 
-| Feature               | DOMINUS Community                     | DOMINUS Cloud                     |
-| --------------------- | ------------------------------------- | --------------------------------- |
-| **License**           | AGPL v3 — free software               | AGPL v3 + managed hosting         |
-| **Scoring engine**    | ✓ Full                                | ✓ Full                            |
-| **5-stage pipeline**  | ✓ Full                                | ✓ Full                            |
-| **Trademark gate**    | ✓ Full                                | ✓ Full                            |
-| **Portfolio tracker** | ✓ Full                                | ✓ Full                            |
-| **CLI**               | ✓ Full                                | ✓ Full                            |
-| **REST API**          | ✓ Full                                | ✓ Full                            |
-| **Database**          | SQLite (single-file)                  | PostgreSQL (managed)              |
-| **Auth**              | Static API key (`.env`)               | SSO (OIDC), team seats + invites  |
-| **Multi-tenancy**     | —                                     | ✓ Managed                         |
-| **Backups**           | Manual (`dominus maintenance backup`) | Automated daily backups           |
+| Feature               | DOMINUS Community                     | DOMINUS Cloud                                                                                  |
+| --------------------- | ------------------------------------- | ---------------------------------------------------------------------------------------------- |
+| **License**           | AGPL v3 — free software               | AGPL v3 + managed hosting                                                                      |
+| **Scoring engine**    | ✓ Full                                | ✓ Full                                                                                         |
+| **5-stage pipeline**  | ✓ Full                                | ✓ Full                                                                                         |
+| **Trademark gate**    | ✓ Full                                | ✓ Full                                                                                         |
+| **Portfolio tracker** | ✓ Full                                | ✓ Full                                                                                         |
+| **CLI**               | ✓ Full                                | ✓ Full                                                                                         |
+| **REST API**          | ✓ Full                                | ✓ Full                                                                                         |
+| **Database**          | SQLite (single-file)                  | PostgreSQL (managed)                                                                           |
+| **Auth**              | Static API key (`.env`)               | SSO (OIDC), team seats + invites                                                               |
+| **Multi-tenancy**     | —                                     | ✓ Managed                                                                                      |
+| **Backups**           | Manual (`dominus maintenance backup`) | Automated daily backups                                                                        |
 | **Support**           | GitHub Issues                         | Best effort — no staffed queue yet; the [SLA](docs/operations/sla.md) is a draft, not in force |
-| **Cost**              | no license fee                        | Waitlist — not on sale yet        |
+| **Cost**              | no license fee                        | Waitlist — not on sale yet                                                                     |
 
 The scoring engine, pipeline, trademark gate and portfolio tracker are at
 parity in both editions. DOMINUS Cloud adds managed hosting, multi-tenancy and
@@ -378,15 +378,15 @@ Every tunable parameter is exposed via environment variables:
 
 Every external dependency is behind a TypeScript interface. Swap any provider in **one file** (`src/app/composition-root.ts`):
 
-| Interface           | Default              | Swap to                            |
-| ------------------- | -------------------- | ---------------------------------- |
-| `DnsProvider`       | Node DNS (std lib)   | Any DNS API                        |
-| `RdapProvider`      | rdap.org (free)      | Custom RDAP bootstrap              |
-| `TrademarkProvider` | USPTO + EUIPO (free) | Commercial TM API                  |
+| Interface           | Default                                                        | Swap to                                                     |
+| ------------------- | -------------------------------------------------------------- | ----------------------------------------------------------- |
+| `DnsProvider`       | Node DNS (std lib)                                             | Any DNS API                                                 |
+| `RdapProvider`      | rdap.org (free)                                                | Custom RDAP bootstrap                                       |
+| `TrademarkProvider` | USPTO + EUIPO (free)                                           | Commercial TM API                                           |
 | `KeywordProvider`   | Composite: local JSON → NameBio RetailStats (free, attributed) | Local JSON, NameBio retail sales, Google Ads (experimental) |
-| `CompsProvider`     | Local CSV file       | NameBio API, Estibot               |
-| `WhoisProvider`     | Port-43 (free)       | WhoisXML API                       |
-| `RegistrarProvider` | Manual (no-op)       | Namecheap, GoDaddy, Cloudflare API |
+| `CompsProvider`     | Local CSV file                                                 | NameBio API, Estibot                                        |
+| `WhoisProvider`     | Port-43 (free)                                                 | WhoisXML API                                                |
+| `RegistrarProvider` | Manual (no-op)                                                 | Namecheap, GoDaddy, Cloudflare API                          |
 
 See [Customization Guide](docs/customization/README.md) for step-by-step examples.
 
@@ -394,13 +394,13 @@ See [Customization Guide](docs/customization/README.md) for step-by-step example
 
 DOMINUS scales from a personal CLI tool to a containerized service managing thousands of domains:
 
-| Scenario                    | Stack                            | Command                                                                 |
-| --------------------------- | -------------------------------- | ----------------------------------------------------------------------- |
-| **Personal** (1-50 domains) | CLI only                         | `curl -fsSL https://github.com/AlessioBrillo/dominus/releases/latest/download/install.sh | sh && dominus run --sync --closeout-csv ./candidates.csv`      |
-| **Growing** (50-500)        | Docker (SQLite) + Unbound        | `docker compose -f docker-compose.yml -f docker-compose.unbound.yml up -d` |
+| Scenario                    | Stack                            | Command                                                                                               |
+| --------------------------- | -------------------------------- | ----------------------------------------------------------------------------------------------------- |
+| **Personal** (1-50 domains) | CLI only                         | `curl -fsSL https://github.com/AlessioBrillo/dominus/releases/latest/download/install.sh              | sh && dominus run --sync --closeout-csv ./candidates.csv` |
+| **Growing** (50-500)        | Docker (SQLite) + Unbound        | `docker compose -f docker-compose.yml -f docker-compose.unbound.yml up -d`                            |
 | **Large** (500+)            | Docker + PostgreSQL + Unbound    | `docker compose -f docker-compose.yml -f docker-compose.unbound.yml -f docker-compose.prod.yml up -d` |
-| **Enterprise** (5000+)      | Terraform (Hetzner) + PostgreSQL | see `deploy/terraform/`                                                 |
-| **Managed**                 | DOMINUS Cloud                    | Managed PostgreSQL, automated backups, team seats — waitlist, not on sale yet |
+| **Enterprise** (5000+)      | Terraform (Hetzner) + PostgreSQL | see `deploy/terraform/`                                                                               |
+| **Managed**                 | DOMINUS Cloud                    | Managed PostgreSQL, automated backups, team seats — waitlist, not on sale yet                         |
 
 See [Deployment Guide](docs/deployment/README.md).
 
@@ -415,31 +415,31 @@ cp .env.example .env
 
 Key variables:
 
-| Variable                   | Default             | Purpose                                                                     |
-| -------------------------- | ------------------- | --------------------------------------------------------------------------- |
-| `DATABASE_PATH`            | `./data/dominus.db` | SQLite database location                                                    |
-| `KEYWORD_DATA_PATH`        | (optional)          | Google Keyword Planner JSON export                                          |
-| `COMPS_DATA_PATH`          | (optional)          | NameBio comparable sales CSV                                                |
-| `BUY_MAX_ABSOLUTE_CAP`     | `0`                 | Hard cap on recommended buy price (EUR); `0` = evidence-anchored (ADR-0055) |
-| `SCORING_WEIGHTS_OVERRIDE` | (optional)          | Custom scoring weights JSON                                                 |
-| `TLD_BONUSES_PATH`         | (optional)          | Custom TLD multiplier bonuses JSON                                          |
-| `EUIPO_CLIENT_ID`          | (optional)          | EUIPO trademark search (free registration)                                  |
-| `API_KEYS`                 | (optional)          | REST API authentication                                                     |
+| Variable                   | Default             | Purpose                                                                             |
+| -------------------------- | ------------------- | ----------------------------------------------------------------------------------- |
+| `DATABASE_PATH`            | `./data/dominus.db` | SQLite database location                                                            |
+| `KEYWORD_DATA_PATH`        | (optional)          | Google Keyword Planner JSON export                                                  |
+| `COMPS_DATA_PATH`          | (optional)          | NameBio comparable sales CSV                                                        |
+| `BUY_MAX_ABSOLUTE_CAP`     | `0`                 | Hard cap on recommended buy price (EUR); `0` = evidence-anchored (ADR-0055)         |
+| `SCORING_WEIGHTS_OVERRIDE` | (optional)          | Custom scoring weights JSON                                                         |
+| `TLD_BONUSES_PATH`         | (optional)          | Custom TLD multiplier bonuses JSON                                                  |
+| `EUIPO_CLIENT_ID`          | (optional)          | EUIPO trademark search (free registration)                                          |
+| `API_KEYS`                 | (optional)          | REST API authentication                                                             |
 | `CLOUD_PAID_ENABLED`       | `false`             | Turns checkout and the paid legal terms on; requires a registered business identity |
-| `CLOUD_WAITLIST_URL`       | (optional)          | Public waitlist shown while the hosted edition is not on sale               |
-| `KEYWORD_PROVIDER`         | `composite`         | Real Keyword Planner file when present, otherwise free NameBio RetailStats  |
-| `DROP_EXECUTION_ENABLED`   | `false`             | Opt-in before any drop verdict is executed (`dominus portfolio execute-drops`) |
-| `DROP_EXECUTION_DRY_RUN`   | `true`              | Journal intended drops without recording them until explicitly disabled     |
+| `CLOUD_WAITLIST_URL`       | (optional)          | Public waitlist shown while the hosted edition is not on sale                       |
+| `KEYWORD_PROVIDER`         | `composite`         | Real Keyword Planner file when present, otherwise free NameBio RetailStats          |
+| `DROP_EXECUTION_ENABLED`   | `false`             | Opt-in before any drop verdict is executed (`dominus portfolio execute-drops`)      |
+| `DROP_EXECUTION_DRY_RUN`   | `true`              | Journal intended drops without recording them until explicitly disabled             |
 
 Post-acquisition automation (ADR-0083) is off by default and dry-run by default:
 
-| Variable                   | Default             | Purpose                                                                     |
-| -------------------------- | ------------------- | --------------------------------------------------------------------------- |
-| `AUTOMATION_ENABLED`       | `false`             | Kill switch. When false, every automation run is refused and audited        |
-| `AUTOMATION_DRY_RUN`       | `true`              | When true, steps that spend money or mutate DNS skip instead of acting      |
-| `INDEXNOW_KEY`             | (optional)          | IndexNow key: serves `/<key>.txt` and submits for-sale pages to Bing/Yandex |
-| `AUTOMATION_CONTACT_EMAIL` | (optional)          | Contact address published on for-sale pages (offer mailto)                  |
-| `AUTOMATION_AUDIT_RETENTION_DAYS` | `90`         | Retention of the automation audit trail (pruned by the data-prune job)      |
+| Variable                          | Default    | Purpose                                                                     |
+| --------------------------------- | ---------- | --------------------------------------------------------------------------- |
+| `AUTOMATION_ENABLED`              | `false`    | Kill switch. When false, every automation run is refused and audited        |
+| `AUTOMATION_DRY_RUN`              | `true`     | When true, steps that spend money or mutate DNS skip instead of acting      |
+| `INDEXNOW_KEY`                    | (optional) | IndexNow key: serves `/<key>.txt` and submits for-sale pages to Bing/Yandex |
+| `AUTOMATION_CONTACT_EMAIL`        | (optional) | Contact address published on for-sale pages (offer mailto)                  |
+| `AUTOMATION_AUDIT_RETENTION_DAYS` | `90`       | Retention of the automation audit trail (pruned by the data-prune job)      |
 
 See [full reference](docs/customization/configuration.md).
 
@@ -496,7 +496,7 @@ list above is a subset of what the binary registers.
 
 v1.7.0 is the released tag. The v1.8.0 work and the mobile Phase A PWA work are
 in the tree but untagged and unreleased. v1.8.0 is now defined by **ADR-0120**
-as the first *functional* release, not the first paid release: its gate is
+as the first _functional_ release, not the first paid release: its gate is
 twenty design partners making a real keep/drop decision on a free validation
 instance. The paid Cloud keeps its separate gate (operator identity, fiscal
 position, Hetzner/B2, Stripe test mode, third-party audit). Code in a tree is
@@ -504,10 +504,10 @@ not a deployment, and a release is not a tag until the evidence exists.
 
 The two gates:
 
-| Gate | Judged by | Contract |
-| --- | --- | --- |
-| Functional release (free) | `npm run launch:check --validation` and `npm run evidence:validation` | import a real registrar list → keep/drop/reprice verdict → monthly digest → recorded outcome → realised renewal saving |
-| Paid Cloud launch | `npm run launch:check --cloud --paid`, `npm run acceptance:cloud`, `npm run launch:rehearse` | identity, TLS, Stripe test mode, backups, external probe, audit |
+| Gate                      | Judged by                                                                                    | Contract                                                                                                               |
+| ------------------------- | -------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| Functional release (free) | `npm run launch:check --validation` and `npm run evidence:validation`                        | import a real registrar list → keep/drop/reprice verdict → monthly digest → recorded outcome → realised renewal saving |
+| Paid Cloud launch         | `npm run launch:check --cloud --paid`, `npm run acceptance:cloud`, `npm run launch:rehearse` | identity, TLS, Stripe test mode, backups, external probe, audit                                                        |
 
 DOMINUS v1.7.0 - The artifact tells the truth: `dominus doctor` reports its
 own version, database state, backup age and disk space on any installation,

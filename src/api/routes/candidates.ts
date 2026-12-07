@@ -5,7 +5,14 @@ import { z } from 'zod';
 import type { PipelineRunService } from '../../app/pipeline-run-service.js';
 import type { CandidateRepository } from '../../db/repositories/candidate-repository.js';
 import type { DatabaseProvider } from '../../db/provider/interface.js';
-import type { CloseoutEntry } from '../../types/candidate.js';
+import {
+  CandidateStatus,
+  type CloseoutEntry,
+  type DomainCandidate,
+} from '../../types/candidate.js';
+import type { ScoreResult } from '../../types/score.js';
+import type { ScoringRepository, ScoringRow } from '../../db/repositories/scoring-repository.js';
+import { sanitizeScoreForDecision, type DecisionScore } from '../../scoring/decision-contract.js';
 import { isValidDomain } from '../../utils/domain.js';
 import { getRouteParam } from '../route-utils.js';
 import { validate } from '../middleware/validate.js';
@@ -26,10 +33,33 @@ const runBodySchema = z.object({
     .optional(),
 });
 
+/** The stored score, with the same money and trademark gating as a live one. */
+function servedScore(row: ScoringRow, candidate: DomainCandidate): DecisionScore {
+  const score = {
+    domain: candidate.domain,
+    expectedValue: row.expected_value,
+    confidence: row.confidence,
+    suggestedBuyMax: row.suggested_buy_max,
+    suggestedListPrice: row.suggested_list_price,
+    weightedScore: row.weighted_score,
+    recommended: row.recommended === 1,
+    breakdown: JSON.parse(row.signal_scores) as ScoreResult['breakdown'],
+    scoredAt: row.scored_at,
+    signalStatus: [],
+    ...(row.value_range
+      ? { valueRange: JSON.parse(row.value_range) as ScoreResult['valueRange'] }
+      : {}),
+  } as unknown as ScoreResult;
+  // 'recommended' is only reachable through a fully clear trademark gate.
+  const cleared = candidate.status === CandidateStatus.Recommended;
+  return sanitizeScoreForDecision(score, cleared ? { verdict: 'clear' } : undefined);
+}
+
 export function createCandidatesRouter(
   runService: PipelineRunService,
   candidateRepo: CandidateRepository,
   db?: DatabaseProvider,
+  scoringRepo?: ScoringRepository,
 ): Router {
   const router = Router();
 
@@ -43,7 +73,17 @@ export function createCandidatesRouter(
         return;
       }
       const candidates = await candidateRepo.findByRunId(runId);
-      res.json({ candidates });
+      res.json({
+        candidates: await Promise.all(
+          candidates.map(async (candidate) => {
+            const row =
+              candidate.id === undefined
+                ? null
+                : await scoringRepo?.findLatestByCandidate(candidate.id);
+            return row ? { ...candidate, scoreResult: servedScore(row, candidate) } : candidate;
+          }),
+        ),
+      });
     } catch (err: unknown) {
       next(err);
     }

@@ -8,6 +8,7 @@ import { SqliteProvider } from '../../db/provider/sqlite-adapter.js';
 import { CandidateRepository } from '../../db/repositories/candidate-repository.js';
 import { CandidateSource, CandidateStatus } from '../../types/candidate.js';
 import type { CloseoutEntry } from '../../types/candidate.js';
+import { ScoringRepository } from '../../db/repositories/scoring-repository.js';
 import { createCandidatesRouter } from '../routes/candidates.js';
 import { errorHandler } from '../middleware/error-handler.js';
 import type { PipelineRunService } from '../../app/pipeline-run-service.js';
@@ -57,7 +58,12 @@ function buildApp(provider: SqliteProvider): express.Express {
   app.use(express.json());
   app.use(
     '/api/v1/candidates',
-    createCandidatesRouter(makeStubRunService(), candidateRepo, provider),
+    createCandidatesRouter(
+      makeStubRunService(),
+      candidateRepo,
+      provider,
+      new ScoringRepository(provider),
+    ),
   );
   app.use(errorHandler);
   return app;
@@ -165,5 +171,50 @@ describe('Candidates API', () => {
       expect(res.status).toBe(400);
       expect(res.body.error.code).toBe('INVALID_DOMAIN');
     });
+  });
+});
+
+describe('GET /api/v1/candidates scores', () => {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  async function listWith(valueRange: unknown): Promise<Record<string, any>> {
+    const provider = openTestDb();
+    const app = buildApp(provider);
+    const candidate = (await new CandidateRepository(provider).findByRunId('run-1'))[0]!;
+    await new ScoringRepository(provider).insert(candidate.id!, 'run-1', {
+      expectedValue: 800,
+      confidence: 0.7,
+      suggestedBuyMax: 90,
+      suggestedListPrice: 1500,
+      weightedScore: 0.7,
+      recommended: true,
+      breakdown: {
+        intrinsic: { score: 0.8, weight: 1 },
+        commercial: { score: 0.6, weight: 1 },
+        market: { score: 0.7, weight: 1 },
+        expiry: { score: 0, weight: 0 },
+      },
+      valueRange,
+    } as never);
+    const res = await request(app).get('/api/v1/candidates?runId=run-1');
+    return res.body.candidates[0].scoreResult;
+  }
+
+  it('returns the stored score with its comparable-sales range', async () => {
+    const score = await listWith({
+      basis: 'comps',
+      compsCount: 5,
+      lowEur: 100,
+      likelyEur: 800,
+      highEur: 1500,
+    });
+    expect(score.valueRange.compsCount).toBe(5);
+    expect(score.suggestedBuyMax).toBe(90);
+  });
+
+  it('strips the money of a score stored without a range', async () => {
+    const score = await listWith(undefined);
+    expect(score.confidence).toBe(0.7);
+    expect(score.suggestedBuyMax).toBeUndefined();
+    expect(score.expectedValue).toBeUndefined();
   });
 });

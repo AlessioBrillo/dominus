@@ -4,6 +4,11 @@ All notable changes to this project will be documented in this file. See [standa
 
 ### Unreleased
 
+- **candidates:** a stored score keeps its comparable-sales range (migration 0082) and the candidate list returns it: range, estimates and the Buy button
+  were never shown after a run. Scores stored before show no money until the
+  candidate is scored again.
+- **front page:** canonical URL, `og:url` and an absolute social image when
+  `PUBLIC_APP_URL` is set; `/` in the sitemap; renewal-first description.
 - **first value:** an anonymous keep/drop check (`POST /public/renewal-check`,
   nothing stored) with a sample list on the landing page and in onboarding, and
   a one-name score box; renewal review reads as cards on a phone; renewals
@@ -70,7 +75,7 @@ All notable changes to this project will be documented in this file. See [standa
   bundled fixtures are named as synthetic in the quickstart and in
   `examples/README.md`.
 
-### [1.6.0](https://github.com/AlessioBrillo/dominus/compare/v1.5.3...v1.6.0) (2026-11-20)
+### 1.6.0 (2026-11-20, not tagged on its own: released within v1.7.0)
 
 ### Features
 
