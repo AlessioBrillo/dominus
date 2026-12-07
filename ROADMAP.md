@@ -26,33 +26,33 @@ v1.5.1 - The Gate Leaves GitHub: the merge gate moves from GitHub Actions
 polish (`--help`/`--version`/`score --help` silent on stderr); release and
 launch documentation describe the real publishing path (released).
 v1.6.0 (merged in #542, not tagged on its own: released together with
-  v1.7.0) - The Customer Journey Contract: the paid path is executed, not
-  described. A tenant has ONE Stripe subscription and a plan change mutates
-  it (ADR-0103); the plan is granted only from the price id and the
-  subscription event identifies the tenant (no more lost events, no more
-  metadata-trust); the data-subject erasure cancels the subscription and
-  the export redacts the credentials (ADR-0106); the signup workspace is
-  linked to the single sign-on identity by the verified email, and the
-  seat quota and the machine-key quota are separate (ADR-0104); the usage
-  meter counts the work and not the reads (ADR-0105); the public front
-  door (landing, pricing, signup) replaces the bare login form.
+v1.7.0) - The Customer Journey Contract: the paid path is executed, not
+described. A tenant has ONE Stripe subscription and a plan change mutates
+it (ADR-0103); the plan is granted only from the price id and the
+subscription event identifies the tenant (no more lost events, no more
+metadata-trust); the data-subject erasure cancels the subscription and
+the export redacts the credentials (ADR-0106); the signup workspace is
+linked to the single sign-on identity by the verified email, and the
+seat quota and the machine-key quota are separate (ADR-0104); the usage
+meter counts the work and not the reads (ADR-0105); the public front
+door (landing, pricing, signup) replaces the bare login form.
 v1.7.0 (PR #543, released 2026-11-24) - The Trust Boundary of a Paying
-  Tenant: the email of the owner is
-  PROVEN before the workspace carries a key, the proof revokes the keys
-  issued before it, and an unverified seat can never be claimed through
-  single sign-on (ADR-0107); the scheduled jobs run once per tenant, the
-  alerts of a customer go to the customer, the queue is fair per tenant and
-  the erasure removes the queued work; the row-level-security policies
-  cover the 22 of 36 tenant-scoped tables that carry a tenant context and
-  DENY when no tenant context is active (the other 14 are control-plane
-  tables, scoped by the repository until v1.8.0).
-v1.8.0 (planned) - The Contract With The Real World: the defects that only
-  show against real services. Billing typed against the real Stripe SDK and
-  verified in Stripe test mode; isolation that fails closed on the pooled
-  connection; row-level security and a service role for the control plane;
-  an availability and trademark engine that never says "available" or
-  "clear" on a guess; an infrastructure that can be applied (remote state,
-  a WAL archive that archives); the breach procedure.
+Tenant: the email of the owner is
+PROVEN before the workspace carries a key, the proof revokes the keys
+issued before it, and an unverified seat can never be claimed through
+single sign-on (ADR-0107); the scheduled jobs run once per tenant, the
+alerts of a customer go to the customer, the queue is fair per tenant and
+the erasure removes the queued work; the row-level-security policies
+cover the 22 of 36 tenant-scoped tables that carry a tenant context and
+DENY when no tenant context is active (the other 14 are control-plane
+tables, scoped by the repository until v1.8.0).
+v1.8.0 (in progress, untagged; see "In progress" below) - The Contract With The Real World: the defects that only
+show against real services. Billing typed against the real Stripe SDK and
+verified in Stripe test mode; isolation that fails closed on the pooled
+connection; row-level security and a service role for the control plane;
+an availability and trademark engine that never says "available" or
+"clear" on a guess; an infrastructure that can be applied (remote state,
+a WAL archive that archives); the breach procedure.
 Next: v1.8.0 "First Real Use", then — on a separate track — the first staging
 apply, the third-party audit, the fiscal position, and only then the paid Cloud
 tiers. The two tracks are separate by decision (ADR-0120): the functional
@@ -66,6 +66,7 @@ count, a dedicated mobile Playwright project with WCAG scans, and the
 zero-precondition [PWA operations runbook](docs/releases/pwa-launch-operations.md).
 It prepares the activation gate of ADR-0117; it does not open the stores or the
 paid tiers.
+
 ## In progress — v1.8.0 "First Real Use" (ADR-0120)
 
 The v1.8.0 work in the tree is retargeted from "the first paying customer" to
@@ -106,7 +107,15 @@ The minimal validation instance uses an operator-owned NameBio key for
 comparables with attribution. That key is scoped to validation: the community
 edition remains free, self-hosted and requiring no paid API, with BYOK optional.
 
-## In the tree after v1.8.0 — "First Receipts" (untagged)
+## In the tree for v1.8.0 — "Launch Integrity" (untagged)
+
+The pre-launch audit of 2026-12-07 closed the defects that would have made the
+launch dishonest (ADR-0121): a plan contract the code enforces, first-import
+verdicts that are real, money and trademark claims that follow the evidence
+contract everywhere, and a front door that leads with the renewal decision.
+It adds no feature area; the freeze of ADR-0120 holds.
+
+## In the tree for v1.8.0 — "First Receipts" (untagged)
 
 The decision contract now leads with a verdict, an evidence-backed range and
 the comparable sales behind it (ADR-0119). With fewer than three real sales the
@@ -121,7 +130,7 @@ purchase. The backtest report now counts what it excluded and measures realised
 profit. No paid tier is opened and no tag is cut: the operator prerequisites of
 ADR-0112 still apply.
 
-## In the tree after v1.8.0 — "First Value" (untagged)
+## In the tree for v1.8.0 — "First Value" (untagged)
 
 The next increment turns the product from an evidence-first estimator into a
 renewal-decision tool. It does not add features for their own sake: the
@@ -164,8 +173,9 @@ decision (ADR-0117).
 Still blocked by operator prerequisites, not by code: a canonical domain,
 SMTP, Hetzner/B2 accounts, a registered sole-trader identity, a fiscal
 position, a live Stripe test-mode scenario and the third-party audit. Paid
-mode stays off in production; a staging checkout with a test card is the
-definition of done for v1.8.0 (ADR-0112).
+mode stays off in production. The v1.8.0 functional release does not need a
+card (ADR-0120); a staging checkout with a test card is the gate of the paid
+Cloud launch, on its own track (ADR-0112).
 
 This roadmap outlines the planned releases and their scope. Timelines are
 estimates and subject to change.
@@ -478,28 +488,28 @@ estimates and subject to change.
 > repository announces about itself
 
 - [x] The decision profile: `dominus score` builds the scoring engine and
-  the trademark gate and nothing else — no database, no job worker, no
-  resolver probe (12.4 s → ~2.5 s, and nothing written to the disk)
+      the trademark gate and nothing else — no database, no job worker, no
+      resolver probe (12.4 s → ~2.5 s, and nothing written to the disk)
 - [x] The catalog profile: `--help` and `--version` are answered from the
-  command line alone (10.4 s → ~1.4 s), with a test that keeps the two
-  command lines identical
+      command line alone (10.4 s → ~1.4 s), with a test that keeps the two
+      command lines identical
 - [x] The diagnostics moved to stderr: stdout carries the decision and
-  nothing else, so the output can be piped
+      nothing else, so the output can be piped
 - [x] `dominus score --json`: the same decision, as an object
 - [x] The trademark providers fail closed: a source that cannot answer is
-  an error, not "no matches". A domain whose trademark was not checked is
-  reported as unverified, and an unverified domain is never recommended
+      an error, not "no matches". A domain whose trademark was not checked is
+      reported as unverified, and an unverified domain is never recommended
 - [x] The quickstart gate (`npm run check:quickstart`): the advertised
-  command is executed and its contract is asserted, and the output
-  documented in the README is compared with the output produced
+      command is executed and its contract is asserted, and the output
+      documented in the README is compared with the output produced
 - [x] The release doctor (`npm run release:doctor`): the version
-  `package.json` announces must have a tag, a clean tree and — with
-  `--remote` — a package and an image
+      `package.json` announces must have a tag, a clean tree and — with
+      `--remote` — a package and an image
 - [x] The verified tarball and its checksum are attached to the GitHub
-  Release: the community edition is installable without the npm registry
+      Release: the community edition is installable without the npm registry
 - [x] **The USPTO endpoint migration** — closed in v1.3.3 (ADR-0098): the
-  provider reads the `prod-stage-v1-0-0` endpoint and the gate answers
-  `clear`/`blocked` again
+      provider reads the `prod-stage-v1-0-0` endpoint and the gate answers
+      `clear`/`blocked` again
 
 ## v1.3.3 — The trademark gate answers again (ADR-0098)
 

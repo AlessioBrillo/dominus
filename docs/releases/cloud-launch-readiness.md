@@ -6,7 +6,7 @@ decides what. It is written to be read by someone joining the effort, so it
 states facts with file paths rather than intentions.
 
 Everything below was checked against the repository at v1.7.0 (the released
-tag, on 2026-11-25; the trust-boundary work of ADR-0107 shipped with it). The v1.8.0 work described here, and the mobile Phase A records
+tag, on 2026-11-24; the trust-boundary work of ADR-0107 shipped with it). The v1.8.0 work described here, and the mobile Phase A records
 ADR-0114 through ADR-0117, have landed in the tree but are untagged and not
 released. The real-world gates below have not been executed: no staging apply,
 no live Stripe verification, no external audit, no published PWA.
@@ -195,14 +195,14 @@ to the public. They were written for the wrong jurisdiction, so they were
 rewritten: the operator is an Italian economic operator, so the applicable
 rule is art. 7 of D.Lgs. 70/2003, not the German Impressum.
 
-| Document                             | State                                                                                                                                                                    |
-| ------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Legal notice (art. 7 D.Lgs. 70/2003) | published at `/legal-notice`; the operator identity is configuration, never a placeholder, and paid mode refuses to boot while it is incomplete                        |
-| Terms of Service                     | published at `/terms`; withdrawal (art. 52/59 Consumer Code) and reverse charge included                                                                                 |
-| Privacy Notice                       | published at `/privacy`; sub-processors, transfers and retention included                                                                                                |
-| DPA / AVV (GDPR art. 28)             | generated at `/public/dpa` from the configured operator identity and the published sub-processor list; 404 while the identity is incomplete; lawyer review still open       |
-| Contract acceptance ledger           | `contract_acceptances` stores signup, checkout and art. 1341 c.c. acceptances with document version and content hash                                                      |
-| Cookie/consent notice                | folded into the privacy notice: no third-party analytics, no tracking cookies, so no consent is required                                                                 |
+| Document                             | State                                                                                                                                                                 |
+| ------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Legal notice (art. 7 D.Lgs. 70/2003) | published at `/legal-notice`; the operator identity is configuration, never a placeholder, and paid mode refuses to boot while it is incomplete                       |
+| Terms of Service                     | published at `/terms`; withdrawal (art. 52/59 Consumer Code) and reverse charge included                                                                              |
+| Privacy Notice                       | published at `/privacy`; sub-processors, transfers and retention included                                                                                             |
+| DPA / AVV (GDPR art. 28)             | generated at `/public/dpa` from the configured operator identity and the published sub-processor list; 404 while the identity is incomplete; lawyer review still open |
+| Contract acceptance ledger           | `contract_acceptances` stores signup, checkout and art. 1341 c.c. acceptances with document version and content hash                                                  |
+| Cookie/consent notice                | folded into the privacy notice: no third-party analytics, no tracking cookies, so no consent is required                                                              |
 
 The documents are server-owned structured data (`src/services/legal-content.ts`),
 served unauthenticated at `GET /public/legal`, rendered by the SPA and linked
@@ -339,19 +339,19 @@ independent second source, and are optional.
 
 ## Decisions on record
 
-| Topic                        | Decision                                                                                              |
-| ---------------------------- | ----------------------------------------------------------------------------------------------------- |
-| Write path for M3 (ADR-0083) | Same fail-closed consensus gate as the read path (ADR-0002), not write-then-compensate                |
-| Entità legale                | Italian registered sole trader, ordinary VAT (ADR-0113, ADR-0118); the notice follows art. 7 D.Lgs. 70/2003, not the German Impressum (ADR-0090) |
-| VAT                          | Stripe Tax (`automatic_tax`), one price inclusive of VAT (`tax_behavior: inclusive`), VAT ID collected for the EU reverse charge (ADR-0111) |
-| Tiers at launch              | Community (self-hosted) + one hosted self-service plan (Pro); dedicated infrastructure on contract (ADR-0111) |
-| Third-party security audit   | Before the launch, not after                                                                          |
-| Legal texts                  | Drafted without a formal review; recorded as an accepted risk in ADR-0090                             |
-| Protected rate limiter       | Single replica at launch; the shared store comes with the multi-replica topology (ADR-0094)           |
-| Availability                 | One replica, measured by an external probe outside the app node (ADR-0094)                            |
-| Ingress                      | Closed by default; the operator writes the decision down at apply time (ADR-0094)                     |
-| Plan granted on checkout     | Derived from the Stripe price id, never from the session metadata (ADR-0093)                          |
-| Release                      | The published artifact is installed and run before and after the publish (ADR-0091)                   |
+| Topic                        | Decision                                                                                                                                                         |
+| ---------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Write path for M3 (ADR-0083) | Same fail-closed consensus gate as the read path (ADR-0002), not write-then-compensate                                                                           |
+| Entità legale                | Italian registered sole trader, ordinary VAT (ADR-0113, ADR-0118); the notice follows art. 7 D.Lgs. 70/2003, not the German Impressum (ADR-0090)                 |
+| VAT                          | Stripe Tax (`automatic_tax`), one price inclusive of VAT (`tax_behavior: inclusive`), VAT ID collected for the EU reverse charge (ADR-0111)                      |
+| Tiers at launch              | Community (self-hosted) + one hosted self-service plan (Pro); dedicated infrastructure on contract (ADR-0111)                                                    |
+| Third-party security audit   | Before the launch, not after                                                                                                                                     |
+| Legal texts                  | Drafted without a formal review; recorded as an accepted risk in ADR-0090                                                                                        |
+| Protected rate limiter       | Single replica at launch; the shared store comes with the multi-replica topology (ADR-0094)                                                                      |
+| Availability                 | One replica, measured by an external probe outside the app node (ADR-0094)                                                                                       |
+| Ingress                      | Closed by default; the operator writes the decision down at apply time (ADR-0094)                                                                                |
+| Plan granted on checkout     | Derived from the Stripe price id, never from the session metadata (ADR-0093)                                                                                     |
+| Release                      | The published artifact is installed and run before and after the publish (ADR-0091)                                                                              |
 | Version                      | v1.7.0 is the released tag; v1.8.0 + mobile Phase A are implemented in the tree but untagged; the Cloud launch waits on operator prerequisites, not on more code |
 
 ## Recommended sequence
@@ -466,19 +466,19 @@ boundary and no payment surface, and it is the first soft launch
 
 ## What changed in v1.3.0
 
-| Was                                                                                          | Now                                                                                                                    |
-| -------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
-| Legal pages were React components with a German Impressum and a placeholder email            | Server-owned structured data, published for the right jurisdiction, linked from every public page, guarded by the gate |
+| Was                                                                                               | Now                                                                                                                                                          |
+| ------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Legal pages were React components with a German Impressum and a placeholder email                 | Server-owned structured data, published for the right jurisdiction, linked from every public page, guarded by the gate                                       |
 | No VAT ID could be collected, no address was required, the consumer withdrawal terms were missing | Stripe Tax collects the address and VAT ID; the paid terms state the 14-day right and pro-rata charge (art. 57(3)), with no art. 59(1)(o) waiver at checkout |
-| No way to export or erase a tenant's data                                                    | `GET /api/v1/tenant/export`, `DELETE /api/v1/tenant` and the `dominus tenant` commands                                 |
-| The launch state was a document                                                              | `npm run launch:check` answers with exit 0 or exit 1                                                                   |
-| The E2E suite was not in the local gate, and master was red                                  | The smoke gate is in `npm run gate`; master is green                                                                   |
-| The plan granted on checkout was read from the session metadata                              | It is derived from the Stripe price id, and an unknown price id grants nothing (ADR-0093)                              |
-| The release workflow could not be rehearsed from a branch                                    | The version is resolved explicitly and the dry run works; the published artifact is installed and run (ADR-0091)       |
-| The restore drill checked the layout of a base backup                                        | `--pg-restore` restores, replays the WAL, waits for the recovery and compares row counts (ADR-0094)                    |
-| The availability figure had no instrument                                                    | An external probe outside the app node, with a dead-man's switch (ADR-0094)                                            |
-| SSH ingress was open to the internet by default                                              | The apply is refused until the operator writes the decision down (ADR-0094)                                            |
-| The community first run waited 30 s for a resolver that is usually not there                 | Five seconds in the community edition, thirty in the cloud (ADR-0092)                                                  |
+| No way to export or erase a tenant's data                                                         | `GET /api/v1/tenant/export`, `DELETE /api/v1/tenant` and the `dominus tenant` commands                                                                       |
+| The launch state was a document                                                                   | `npm run launch:check` answers with exit 0 or exit 1                                                                                                         |
+| The E2E suite was not in the local gate, and master was red                                       | The smoke gate is in `npm run gate`; master is green                                                                                                         |
+| The plan granted on checkout was read from the session metadata                                   | It is derived from the Stripe price id, and an unknown price id grants nothing (ADR-0093)                                                                    |
+| The release workflow could not be rehearsed from a branch                                         | The version is resolved explicitly and the dry run works; the published artifact is installed and run (ADR-0091)                                             |
+| The restore drill checked the layout of a base backup                                             | `--pg-restore` restores, replays the WAL, waits for the recovery and compares row counts (ADR-0094)                                                          |
+| The availability figure had no instrument                                                         | An external probe outside the app node, with a dead-man's switch (ADR-0094)                                                                                  |
+| SSH ingress was open to the internet by default                                                   | The apply is refused until the operator writes the decision down (ADR-0094)                                                                                  |
+| The community first run waited 30 s for a resolver that is usually not there                      | Five seconds in the community edition, thirty in the cloud (ADR-0092)                                                                                        |
 
 ## What this document does not cover
 
