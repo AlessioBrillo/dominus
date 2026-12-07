@@ -11,6 +11,7 @@ import type { ScoringEngine } from '../../../scoring/scoring-engine.js';
 import type { PortfolioManager } from '../../../portfolio/portfolio-manager.js';
 import type { TrademarkGate } from '../../../trademark/trademark-gate.js';
 import type { EventRepository } from '../../../db/repositories/event-repository.js';
+import { UsageLimitExceededError } from '../../../types/errors.js';
 
 function makeScoreResult(
   overrides: Partial<Record<string, unknown>> = {},
@@ -62,6 +63,7 @@ function makeEngine(): ScoringEngine {
 function makePortfolioManager(): PortfolioManager {
   return {
     add: vi.fn().mockResolvedValue({ domain: 'oldmaproom.net', verdict: 'keep' }),
+    applyScore: vi.fn().mockResolvedValue({ verdict: 'keep', reason: 'No action required' }),
   } as unknown as PortfolioManager;
 }
 
@@ -286,12 +288,18 @@ describe('API: /api/v1/onboarding', () => {
       expect(res.body.errors[0].error).toBe('score failed');
     });
 
-    it('counts drop and reprice verdicts with annual savings', async () => {
+    it('takes the verdict from the engine on the persisted score, not from the column default', async () => {
       const pm = makePortfolioManager();
-      (pm.add as ReturnType<typeof vi.fn>).mockResolvedValue({ domain: 'x.com', verdict: 'drop' });
+      // The row was inserted as Keep (the column default); only the verdict
+      // computed after scoring may turn it into a Drop.
+      (pm.add as ReturnType<typeof vi.fn>).mockResolvedValue({ domain: 'x.com', verdict: 'keep' });
+      (pm.applyScore as ReturnType<typeof vi.fn>).mockResolvedValue({
+        verdict: 'drop',
+        reason: 'Score 12 < threshold 25 and renewal in 20 days',
+      });
       const engine = makeEngine();
       (engine.score as ReturnType<typeof vi.fn>).mockResolvedValue(
-        makeScoreResult({ recommended: false }),
+        makeScoreResult({ recommended: false, weightedScore: 0.12 }),
       );
       const res = await request(buildApp({ portfolioManager: pm, engine }))
         .post('/api/v1/onboarding/portfolio/import')
@@ -299,6 +307,34 @@ describe('API: /api/v1/onboarding', () => {
       expect(res.status).toBe(201);
       expect(res.body.summary.drop).toBe(1);
       expect(res.body.summary.annualSavingsEur).toBe(10);
+      expect(pm.applyScore).toHaveBeenCalledWith('vintagecoffee.com', 12, 1800);
+    });
+
+    it('persists no list price when the score has no comparable sales', async () => {
+      const pm = makePortfolioManager();
+      const engine = makeEngine();
+      (engine.score as ReturnType<typeof vi.fn>).mockResolvedValue(
+        makeScoreResult({ valueRange: undefined }),
+      );
+      await request(buildApp({ portfolioManager: pm, engine }))
+        .post('/api/v1/onboarding/portfolio/import')
+        .send(validPayload);
+      expect(pm.applyScore).toHaveBeenCalledWith('vintagecoffee.com', 72, null);
+    });
+
+    it('reports rows over the plan allowance and never scores them', async () => {
+      const pm = makePortfolioManager();
+      (pm.add as ReturnType<typeof vi.fn>).mockRejectedValue(
+        new UsageLimitExceededError('domains_tracked', 15, 1, 15),
+      );
+      const engine = makeEngine();
+      const res = await request(buildApp({ portfolioManager: pm, engine }))
+        .post('/api/v1/onboarding/portfolio/import')
+        .send(validPayload);
+      expect(res.status).toBe(201);
+      expect(res.body.imported).toBe(0);
+      expect(res.body.overLimit).toEqual({ count: 1, limitValue: 15 });
+      expect(engine.score).not.toHaveBeenCalled();
     });
   });
 

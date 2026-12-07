@@ -13,6 +13,7 @@ interface PortfolioRow {
   renewal_date: string;
   acquisition_cost: number;
   renewal_cost: number;
+  renewal_currency?: string | null;
   registrar: string;
   current_score: number | null;
   suggested_list_price: number | null;
@@ -35,6 +36,7 @@ function rowToEntry(row: PortfolioRow): PortfolioEntry {
     renewalDate: row.renewal_date,
     acquisitionCost: row.acquisition_cost,
     renewalCost: row.renewal_cost,
+    renewalCurrency: row.renewal_currency ?? 'EUR',
     registrar: row.registrar,
     currentScore: row.current_score ?? undefined,
     suggestedListPrice: row.suggested_list_price ?? undefined,
@@ -61,8 +63,8 @@ export class PortfolioRepository {
     const tid = resolveTenantId();
     const result = await this.db.exec(
       `INSERT INTO portfolio_entries
-       (domain, tld, acquired_at, renewal_date, acquisition_cost, renewal_cost, registrar, notes, tenant_id)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+       (domain, tld, acquired_at, renewal_date, acquisition_cost, renewal_cost, renewal_currency, registrar, notes, tenant_id)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
         input.domain,
         input.tld,
@@ -70,6 +72,7 @@ export class PortfolioRepository {
         input.renewalDate,
         input.acquisitionCost,
         input.renewalCost,
+        (input.renewalCurrency ?? 'EUR').toUpperCase(),
         input.registrar,
         input.notes ?? null,
         tid,

@@ -122,6 +122,7 @@ describe('Portfolio API', () => {
           domain: 'alpha.com',
           renewalDate: '2027-04-12',
           renewalCost: 10,
+          renewalCurrency: 'EUR',
           registrar: 'namecheap',
         },
       ]);

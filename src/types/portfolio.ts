@@ -20,6 +20,8 @@ export interface PortfolioEntry {
   renewalDate: string;
   acquisitionCost: number;
   renewalCost: number;
+  /** ISO 4217 code the registrar billed in; amounts are never converted. */
+  renewalCurrency?: string | undefined;
   registrar: string;
   currentScore?: number | undefined;
   suggestedListPrice?: number | undefined;
@@ -40,6 +42,7 @@ export interface AddPortfolioEntryInput {
   renewalDate: string;
   acquisitionCost: number;
   renewalCost: number;
+  renewalCurrency?: string | undefined;
   registrar: string;
   notes?: string | undefined;
 }

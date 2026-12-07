@@ -8,6 +8,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
 import type { PortfolioEntry } from '@/types/domain';
+import { money } from '@/lib/money';
 
 const VERDICT_VARIANT = {
   keep: 'success',
@@ -149,7 +150,9 @@ export function RenewalReviewPage() {
                   <tr key={entry.domain} className="border-t border-border">
                     <td className="py-2 font-mono text-text-primary">{entry.domain}</td>
                     <td className="py-2 text-text-secondary">{days} day(s)</td>
-                    <td className="py-2 text-text-secondary">{entry.renewalCost}</td>
+                    <td className="py-2 text-text-secondary">
+                      {money(entry.renewalCost, entry.renewalCurrency)}
+                    </td>
                     <td className="py-2 text-text-secondary">
                       {(entry.renewalCost / (days + 1)).toFixed(1)}
                     </td>

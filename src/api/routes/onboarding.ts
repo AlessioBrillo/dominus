@@ -9,6 +9,7 @@ import { GateVerdict, type TrademarkGate } from '../../trademark/trademark-gate.
 import type { PortfolioManager } from '../../portfolio/portfolio-manager.js';
 import { parseDomain, isValidDomain } from '../../utils/domain.js';
 import { getLogger } from '../../logger.js';
+import { UsageLimitExceededError } from '../../types/errors.js';
 import type { EventRepository } from '../../db/repositories/event-repository.js';
 
 const logger = getLogger();
@@ -62,6 +63,10 @@ const portfolioImportSchema = z.object({
         renewalDate: z.string().min(1),
         acquisitionCost: z.number().nonnegative().default(0),
         renewalCost: z.number().nonnegative().default(0),
+        renewalCurrency: z
+          .string()
+          .regex(/^[A-Za-z]{3}$/)
+          .default('EUR'),
         registrar: z.string().min(1).default('manual'),
       }),
     )
@@ -169,12 +174,16 @@ export function createOnboardingRouter(
           monetaryFiguresAllowed: boolean;
           trademarkClear: boolean;
           renewalCost: number;
+          renewalCurrency: string;
         }> = [];
         let keep = 0;
         let drop = 0;
         let reprice = 0;
-        let totalAnnualSavings = 0;
+        // Never add dollars to euros: savings are kept per currency.
+        const savingsByCurrency: Record<string, number> = {};
         const errors: Array<{ domain: string; error: string }> = [];
+        const overLimit: string[] = [];
+        let limitValue: number | null = null;
 
         for (const item of domains) {
           if (!isValidDomain(item.domain)) {
@@ -183,23 +192,45 @@ export function createOnboardingRouter(
           }
 
           try {
+            // The add meters the plan allowance first: a row over the limit is
+            // reported as such and never scored (no wasted compute, no silent
+            // failure, and the upgrade prompt knows how many were left out).
+            try {
+              await portfolioManager.add({
+                domain: item.domain,
+                tld: item.tld,
+                acquiredAt: item.acquiredAt,
+                renewalDate: item.renewalDate,
+                acquisitionCost: item.acquisitionCost,
+                renewalCost: item.renewalCost,
+                renewalCurrency: item.renewalCurrency,
+                registrar: item.registrar,
+              });
+            } catch (addErr) {
+              if (addErr instanceof UsageLimitExceededError) {
+                overLimit.push(item.domain);
+                limitValue = addErr.limitValue;
+                continue;
+              }
+              throw addErr;
+            }
+
             const parsedDomain = parseDomain(item.domain);
             const scoreResult = await engine.score({
               domain: item.domain,
               tld: parsedDomain.tld,
               sld: parsedDomain.sld,
               isCloseout: false,
-            });
-
-            const entry = await portfolioManager.add({
-              domain: item.domain,
-              tld: item.tld,
-              acquiredAt: item.acquiredAt,
-              renewalDate: item.renewalDate,
-              acquisitionCost: item.acquisitionCost,
               renewalCost: item.renewalCost,
-              registrar: item.registrar,
             });
+            const decisionForPrice = buildDecisionView(scoreResult);
+            // The score and its (evidence-backed) list price are persisted so
+            // the verdict comes from the same engine as the monthly review.
+            const applied = await portfolioManager.applyScore(
+              item.domain,
+              Math.round(scoreResult.weightedScore * 100),
+              decisionForPrice.suggestedListPrice,
+            );
 
             // No gate, a partial screen or an unanswered source is never a
             // clear verdict: withhold the buy figure in all three cases.
@@ -214,7 +245,7 @@ export function createOnboardingRouter(
               }
             }
 
-            const verdict = scoreResult.recommended ? 'keep' : entry.verdict;
+            const verdict: string = applied.verdict;
             // A verdict shown to a customer is a decision surface: it carries
             // no money unless comparable sales back it up, and no buy figure
             // unless the trademark gate positively cleared (ADR-0115).
@@ -224,7 +255,8 @@ export function createOnboardingRouter(
 
             if (verdict === 'drop') {
               drop++;
-              totalAnnualSavings += item.renewalCost;
+              const code = item.renewalCurrency.toUpperCase();
+              savingsByCurrency[code] = (savingsByCurrency[code] ?? 0) + item.renewalCost;
             } else if (verdict === 'reprice') {
               reprice++;
             } else {
@@ -243,6 +275,7 @@ export function createOnboardingRouter(
               monetaryFiguresAllowed: decision.monetaryFiguresAllowed,
               trademarkClear,
               renewalCost: item.renewalCost,
+              renewalCurrency: item.renewalCurrency.toUpperCase(),
             });
           } catch (err) {
             const message = err instanceof Error ? err.message : String(err);
@@ -263,12 +296,16 @@ export function createOnboardingRouter(
         res.status(201).json({
           imported: verdicts.length,
           errors: errors.length > 0 ? errors : undefined,
+          // Rows left out because the plan allowance is full: the client shows
+          // the upgrade prompt from this, not from guessing.
+          overLimit: overLimit.length > 0 ? { count: overLimit.length, limitValue } : undefined,
           verdicts,
           summary: {
             keep,
             drop,
             reprice,
-            annualSavingsEur: totalAnnualSavings,
+            annualSavingsEur: savingsByCurrency['EUR'] ?? 0,
+            annualSavingsByCurrency: savingsByCurrency,
           },
         });
       } catch (err: unknown) {

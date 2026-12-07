@@ -146,6 +146,23 @@ describe('PortfolioManager (CRUD)', () => {
     });
   });
 
+  describe('applyScore', () => {
+    it('turns a low score near renewal into a persisted Drop, and never drops a good one', async () => {
+      const soon = new Date(Date.now() + 20 * 86_400_000).toISOString();
+      await manager.add(makeAddInput('weak.com', { renewalDate: soon, acquisitionCost: 0 }));
+      await manager.add(makeAddInput('strong.com', { renewalDate: soon, acquisitionCost: 0 }));
+
+      const weak = await manager.applyScore('weak.com', 8, null);
+      const strong = await manager.applyScore('strong.com', 70, 900);
+
+      expect(weak.verdict).toBe(Verdict.Drop);
+      expect(strong.verdict).not.toBe(Verdict.Drop); // a good score is never dropped
+      expect((await repo.findByDomain('weak.com'))?.verdict).toBe(Verdict.Drop);
+      expect((await repo.findByDomain('weak.com'))?.currentScore).toBe(8);
+      expect((await repo.findByDomain('weak.com'))?.suggestedListPrice).toBeUndefined();
+    });
+  });
+
   describe('list', () => {
     it('returns empty array when portfolio is empty', async () => {
       const result = await manager.list();

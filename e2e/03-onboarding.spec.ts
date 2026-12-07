@@ -17,37 +17,35 @@ test.describe('onboarding', () => {
     }
   });
 
-  test('a fresh install redirects to the three-step activation wizard', async ({ page }) => {
+  test('a fresh install redirects to the activation wizard, starting with the portfolio', async ({
+    page,
+  }) => {
     await expect(page).toHaveURL(/\/onboarding/);
     await expect(page.getByRole('heading', { name: 'Get Started' })).toBeVisible();
-    await expect(page.getByText('Score, import and set alerts in 3 steps')).toBeVisible();
-    await expect(page.getByRole('heading', { name: 'Score a domain' })).toBeVisible();
-    await expect(page.getByRole('button', { name: /skip setup/i })).toHaveCount(0);
+    await expect(page.getByRole('heading', { name: 'Import your portfolio' })).toBeVisible();
+    // The wizard can be left and resumed: skipping is offered, not hidden.
+    await expect(page.getByRole('button', { name: /skip for now/i })).toBeVisible();
   });
 
-  test('the sample fallback unlocks the import step', async ({ page }) => {
-    await expect(page.getByRole('heading', { name: 'Score a domain' })).toBeVisible();
-
-    await page.getByRole('button', { name: /use sample data instead/i }).click();
-    await expect(page.getByRole('button', { name: /next: import portfolio/i })).toBeEnabled();
-    await page.getByRole('button', { name: /next: import portfolio/i }).click();
+  test('an invalid date is refused, then a real import leads to the score and alert steps', async ({
+    page,
+  }) => {
     await expect(page.getByRole('heading', { name: 'Import your portfolio' })).toBeVisible();
-
-    // The final step is reached only after a real import, never by skipping.
     await expect(page.getByRole('button', { name: /next: turn on alerts/i })).toHaveCount(0);
 
     // A missing/invalid renewal date must be rejected inline: the tool never
     // invents a date for the renewal clock.
     await page.getByLabel(/registrar csv export/i).fill('vintagecoffee.com,not-a-date');
-    await page.getByRole('button', { name: /analyze portfolio/i }).click();
-    await expect(page.getByRole('alert')).toContainText(/YYYY-MM-DD/);
-    await expect(page.getByRole('button', { name: /next: turn on alerts/i })).toHaveCount(0);
+    await expect(page.getByText(/renewal date/i).first()).toBeVisible();
+    await expect(page.getByRole('button', { name: /analyze portfolio/i })).toBeDisabled();
 
-    await page
-      .getByLabel(/registrar csv export/i)
-      .fill('vintagecoffee.com,2027-04-10,18');
+    await page.getByLabel(/registrar csv export/i).fill('vintagecoffee.com,2027-04-10,18');
+    await expect(page.getByRole('button', { name: /analyze portfolio/i })).toBeEnabled();
     await page.getByRole('button', { name: /analyze portfolio/i }).click();
-    await expect(page.getByRole('button', { name: /next: turn on alerts/i })).toBeVisible();
+    await page.getByRole('button', { name: /next: try a score/i }).click();
+    await expect(page.getByRole('heading', { name: 'Score a domain' })).toBeVisible();
+
+    await page.getByRole('button', { name: /use sample data instead/i }).click();
     await page.getByRole('button', { name: /next: turn on alerts/i }).click();
     await expect(page.getByRole('heading', { name: 'Turn on alerts' })).toBeVisible();
   });

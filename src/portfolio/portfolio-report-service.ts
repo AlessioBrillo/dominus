@@ -49,7 +49,10 @@ export class PortfolioReportService {
     }
 
     const totalAcquisitionCost = entries.reduce((s, e) => s + e.acquisitionCost, 0);
-    const totalAnnualRenewalCost = entries.reduce((s, e) => s + e.renewalCost, 0);
+    const totalAnnualRenewalCost = entries.reduce(
+      (s, e) => ((e.renewalCurrency ?? 'EUR') === 'EUR' ? s + e.renewalCost : s),
+      0,
+    );
     const scored = entries.filter((e) => e.currentScore !== undefined);
     const withListPrice = entries.filter((e) => e.suggestedListPrice !== undefined);
     const averageScore =

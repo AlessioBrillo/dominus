@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { describe, it, expect } from 'vitest';
 import {
+  detectRegistrar,
   parseRegistrarDate,
   parseRegistrarImport,
   type RegistrarImportKind,
@@ -20,12 +21,14 @@ describe('registrar import adapters (ADR-0120)', () => {
         domain: 'alpha.com',
         renewalDate: '2027-04-12',
         renewalCost: 10,
+        renewalCurrency: 'EUR',
         registrar: 'manual',
       },
       {
         domain: 'beta.io',
         renewalDate: '2027-09-01',
         renewalCost: 42,
+        renewalCurrency: 'EUR',
         registrar: 'manual',
       },
     ]);
@@ -51,7 +54,7 @@ describe('registrar import adapters (ADR-0120)', () => {
 
   for (const { registrar, csv } of headerCases) {
     it(`normalises a ${registrar} export by header name`, () => {
-      const result = parseRegistrarImport(csv, registrar, 10);
+      const result = parseRegistrarImport(csv, registrar, 10, { dateFormat: 'mdy' });
 
       expect(result.ok).toBe(true);
       expect(result.rows.map((row) => row.domain)).toContain('alpha.com');
@@ -74,8 +77,14 @@ describe('registrar import adapters (ADR-0120)', () => {
 
   it('refuses an ambiguous or impossible date instead of guessing', () => {
     expect(parseRegistrarDate('2027-02-31')).toBeUndefined();
-    expect(parseRegistrarDate('03/04/2027')).toBe('2027-03-04');
-    expect(parseRegistrarDate('31/12/2027')).toBeUndefined();
+    // 03/04/2027 may be 3 April or 4 March: refused until the format is declared.
+    expect(parseRegistrarDate('03/04/2027')).toBeUndefined();
+    expect(parseRegistrarDate('03/04/2027', 'mdy')).toBe('2027-03-04');
+    expect(parseRegistrarDate('03/04/2027', 'dmy')).toBe('2027-04-03');
+    // A part above 12 says which one is the day.
+    expect(parseRegistrarDate('31/12/2027')).toBe('2027-12-31');
+    expect(parseRegistrarDate('12/31/2027')).toBe('2027-12-31');
+    expect(parseRegistrarDate('2027/04/12')).toBe('2027-04-12');
     expect(parseRegistrarDate('12-Apr-2027')).toBe('2027-04-12');
 
     const result = parseRegistrarImport('alpha.com,not-a-date,10', 'canonical', 10);
@@ -100,5 +109,38 @@ describe('registrar import adapters (ADR-0120)', () => {
     const result = parseRegistrarImport('alpha.com,2027-04-12', 'canonical', -1);
     expect(result.ok).toBe(false);
     expect(result.error).toContain('non-negative');
+  });
+
+  it('explains an ambiguous numeric date instead of reading it as US', () => {
+    const result = parseRegistrarImport('alpha.com,04/10/2027,10', 'canonical', 10);
+    expect(result.ok).toBe(false);
+    expect(result.error).toContain('month/day or day/month');
+    expect(
+      parseRegistrarImport('alpha.com,04/10/2027,10', 'canonical', 10, { dateFormat: 'dmy' })
+        .rows[0]?.renewalDate,
+    ).toBe('2027-10-04');
+  });
+
+  it('reads the currency of the cost cell and never converts it', () => {
+    const csv = [
+      'Domain,Expiration Date,Renewal Price',
+      'alpha.com,2027-04-12,$18.00',
+      'beta.com,2027-05-01,"€12,50"',
+      'gamma.com,2027-06-01,9',
+    ].join(String.fromCharCode(10));
+    const rows = parseRegistrarImport(csv, 'canonical', 10, { defaultCurrency: 'GBP' }).rows;
+    expect(rows.map((r) => [r.renewalCost, r.renewalCurrency])).toEqual([
+      [18, 'USD'],
+      [12.5, 'EUR'],
+      [9, 'GBP'],
+    ]);
+  });
+
+  it('detects only the registrars it can tell apart', () => {
+    expect(detectRegistrar(['Domain', 'Expires On', 'Renewal Price'])).toBe('cloudflare');
+    expect(detectRegistrar(['Domain', 'Expiration Date', 'Auto Renew'])).toBe('godaddy');
+    expect(detectRegistrar(['Domain Name', 'Created', 'Expires'])).toBe('namecheap');
+    // Same generic headers as several registrars: not guessed.
+    expect(detectRegistrar(['Domain', 'Status', 'Expiration Date'])).toBe('canonical');
   });
 });

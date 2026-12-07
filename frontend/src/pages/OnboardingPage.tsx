@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import {
@@ -29,8 +29,9 @@ import { fetchUsageHistory } from '@/api/usage';
 import { createDevice, fetchPushStatus, subscribePush, type PushStatus } from '@/api/mobile';
 import { IS_STORE_BUILD, getStoredDeviceToken, storeDeviceToken } from '@/api/client';
 import { toApplicationServerKey } from '@/lib/web-push';
-import { parseRegistrarCsv } from '@/lib/registrar-csv';
+import { previewPortfolioImport, type ImportDateFormat } from '@/api/portfolio';
 import { euro, hasComparableSales } from '@/lib/decision-evidence';
+import { money } from '@/lib/money';
 import { SavingsCallout } from '@/components/SavingsCallout';
 import { ScoreGauge } from '@/components/ScoreGauge';
 import { Button } from '@/components/ui/button';
@@ -40,12 +41,13 @@ import { cn } from '@/lib/utils';
 /**
  * The mobile activation contract: three mandatory steps that produce a first
  * score, a real portfolio import and an explicit alert decision (ADR-0117).
- * There is deliberately no skip button: the funnel targets only mean
- * something if every new workspace walks the same path.
+ * The path starts where the value is — the investor's own portfolio — and can
+ * be skipped: a workspace that walked away is resumed from the dashboard, and
+ * the funnel counts the milestones either way.
  */
 const STEPS = [
-  { id: 'score', label: 'Score a domain', icon: Search },
   { id: 'import', label: 'Import portfolio', icon: Upload },
+  { id: 'score', label: 'Score a domain', icon: Search },
   { id: 'alerts', label: 'Turn on alerts', icon: Bell },
 ] as const;
 
@@ -56,7 +58,22 @@ const EVIDENCE_NOTE = 'Estimate, not an appraisal or investment advice. Verify b
 interface ImportFormData {
   domains: string;
   renewalCost: string;
+  currency: string;
+  dateFormat: ImportDateFormat | '';
 }
+
+const CURRENCIES = ['EUR', 'USD', 'GBP'] as const;
+
+type ImportPreview =
+  | { status: 'idle' }
+  | { status: 'loading' }
+  | {
+      status: 'ok';
+      registrar: string;
+      rows: PortfolioImportDomain[];
+      warnings: string[];
+    }
+  | { status: 'error'; error: string };
 
 function SignalStatus({ signals }: { signals: ScoreResponse['score']['signalStatus'] }) {
   if (!signals || signals.length === 0) return null;
@@ -88,7 +105,7 @@ function SignalStatus({ signals }: { signals: ScoreResponse['score']['signalStat
 
 export function OnboardingPage() {
   const navigate = useNavigate();
-  const [currentStep, setCurrentStep] = useState<StepId>('score');
+  const [currentStep, setCurrentStep] = useState<StepId>('import');
   const [completed, setCompleted] = useState(false);
   const [loading, setLoading] = useState(true);
 
@@ -98,16 +115,76 @@ export function OnboardingPage() {
   const [scoreLoading, setScoreLoading] = useState(false);
   const [scoreError, setScoreError] = useState<string | null>(null);
 
-  const [importData, setImportData] = useState<ImportFormData>({ domains: '', renewalCost: '12' });
+  const [importData, setImportData] = useState<ImportFormData>({
+    domains: '',
+    renewalCost: '12',
+    currency: 'EUR',
+    dateFormat: '',
+  });
   const [importResult, setImportResult] = useState<PortfolioImportResponse | null>(null);
   const [importLoading, setImportLoading] = useState(false);
   const [importError, setImportError] = useState<string | null>(null);
   // Dry-run preview: nothing is persisted until the investor confirms. Dates
   // come from the registrar and are validated before any request is made.
-  const preview = useMemo(
-    () => parseRegistrarCsv(importData.domains, importData.renewalCost),
-    [importData.domains, importData.renewalCost],
-  );
+  // The server parses: one parser for the wizard, the portfolio page and the CLI.
+  const [preview, setPreview] = useState<ImportPreview>({ status: 'idle' });
+  useEffect(() => {
+    if (importData.domains.trim() === '') {
+      setPreview({ status: 'idle' });
+      return;
+    }
+    const cost = Number(importData.renewalCost);
+    if (!Number.isFinite(cost) || cost < 0) {
+      setPreview({ status: 'error', error: 'Enter a valid default annual renewal cost.' });
+      return;
+    }
+    setPreview({ status: 'loading' });
+    let cancelled = false;
+    const timer = setTimeout(() => {
+      previewPortfolioImport({
+        csv: importData.domains,
+        registrar: 'canonical',
+        defaultRenewalCost: cost,
+        defaultCurrency: importData.currency,
+        dateFormat: importData.dateFormat === '' ? undefined : importData.dateFormat,
+      })
+        .then((result) => {
+          if (cancelled) return;
+          // A new array each time: the response rows are the contract of the import.
+          setPreview(
+            result.ok
+              ? {
+                  status: 'ok',
+                  registrar: result.registrar ?? 'canonical',
+                  warnings: result.warnings,
+                  rows: result.rows.map((row) => ({
+                    domain: row.domain,
+                    tld: '.' + (row.domain.split('.').pop() ?? 'com'),
+                    renewalDate: row.renewalDate,
+                    acquiredAt: '',
+                    acquisitionCost: 0,
+                    renewalCost: row.renewalCost,
+                    renewalCurrency: row.renewalCurrency ?? importData.currency,
+                    registrar: row.registrar ?? result.registrar ?? 'manual',
+                  })),
+                }
+              : { status: 'error', error: result.error ?? 'The file could not be read.' },
+          );
+        })
+        .catch((err: unknown) => {
+          if (!cancelled) {
+            setPreview({
+              status: 'error',
+              error: err instanceof Error ? err.message : 'The preview is unavailable.',
+            });
+          }
+        });
+    }, 400);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [importData.domains, importData.renewalCost, importData.currency, importData.dateFormat]);
 
   const [topics, setTopics] = useState({ renewal: true, watchlist: true, verdict: true });
   const [alertsLoading, setAlertsLoading] = useState(false);
@@ -131,6 +208,7 @@ export function OnboardingPage() {
     importResult !== null && domainsLimit !== null
       ? Math.max(0, importResult.imported - domainsLimit)
       : 0;
+  const leftOut = importResult?.overLimit?.count ?? 0;
 
   useEffect(() => {
     getOnboardingState()
@@ -186,8 +264,10 @@ export function OnboardingPage() {
 
     // Refuse the import on any missing or invalid date: a guessed renewal
     // date would silently corrupt the renewal clock and the keep/drop verdicts.
-    if (!preview.ok) {
-      setImportError(preview.error);
+    if (preview.status !== 'ok') {
+      setImportError(
+        preview.status === 'error' ? preview.error : 'Wait for the preview to finish.',
+      );
       return;
     }
 
@@ -199,7 +279,6 @@ export function OnboardingPage() {
     const domains: PortfolioImportDomain[] = preview.rows.map((row) => ({
       ...row,
       acquiredAt: addedAt,
-      registrar: preview.registrar,
     }));
 
     try {
@@ -224,6 +303,27 @@ export function OnboardingPage() {
     },
     [navigate, scoreResult, importResult],
   );
+
+  const skip = useCallback(async () => {
+    await updateOnboardingState('complete', {
+      completedAt: new Date().toISOString(),
+      skipped: true,
+      portfolioImported: importResult?.imported ?? 0,
+    }).catch(() => {});
+    setCompleted(true);
+    navigate('/', { replace: true });
+  }, [navigate, importResult]);
+
+  const handleFile = useCallback(async (file: File | undefined) => {
+    if (file === undefined) return;
+    if (file.size > 2_000_000) {
+      setImportError('That file is larger than 2 MB: export a shorter list.');
+      return;
+    }
+    setImportError(null);
+    const text = await file.text();
+    setImportData((prev) => ({ ...prev, domains: text }));
+  }, []);
 
   const handleEnableAlerts = useCallback(async () => {
     setAlertsLoading(true);
@@ -281,7 +381,16 @@ export function OnboardingPage() {
     <div className="mx-auto max-w-2xl space-y-8 py-8">
       <div className="space-y-2 text-center">
         <h1 className="text-3xl font-bold text-text-primary">Get Started</h1>
-        <p className="text-text-muted">Score, import and set alerts in 3 steps</p>
+        <p className="text-text-muted">
+          Import your portfolio, see what to drop, and set alerts.{' '}
+          <button
+            type="button"
+            className="underline hover:text-text-primary"
+            onClick={() => void skip()}
+          >
+            Skip for now
+          </button>
+        </p>
       </div>
 
       <div className="relative">
@@ -415,12 +524,13 @@ export function OnboardingPage() {
                 </div>
               )}
 
-              <div className="flex justify-end pt-2">
-                <Button
-                  onClick={() => void goToStep('import')}
-                  disabled={!scoreResult && !sampleResults}
-                >
-                  Next: Import portfolio <ArrowRight className="ml-2 h-4 w-4" />
+              <div className="flex justify-between pt-2">
+                <Button variant="ghost" onClick={() => void goToStep('score')}>
+                  <ArrowLeft className="mr-2 h-4 w-4" /> Back
+                </Button>
+                <Button onClick={() => void goToStep('alerts')}>
+                  {scoreResult || sampleResults ? 'Next: Turn on alerts' : 'Skip scoring'}{' '}
+                  <ArrowRight className="ml-2 h-4 w-4" />
                 </Button>
               </div>
             </div>
@@ -442,6 +552,13 @@ export function OnboardingPage() {
                     Registrar CSV export — GoDaddy, Namecheap, Cloudflare, or
                     domain,YYYY-MM-DD,renewalCost
                   </label>
+                  <input
+                    type="file"
+                    accept=".csv,.txt,text/csv,text/plain"
+                    aria-label="Upload a registrar CSV file"
+                    onChange={(event) => void handleFile(event.target.files?.[0])}
+                    className="mb-2 block w-full text-sm text-text-muted"
+                  />
                   <textarea
                     id="import-domains"
                     value={importData.domains}
@@ -456,18 +573,17 @@ export function OnboardingPage() {
                     className="w-full resize-none rounded-lg border border-border bg-bg-elevated px-3 py-2 text-sm text-text-primary placeholder:text-text-muted focus:outline-none focus:ring-2 focus:ring-brand-500/50"
                   />
                   <p id="import-domains-help" className="mt-1.5 text-xs text-text-muted">
-                    Paste the export as-is: the domain, expiry date and renewal-price columns are
-                    detected for GoDaddy, Namecheap and Cloudflare. The canonical form{' '}
-                    <code>domain,YYYY-MM-DD[,renewalCost]</code> still works. We copy the renewal
-                    date from your registrar and never guess it: an invalid or missing date stops
-                    the whole import. Dates written with slashes are read as M/D/YYYY (US); use{' '}
-                    <code>YYYY-MM-DD</code> for European exports to avoid ambiguity. Acquisition
-                    cost stays €0 because a registrar export does not include it.
+                    Upload or paste the export as-is: the domain, expiry-date and renewal-price
+                    columns are detected, and the currency of a price ($, €, £) is kept, never
+                    converted. We copy the renewal date from your registrar and never guess it: an
+                    invalid or missing date stops the import, and a date like 04/10/2027 needs the
+                    format below. Acquisition cost stays 0 because a registrar export does not
+                    include it.
                   </p>
                 </div>
                 <div>
                   <label htmlFor="import-renewal-cost" className="mb-1.5 block text-sm font-medium">
-                    Default annual renewal cost per domain (€)
+                    Default annual renewal cost per domain
                   </label>
                   <input
                     id="import-renewal-cost"
@@ -481,9 +597,44 @@ export function OnboardingPage() {
                     className="w-full rounded-lg border border-border bg-bg-elevated px-3 py-2 text-sm text-text-primary focus:outline-none focus:ring-2 focus:ring-brand-500/50"
                   />
                   <p id="import-renewal-cost-help" className="mt-1.5 text-xs text-text-muted">
-                    Used only for lines without a third column. A per-domain renewal cost overrides
-                    this value.
+                    Used only for lines without a price. A per-domain renewal price overrides this
+                    value.
                   </p>
+                </div>
+                <div className="grid grid-cols-2 gap-3">
+                  <label className="block text-sm font-medium">
+                    Currency of unmarked prices
+                    <select
+                      value={importData.currency}
+                      onChange={(event) =>
+                        setImportData((prev) => ({ ...prev, currency: event.target.value }))
+                      }
+                      className="mt-1.5 w-full rounded-lg border border-border bg-bg-elevated px-3 py-2 text-sm text-text-primary"
+                    >
+                      {CURRENCIES.map((code) => (
+                        <option key={code} value={code}>
+                          {code}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  <label className="block text-sm font-medium">
+                    Dates like 04/10/2027
+                    <select
+                      value={importData.dateFormat}
+                      onChange={(event) =>
+                        setImportData((prev) => ({
+                          ...prev,
+                          dateFormat: event.target.value as ImportDateFormat | '',
+                        }))
+                      }
+                      className="mt-1.5 w-full rounded-lg border border-border bg-bg-elevated px-3 py-2 text-sm text-text-primary"
+                    >
+                      <option value="">Ask me if ambiguous</option>
+                      <option value="mdy">MM/DD/YYYY</option>
+                      <option value="dmy">DD/MM/YYYY</option>
+                    </select>
+                  </label>
                 </div>
               </div>
 
@@ -495,11 +646,19 @@ export function OnboardingPage() {
                   className="rounded-lg border border-border bg-bg-muted p-3 text-sm"
                 >
                   <p className="mb-2 text-xs text-text-muted">
-                    Preview — detected <strong>{preview.registrar}</strong> format ·{' '}
-                    {preview.ok ? `${String(preview.rows.length)} domains` : 'fix the error below'}{' '}
-                    · <strong>Dates invented: 0</strong>. Nothing is saved until you confirm.
+                    {preview.status === 'loading' || preview.status === 'idle'
+                      ? 'Reading the file…'
+                      : preview.status === 'ok'
+                        ? `Preview — ${preview.registrar === 'canonical' ? 'generic' : preview.registrar} format · ${String(preview.rows.length)} domains · `
+                        : 'Fix the error below · '}
+                    <strong>Dates invented: 0</strong>. Nothing is saved until you confirm.
                   </p>
-                  {preview.ok && (
+                  {preview.status === 'error' && (
+                    <p role="alert" className="text-sm text-danger">
+                      {preview.error}
+                    </p>
+                  )}
+                  {preview.status === 'ok' && (
                     <table className="w-full text-left text-xs">
                       <thead>
                         <tr className="text-text-muted">
@@ -514,17 +673,20 @@ export function OnboardingPage() {
                             <td className="font-mono text-text-primary">{row.domain}</td>
                             <td className="font-mono text-text-primary">{row.renewalDate}</td>
                             <td className="font-mono text-text-primary">
-                              €{row.renewalCost.toFixed(2)}
+                              {money(row.renewalCost, row.renewalCurrency)}
                             </td>
                           </tr>
                         ))}
                       </tbody>
                     </table>
                   )}
-                  {preview.ok && preview.rows.length > 5 && (
+                  {preview.status === 'ok' && preview.rows.length > 5 && (
                     <p className="mt-1 text-xs text-text-muted">
                       …and {String(preview.rows.length - 5)} more
                     </p>
+                  )}
+                  {preview.status === 'ok' && preview.warnings.length > 0 && (
+                    <p className="mt-1 text-xs text-text-muted">{preview.warnings.join(' ')}</p>
                   )}
                 </div>
               )}
@@ -536,13 +698,10 @@ export function OnboardingPage() {
               )}
 
               {importResult === null ? (
-                <div className="flex justify-between pt-2">
-                  <Button variant="ghost" onClick={() => void goToStep('score')}>
-                    <ArrowLeft className="mr-2 h-4 w-4" /> Back
-                  </Button>
+                <div className="flex justify-end pt-2">
                   <Button
                     onClick={() => void handleImport()}
-                    disabled={importLoading || !importData.domains.trim()}
+                    disabled={importLoading || preview.status !== 'ok'}
                   >
                     {importLoading ? (
                       <Loader2 className="h-4 w-4 animate-spin" />
@@ -557,6 +716,7 @@ export function OnboardingPage() {
                 <div className="space-y-5">
                   <SavingsCallout
                     annualSavingsEur={importResult.summary.annualSavingsEur}
+                    byCurrency={importResult.summary.annualSavingsByCurrency}
                     droppedDomains={importResult.summary.drop}
                   />
                   <div className="grid grid-cols-3 gap-3">
@@ -579,15 +739,16 @@ export function OnboardingPage() {
                       </Card>
                     ))}
                   </div>
-                  {!IS_STORE_BUILD && outsidePlan > 0 && (
+                  {!IS_STORE_BUILD && leftOut + outsidePlan > 0 && (
                     <div className="rounded-lg border border-brand-500/40 bg-bg-elevated p-4 text-sm">
                       <p className="font-medium text-text-primary">
-                        {outsidePlan} of your {importResult.imported} domains are outside the free
-                        workspace.
+                        {leftOut > 0
+                          ? `${String(leftOut)} of your domains did not fit the free plan${importResult.overLimit?.limitValue != null ? ` (${String(importResult.overLimit.limitValue)} domains)` : ''} and were left out.`
+                          : `${String(outsidePlan)} of your ${String(importResult.imported)} domains are outside the free workspace.`}
                       </p>
                       <p className="mt-1 text-text-muted">
-                        The verdicts are real. Pro keeps the whole renewal clock and history in one
-                        place.
+                        The verdicts above are real. Pro tracks up to 500 domains, so the whole
+                        portfolio gets its renewal clock.
                       </p>
                       <Link
                         to="/billing"
@@ -609,16 +770,17 @@ export function OnboardingPage() {
                             ? 'not calculable'
                             : euro(verdict.expectedValue)}{' '}
                           · {verdict.verdict}
+                          {verdict.renewalCurrency !== undefined && (
+                            <> · renews at {money(verdict.renewalCost, verdict.renewalCurrency)}</>
+                          )}
                         </span>
                       </div>
                     ))}
                   </div>
                   <div className="flex justify-between pt-2">
-                    <Button variant="ghost" onClick={() => void goToStep('score')}>
-                      <ArrowLeft className="mr-2 h-4 w-4" /> Back
-                    </Button>
-                    <Button onClick={() => void goToStep('alerts')}>
-                      Next: Turn on alerts <ArrowRight className="ml-2 h-4 w-4" />
+                    <span />
+                    <Button onClick={() => void goToStep('score')}>
+                      Next: Try a score <ArrowRight className="ml-2 h-4 w-4" />
                     </Button>
                   </div>
                 </div>

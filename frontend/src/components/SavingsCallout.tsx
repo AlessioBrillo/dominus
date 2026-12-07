@@ -4,20 +4,32 @@ import { cn } from '@/lib/utils';
 
 interface SavingsCalloutProps {
   annualSavingsEur: number;
+  /** Per-currency totals; dollars are never added to euros. */
+  byCurrency?: Record<string, number> | undefined;
   droppedDomains: number;
   className?: string;
 }
 
 export function SavingsCallout({
   annualSavingsEur,
+  byCurrency,
   droppedDomains,
   className,
 }: SavingsCalloutProps) {
-  if (annualSavingsEur <= 0) {
+  const totals = Object.entries(
+    byCurrency !== undefined && Object.keys(byCurrency).length > 0
+      ? byCurrency
+      : { EUR: annualSavingsEur },
+  ).filter(([, amount]) => amount > 0);
+  if (totals.length === 0) {
     return null;
   }
-
-  const monthlySavings = annualSavingsEur / 12;
+  const format = (amount: number, currency: string): string =>
+    new Intl.NumberFormat(undefined, {
+      style: 'currency',
+      currency,
+      maximumFractionDigits: 0,
+    }).format(amount);
 
   return (
     <div
@@ -39,13 +51,13 @@ export function SavingsCallout({
           </p>
           <div className="mt-3 flex items-baseline gap-1">
             <span className="text-3xl font-bold text-success font-mono">
-              €{annualSavingsEur.toFixed(0)}
+              {totals.map(([currency, amount]) => format(amount, currency)).join(' + ')}
             </span>
             <span className="text-text-muted text-sm">/ year</span>
           </div>
           <p className="text-xs text-text-muted mt-1">
             Potential only: it becomes a realised saving when the domain lapses before its renewal
-            date (~€{monthlySavings.toFixed(0)}/month at this cost).
+            date. Amounts are in the currency your registrar bills; nothing is converted.
           </p>
         </div>
       </div>

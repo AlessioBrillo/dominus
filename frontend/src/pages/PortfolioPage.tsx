@@ -29,6 +29,8 @@ import {
 } from '@/api/portfolio';
 import { isValidIsoCalendarDate } from '@/lib/portfolio-import';
 import { Button } from '@/components/ui/button';
+import { downloadCsv, portfolioToCsv } from '@/lib/export-csv';
+import { money } from '@/lib/money';
 import { CarryCostCard } from '@/components/CarryCostCard';
 import { RenewalSavingsCard } from '@/components/RenewalSavingsCard';
 import { Card, CardContent, CardHeader } from '@/components/ui/card';
@@ -247,7 +249,9 @@ function ImportPanel({ onClose }: { onClose: () => void }) {
               <option value="godaddy">GoDaddy</option>
               <option value="namecheap">Namecheap</option>
               <option value="cloudflare">Cloudflare</option>
-              <option value="canonical">Other (domain,date,cost)</option>
+              <option value="dynadot">Dynadot</option>
+              <option value="porkbun">Porkbun</option>
+              <option value="canonical">Other / detect (domain,date,cost)</option>
             </select>
           </div>
           <div className="flex flex-col gap-1 text-xs text-text-muted">
@@ -262,6 +266,16 @@ function ImportPanel({ onClose }: { onClose: () => void }) {
             />
           </div>
         </div>
+        <input
+          type="file"
+          accept=".csv,.txt,text/csv,text/plain"
+          aria-label="Upload a registrar CSV file"
+          onChange={(event) => {
+            const file = event.target.files?.[0];
+            if (file !== undefined && file.size <= 2_000_000) void file.text().then(setCsv);
+          }}
+          className="block w-full text-xs text-text-muted"
+        />
         <textarea
           aria-label="Portfolio import CSV"
           rows={5}
@@ -297,7 +311,7 @@ function ImportPanel({ onClose }: { onClose: () => void }) {
                   <tr key={row.domain}>
                     <td>{row.domain}</td>
                     <td>{row.renewalDate}</td>
-                    <td>{row.renewalCost}</td>
+                    <td>{money(row.renewalCost, row.renewalCurrency)}</td>
                     <td>{row.registrar ?? 'manual'}</td>
                   </tr>
                 ))}
@@ -601,6 +615,14 @@ export function PortfolioPage() {
           <Button
             variant="outline"
             size="sm"
+            onClick={() => downloadCsv('dominus-portfolio.csv', portfolioToCsv(portfolio))}
+            disabled={portfolio.length === 0}
+          >
+            Export CSV
+          </Button>
+          <Button
+            variant="outline"
+            size="sm"
             onClick={() => rescore.mutate()}
             disabled={rescore.isPending}
           >
@@ -790,7 +812,10 @@ export function PortfolioPage() {
                                 Acquired: {new Date(row.original.acquiredAt).toLocaleDateString()}
                               </p>
                               <p className="text-text-secondary">
-                                Renewal cost: €{row.original.renewalCost?.toFixed(2) ?? '—'}
+                                Renewal cost:{' '}
+                                {row.original.renewalCost != null
+                                  ? money(row.original.renewalCost, row.original.renewalCurrency)
+                                  : '—'}
                                 /yr
                               </p>
                             </div>

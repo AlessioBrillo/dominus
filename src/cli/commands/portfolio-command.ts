@@ -6,6 +6,12 @@ import type { RenewalAlertEngine } from '../../portfolio/renewal-alert-engine.js
 import type { RenewalAlertRepository } from '../../db/repositories/renewal-alert-repository.js';
 import type { JobQueueService } from '../../app/job-queue-service.js';
 import { GateVerdict } from '../../trademark/trademark-gate.js';
+import { readFileSync } from 'node:fs';
+import {
+  parseRegistrarImport,
+  type DateFormat,
+  type RegistrarImportKind,
+} from '../../portfolio/registrar-import.js';
 
 export interface PortfolioCommandDeps {
   manager: PortfolioManager;
@@ -34,6 +40,94 @@ export function registerPortfolioCommand(program: Command, deps: PortfolioComman
         );
       }
     });
+
+  portfolio
+    .command('import')
+    .description(
+      'Import a registrar CSV export (dry-run by default; --apply writes). Same parser as the web import.',
+    )
+    .argument('<file>', 'CSV file exported from your registrar')
+    .option(
+      '--registrar <name>',
+      'godaddy|namecheap|cloudflare|dynadot|porkbun|canonical',
+      'canonical',
+    )
+    .option(
+      '--default-cost <n>',
+      'Annual renewal cost for rows without a price',
+      (v) => Number(v),
+      12,
+    )
+    .option('--currency <code>', 'Currency of prices without a symbol', 'EUR')
+    .option('--date-format <fmt>', 'mdy or dmy, for dates like 04/10/2027')
+    .option('--apply', 'Write the rows to the portfolio', false)
+    .action(
+      async (
+        file: string,
+        options: {
+          registrar: string;
+          defaultCost: number;
+          currency: string;
+          dateFormat?: string;
+          apply: boolean;
+        },
+      ) => {
+        const result = parseRegistrarImport(
+          readFileSync(file, 'utf8'),
+          options.registrar as RegistrarImportKind,
+          options.defaultCost,
+          {
+            dateFormat: options.dateFormat as DateFormat | undefined,
+            defaultCurrency: options.currency,
+          },
+        );
+        for (const warning of result.warnings)
+          process.stderr.write(`warning: ${warning}
+`);
+        if (!result.ok) {
+          process.stderr.write(`Error: ${result.error ?? 'could not read the file'}
+`);
+          process.exit(1);
+          return;
+        }
+        for (const row of result.rows) {
+          process.stdout.write(
+            `  ${row.domain.padEnd(32)} renews ${row.renewalDate}  ${row.renewalCost} ${row.renewalCurrency}
+`,
+          );
+        }
+        if (!options.apply) {
+          process.stdout.write(`
+${String(result.rows.length)} domains parsed (dry run). Re-run with --apply to import.
+`);
+          return;
+        }
+        const addedAt = new Date().toISOString();
+        let imported = 0;
+        for (const row of result.rows) {
+          try {
+            await manager.add({
+              domain: row.domain,
+              tld: '.' + (row.domain.split('.').pop() ?? 'com'),
+              acquiredAt: addedAt,
+              renewalDate: row.renewalDate,
+              acquisitionCost: 0,
+              renewalCost: row.renewalCost,
+              renewalCurrency: row.renewalCurrency,
+              registrar: row.registrar,
+            });
+            imported++;
+          } catch (err) {
+            process.stderr
+              .write(`  ${row.domain}: ${err instanceof Error ? err.message : String(err)}
+`);
+          }
+        }
+        process.stdout.write(`
+Imported ${String(imported)} of ${String(result.rows.length)} domains.
+`);
+      },
+    );
 
   portfolio
     .command('verdicts')

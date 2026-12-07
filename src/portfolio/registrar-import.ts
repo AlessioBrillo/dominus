@@ -16,11 +16,78 @@ export interface NormalisedImportRow {
   domain: string;
   renewalDate: string;
   renewalCost: number;
+  /** ISO 4217 code the registrar billed in. Nothing is converted. */
+  renewalCurrency: string;
   registrar: string;
+}
+
+/** Order of the two numbers in an ambiguous `NN/NN/YYYY` date. */
+export type DateFormat = 'mdy' | 'dmy';
+
+export interface RegistrarImportOptions {
+  /** Required to read `04/10/2027`; never guessed (a wrong date drops a domain). */
+  dateFormat?: DateFormat | undefined;
+  /** Currency of a cost cell that carries no symbol or code. */
+  defaultCurrency?: string | undefined;
+}
+
+const CURRENCY_SYMBOLS: Record<string, string> = { $: 'USD', '€': 'EUR', '£': 'GBP' };
+const CURRENCY_CODES = new Set(['USD', 'EUR', 'GBP', 'CAD', 'AUD', 'CHF', 'SEK', 'NOK', 'DKK']);
+
+/**
+ * A money cell as registrars export it: `$18.00`, `€18,00`, `18.00 EUR`,
+ * `USD 18`, `1,234.50`. The currency is read, never converted.
+ */
+export function parseMoney(
+  raw: string,
+  fallbackCurrency = 'EUR',
+): { amount: number; currency: string } | undefined {
+  const text = raw.trim();
+  if (text === '') return undefined;
+  let currency = fallbackCurrency.toUpperCase();
+  for (const [symbol, code] of Object.entries(CURRENCY_SYMBOLS)) {
+    if (text.includes(symbol)) currency = code;
+  }
+  const code = /[A-Za-z]{3}/u.exec(text)?.[0]?.toUpperCase();
+  if (code !== undefined && CURRENCY_CODES.has(code)) currency = code;
+
+  const cleaned = text.replace(/[^\d.,-]/gu, '');
+  if (cleaned === '') return undefined;
+  const lastComma = cleaned.lastIndexOf(',');
+  const lastDot = cleaned.lastIndexOf('.');
+  let numeric = cleaned;
+  if (lastComma > -1 && lastDot > -1) {
+    // The rightmost separator is the decimal mark; the other is grouping.
+    numeric =
+      lastComma > lastDot
+        ? cleaned.replace(/\./gu, '').replace(',', '.')
+        : cleaned.replace(/,/gu, '');
+  } else if (lastComma > -1) {
+    numeric = cleaned.replace(',', '.');
+  }
+  const amount = Number(numeric);
+  return Number.isFinite(amount) && amount >= 0 ? { amount, currency } : undefined;
+}
+
+/**
+ * Registrar detection from header cues that are specific to one export.
+ * GoDaddy-style and Porkbun-style files share the same generic headers, so
+ * a file without a distinctive cue is labelled `canonical`, not guessed.
+ */
+export function detectRegistrar(headerCells: string[]): RegistrarImportKind {
+  const header = headerCells.map(normaliseHeader);
+  if (header.includes('expires on')) return 'cloudflare';
+  if (header.includes('auto renew') || header.includes('autorenew')) return 'godaddy';
+  if (header.includes('expires') && !header.some((cell) => cell.includes('expiration'))) {
+    return 'namecheap';
+  }
+  return 'canonical';
 }
 
 export interface RegistrarImportResult {
   ok: boolean;
+  /** The registrar the rows are attributed to (detected when the caller sent `canonical`). */
+  registrar?: RegistrarImportKind;
   rows: NormalisedImportRow[];
   warnings: string[];
   error?: string;
@@ -42,7 +109,26 @@ const DATE_HEADERS = new Set([
   'expiry',
 ]);
 
-const COST_HEADERS = new Set(['renewal cost', 'renewalcost', 'annual cost', 'cost']);
+const COST_HEADERS = new Set([
+  'renewal cost',
+  'renewalcost',
+  'annual cost',
+  'cost',
+  'renewal price',
+  'renew price',
+  'renewal fee',
+  'annual price',
+  'price',
+]);
+
+/** True for `04/10/2027`-style dates whose month/day order cannot be inferred. */
+export function isAmbiguousNumericDate(raw: string): boolean {
+  const match = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/u.exec(raw.trim());
+  if (match === null) return false;
+  const first = Number(match[1]);
+  const second = Number(match[2]);
+  return first <= 12 && second <= 12 && first !== second;
+}
 
 const MONTHS: Record<string, number> = {
   jan: 1,
@@ -104,7 +190,7 @@ function isCalendarDate(year: number, month: number, day: number): boolean {
  * rather than reinterpreted: a wrong renewal date is a dropped domain nobody
  * meant to drop.
  */
-export function parseRegistrarDate(raw: string): string | undefined {
+export function parseRegistrarDate(raw: string, dateFormat?: DateFormat): string | undefined {
   const value = raw.trim();
 
   const iso = /^(\d{4})-(\d{2})-(\d{2})$/u.exec(value);
@@ -115,13 +201,31 @@ export function parseRegistrarDate(raw: string): string | undefined {
     return isCalendarDate(year, month, day) ? `${iso[1]}-${iso[2]}-${iso[3]}` : undefined;
   }
 
-  const us = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/u.exec(value);
-  if (us !== null) {
-    const month = Number(us[1]);
-    const day = Number(us[2]);
-    const year = Number(us[3]);
+  const ymd = /^(\d{4})\/(\d{1,2})\/(\d{1,2})$/u.exec(value);
+  if (ymd !== null) {
+    const year = Number(ymd[1]);
+    const month = Number(ymd[2]);
+    const day = Number(ymd[3]);
     if (!isCalendarDate(year, month, day)) return undefined;
-    return `${us[3]}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+    return `${ymd[1]}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+  }
+
+  const numeric = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/u.exec(value);
+  if (numeric !== null) {
+    const first = Number(numeric[1]);
+    const second = Number(numeric[2]);
+    const year = Number(numeric[3]);
+    // 31/12/2027 and 12/31/2027 say which part is the month; 04/10/2027 does
+    // not, so it needs the declared format instead of a silent US reading.
+    let order: DateFormat | undefined = dateFormat;
+    if (first > 12 && second <= 12) order = 'dmy';
+    else if (second > 12 && first <= 12) order = 'mdy';
+    else if (first === second) order = 'mdy';
+    if (order === undefined) return undefined;
+    const month = order === 'mdy' ? first : second;
+    const day = order === 'mdy' ? second : first;
+    if (!isCalendarDate(year, month, day)) return undefined;
+    return `${numeric[3]}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
   }
 
   const named = /^(\d{1,2})-([A-Za-z]{3})-(\d{4})$/u.exec(value);
@@ -155,6 +259,7 @@ export function parseRegistrarImport(
   csv: string,
   registrar: RegistrarImportKind,
   defaultRenewalCost: number,
+  options: RegistrarImportOptions = {},
 ): RegistrarImportResult {
   const warnings: string[] = [];
   if (!Number.isFinite(defaultRenewalCost) || defaultRenewalCost < 0) {
@@ -186,6 +291,8 @@ export function parseRegistrarImport(
     );
   }
 
+  const effectiveRegistrar: RegistrarImportKind =
+    registrar === 'canonical' && hasHeader ? detectRegistrar(first) : registrar;
   const body = hasHeader ? lines.slice(1) : lines;
   const rows: NormalisedImportRow[] = [];
   const seen = new Set<string>();
@@ -209,23 +316,29 @@ export function parseRegistrarImport(
       };
     }
 
-    const renewalDate = parseRegistrarDate(rawDate);
+    const renewalDate = parseRegistrarDate(rawDate, options.dateFormat);
     if (renewalDate === undefined) {
       return {
         ok: false,
         rows: [],
         warnings,
-        error: `Line ${lineNumber} (${domain}): '${rawDate}' is not a renewal date in a supported format. Copy the date from your registrar.`,
+        error: isAmbiguousNumericDate(rawDate)
+          ? `Line ${lineNumber} (${domain}): '${rawDate}' could be month/day or day/month. Choose the date format of your export (MM/DD/YYYY or DD/MM/YYYY); we never guess.`
+          : `Line ${lineNumber} (${domain}): '${rawDate}' is not a renewal date in a supported format. Copy the date from your registrar.`,
       };
     }
 
-    const explicitCost = rawCost.trim() === '' ? defaultRenewalCost : Number(rawCost);
-    if (!Number.isFinite(explicitCost) || explicitCost < 0) {
+    const fallbackCurrency = options.defaultCurrency ?? 'EUR';
+    const money =
+      rawCost.trim() === ''
+        ? { amount: defaultRenewalCost, currency: fallbackCurrency.toUpperCase() }
+        : parseMoney(rawCost, fallbackCurrency);
+    if (money === undefined) {
       return {
         ok: false,
         rows: [],
         warnings,
-        error: `Line ${lineNumber} (${domain}): the renewal cost must be a non-negative number.`,
+        error: `Line ${lineNumber} (${domain}): the renewal cost '${rawCost}' is not an amount.`,
       };
     }
 
@@ -238,8 +351,9 @@ export function parseRegistrarImport(
     rows.push({
       domain,
       renewalDate,
-      renewalCost: explicitCost,
-      registrar: registrar === 'canonical' ? 'manual' : registrar,
+      renewalCost: money.amount,
+      renewalCurrency: money.currency,
+      registrar: effectiveRegistrar === 'canonical' ? 'manual' : effectiveRegistrar,
     });
   }
 
@@ -247,5 +361,5 @@ export function parseRegistrarImport(
     return { ok: false, rows: [], warnings, error: 'No domains with a renewal date were found.' };
   }
 
-  return { ok: true, rows, warnings };
+  return { ok: true, registrar: effectiveRegistrar, rows, warnings };
 }
