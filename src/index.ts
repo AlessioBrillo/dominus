@@ -1,4 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+import { createFeedbackRouter } from './api/routes/feedback.js';
+import { DEFAULT_DROP_VERDICT_CONFIG } from './portfolio/drop-verdict-engine.js';
 import express from 'express';
 import cors from 'cors';
 import rateLimit from 'express-rate-limit';
@@ -390,6 +392,11 @@ async function main(): Promise<void> {
       ...publicAppUrlOption(config),
       domainSiteRepo: deps.domainSiteRepo,
       legalContent,
+      dropVerdictConfig: {
+        ...DEFAULT_DROP_VERDICT_CONFIG,
+        scoreThreshold: config.DROP_SCORE_THRESHOLD,
+        renewalHorizonDays: config.DROP_RENEWAL_HORIZON_DAYS,
+      },
       waitlistService: new WaitlistService(
         new WaitlistSignupRepository(deps.writeProvider),
         createMailer(config),
@@ -611,6 +618,7 @@ async function main(): Promise<void> {
     ),
   );
   protectedRouter.use('/providers', createProvidersRouter(deps.config));
+  protectedRouter.use('/feedback', createFeedbackRouter(deps.eventRepo));
   protectedRouter.use(
     '/outcomes',
     createOutcomesRouter(

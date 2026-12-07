@@ -14,7 +14,7 @@ flowchart TB
 
         subgraph App[Application Layer]
             AUTH[Auth Middleware<br/>JWT validation, tenant resolution]
-            API[REST API<br/>Express 5, 37 route modules]
+            API[REST API<br/>Express 5, 38 route modules]
             WORKER[Job Worker<br/>Async pipeline execution]
             SCHED[Scheduler<br/>Cron jobs, maintenance]
         end
@@ -105,13 +105,13 @@ flowchart LR
 
 ## Key Design Decisions
 
-| Decision | Rationale |
-|----------|-----------|
-| **Shared tables + RLS** | Simpler than schema-per-tenant; RLS provides defence-in-depth isolation |
+| Decision                     | Rationale                                                                                                                    |
+| ---------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| **Shared tables + RLS**      | Simpler than schema-per-tenant; RLS provides defence-in-depth isolation                                                      |
 | **Auth0/Clerk for identity** | Managed password hashing, OAuth, email verification, brute-force protection � reduces security surface for a solo maintainer |
-| **Stripe for billing** | Gold standard for SaaS billing; Customer Portal enables self-serve plan changes |
-| **SQLite for community** | Zero infrastructure cost, single-file portability, backward compatible with v0.3.x |
-| **Same codebase** | No feature branching, no enterprise fork, no dual-track maintenance |
+| **Stripe for billing**       | Gold standard for SaaS billing; Customer Portal enables self-serve plan changes                                              |
+| **SQLite for community**     | Zero infrastructure cost, single-file portability, backward compatible with v0.3.x                                           |
+| **Same codebase**            | No feature branching, no enterprise fork, no dual-track maintenance                                                          |
 
 See [ADR-0027](../adr/0027-saas-architecture-multi-tenant.md) for the full
 architecture rationale.

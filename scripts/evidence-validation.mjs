@@ -50,7 +50,10 @@ if (args.includes('--help') || args.includes('-h')) {
 }
 
 const evidenceIndex = args.indexOf('--evidence');
-if (evidenceIndex >= 0 && (args[evidenceIndex + 1] === undefined || args[evidenceIndex + 1].startsWith('--'))) {
+if (
+  evidenceIndex >= 0 &&
+  (args[evidenceIndex + 1] === undefined || args[evidenceIndex + 1].startsWith('--'))
+) {
   console.error('evidence-validation: --evidence needs a directory');
   process.exit(2);
 }
@@ -72,9 +75,7 @@ const adminApiToken = process.env.ADMIN_API_TOKEN?.trim();
 
 function overviewEndpoint(url) {
   const trimmed = url.replace(/\/+$/, '');
-  return trimmed.endsWith('/api/v1/admin/overview')
-    ? trimmed
-    : `${trimmed}/api/v1/admin/overview`;
+  return trimmed.endsWith('/api/v1/admin/overview') ? trimmed : `${trimmed}/api/v1/admin/overview`;
 }
 
 async function readApi() {
@@ -140,7 +141,9 @@ async function readSqlite() {
       .all();
     return { kind: 'sqlite', databasePath: displayPath, events: rows, outcomes, entries };
   } catch (err) {
-    fail(`the database ${displayPath} has no readable events table (${err?.message ?? 'unknown error'})`);
+    fail(
+      `the database ${displayPath} has no readable events table (${err?.message ?? 'unknown error'})`,
+    );
   } finally {
     db.close();
   }
@@ -164,13 +167,9 @@ const EVENT_TYPES = {
   verified: ['verified', 'email_verified', 'verification_completed'],
   firstScore: ['first_score', 'first_score_recorded'],
   portfolioImport: ['portfolio_import', 'portfolio_imported', 'import_completed'],
-  decision: [
-    'first_keep_drop',
-    'keep_drop_decision',
-    'verdict_recorded',
-    'decision_recorded',
-  ],
+  decision: ['first_keep_drop', 'keep_drop_decision', 'verdict_recorded', 'decision_recorded'],
   digest: ['monthly_digest', 'renewal_digest', 'digest_sent'],
+  feedback: ['feedback'],
   saving: ['renewal_saving', 'saving_realised', 'realised_saving', 'outcome_recorded'],
   disagreement: ['disagreement', 'disagreement_recorded', 'engine_disagreement'],
 };
@@ -218,7 +217,11 @@ function prop(obj, keys) {
 
 const fromPayload = source.kind === 'api' ? source.payload : null;
 const rawEvents =
-  source.kind === 'api' ? (Array.isArray(fromPayload.events) ? fromPayload.events : []) : source.events;
+  source.kind === 'api'
+    ? Array.isArray(fromPayload.events)
+      ? fromPayload.events
+      : []
+    : source.events;
 
 const events = rawEvents
   .filter((row) => row !== null && typeof row === 'object')
@@ -239,7 +242,9 @@ function matches(event, key) {
 
 function subjectsFor(key) {
   return new Set(
-    events.filter((event) => matches(event, key) && event.subject !== null).map((event) => event.subject),
+    events
+      .filter((event) => matches(event, key) && event.subject !== null)
+      .map((event) => event.subject),
   );
 }
 
@@ -336,7 +341,8 @@ for (const event of events.filter((candidate) => matches(candidate, 'disagreemen
   disagreementObservations++;
 }
 
-const disagreementRate = decisionSubjects.size > 0 ? disagreementSubjects.size / decisionSubjects.size : null;
+const disagreementRate =
+  decisionSubjects.size > 0 ? disagreementSubjects.size / decisionSubjects.size : null;
 
 /** Explicit duration props first; otherwise elapsed time from first milestone. */
 const durationsMs = [];
@@ -355,11 +361,14 @@ if (durationsMs.length === 0) {
   const starts = new Map();
   for (const event of events.filter(
     (candidate) =>
-      matches(candidate, 'signup') || matches(candidate, 'verified') || matches(candidate, 'firstScore'),
+      matches(candidate, 'signup') ||
+      matches(candidate, 'verified') ||
+      matches(candidate, 'firstScore'),
   )) {
     if (event.subject === null || event.createdAt === null) continue;
     const current = starts.get(event.subject);
-    if (current === undefined || event.createdAt < current) starts.set(event.subject, event.createdAt);
+    if (current === undefined || event.createdAt < current)
+      starts.set(event.subject, event.createdAt);
   }
   for (const event of decisionEvents) {
     const start = starts.get(event.subject);
@@ -429,13 +438,20 @@ function realisedSavingsFromSqlite(source) {
       const cycle = `${domain}|${entry.renewal_date}`;
       if (counted.has(cycle)) continue;
       const recorded = Number(outcome.total_renewal_cost_eur ?? 0);
-      const amount = Math.max(0, Number.isFinite(recorded) && recorded > 0 ? recorded : Number(entry.renewal_cost ?? 0));
+      const amount = Math.max(
+        0,
+        Number.isFinite(recorded) && recorded > 0 ? recorded : Number(entry.renewal_cost ?? 0),
+      );
       if (!(amount > 0)) continue;
       counted.add(cycle);
       total += amount;
     }
   }
-  return { amount: Number(total.toFixed(2)), count: counted.size, subjects: [...counted].map((key) => key.split('|')[0]) };
+  return {
+    amount: Number(total.toFixed(2)),
+    count: counted.size,
+    subjects: [...counted].map((key) => key.split('|')[0]),
+  };
 }
 
 if (source.kind === 'sqlite') {
@@ -530,6 +546,7 @@ const payload = {
     disagreementObservations,
     medianTimeToDecisionMs,
     digestsSent: countFor('digest'),
+    feedbackMessages: countFor('feedback'),
   },
   realisedSavingsEur,
   partnersWithRealisedSavings: savingSubjects.size,
@@ -581,6 +598,7 @@ const markdown = [
   `| Disagreement rate | ${percent(payload.decisions.disagreementRate)} |`,
   `| Median time to decision | ${days(medianTimeToDecisionMs)} |`,
   `| Monthly digests sent | ${payload.decisions.digestsSent} |`,
+  `| Feedback messages | ${payload.decisions.feedbackMessages} |`,
   `| Realised renewal saving | €${realisedSavingsEur.toFixed(2)} |`,
   `| Partners with a realised saving | ${savingSubjects.size} |`,
   '',

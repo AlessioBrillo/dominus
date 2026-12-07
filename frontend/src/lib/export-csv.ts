@@ -27,9 +27,9 @@ export function portfolioToCsv(entries: readonly PortfolioEntry[]): string {
   return [header.join(','), ...rows].join('\n') + '\n';
 }
 
-/** Offer the CSV as a file download (no server round trip: it is the user's own data). */
-export function downloadCsv(filename: string, csv: string): void {
-  const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
+/** Offer the text as a file download (no server round trip: it is the user's own data). */
+export function downloadCsv(filename: string, csv: string, type = 'text/csv'): void {
+  const url = URL.createObjectURL(new Blob([csv], { type: `${type};charset=utf-8` }));
   const link = document.createElement('a');
   link.href = url;
   link.download = filename;

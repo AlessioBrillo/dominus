@@ -4,6 +4,11 @@ All notable changes to this project will be documented in this file. See [standa
 
 ### Unreleased
 
+- **first value:** an anonymous keep/drop check (`POST /public/renewal-check`,
+  nothing stored) with a sample list on the landing page and in onboarding, and
+  a one-name score box; renewal review reads as cards on a phone; renewals
+  export to a calendar file; hosted workspaces are told when the domain
+  allowance is full; in-app feedback is stored for the validation evidence.
 - **free hosted instance:** `CLOUD_FREE_SIGNUP_ENABLED=true` opens free
   workspaces while checkout stays closed, with matching legal documents; the
   Pro price is shown as planned. The verification link opens a session and

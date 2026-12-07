@@ -1,4 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+import { PlanLimitBanner } from '@/components/PlanLimitBanner';
+import { portfolioToIcs } from '@/lib/export-ics';
 import { Fragment, useCallback, useMemo, useState } from 'react';
 import {
   useReactTable,
@@ -596,6 +598,7 @@ export function PortfolioPage() {
 
   return (
     <div className="space-y-6">
+      <PlanLimitBanner />
       <div className="flex items-center justify-between flex-wrap gap-3">
         <h2 className="text-2xl font-bold text-text-primary">Portfolio</h2>
         <div className="flex items-center gap-2">
@@ -619,6 +622,16 @@ export function PortfolioPage() {
             disabled={portfolio.length === 0}
           >
             Export CSV
+          </Button>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() =>
+              downloadCsv('dominus-renewals.ics', portfolioToIcs(portfolio), 'text/calendar')
+            }
+            disabled={portfolio.length === 0}
+          >
+            Add renewals to calendar
           </Button>
           <Button
             variant="outline"

@@ -31,7 +31,7 @@ flowchart LR
 
     subgraph API[REST API]
         API["api/index.ts<br/>Express Router"]
-        ROUTES["api/routes/<br/>37 route modules"]
+        ROUTES["api/routes/<br/>38 route modules"]
         PUB["api/public-router.ts<br/>Public scoring pages<br/>SSR + OG tags"]
         VIEWS["api/views/<br/>SSR HTML templates"]
     end
@@ -125,11 +125,11 @@ flowchart LR
 
 ## Layer Rules
 
-| Layer | Can Depend On | Cannot Depend On |
-|-------|---------------|------------------|
-| Core logic (`pipeline/`, `scoring/`, `trademark/`, `portfolio/`) | `types/`, `utils/`, `providers/` (via interfaces) | `api/`, `cli/`, `jobs/` |
-| Providers (`providers/`) | `types/`, `utils/` | Core logic, `api/`, `cli/` |
-| API (`api/`) | Core logic, `providers/`, `types/` | `cli/` |
-| Jobs (`jobs/`) | Core logic, `providers/`, `types/` | `api/`, `cli/` |
-| CLI (`cli/`) | Core logic, `types/` | `api/` |
-| Database (`db/`) | `types/` | Core logic, `api/`, `cli/`, `providers/` |
+| Layer                                                            | Can Depend On                                     | Cannot Depend On                         |
+| ---------------------------------------------------------------- | ------------------------------------------------- | ---------------------------------------- |
+| Core logic (`pipeline/`, `scoring/`, `trademark/`, `portfolio/`) | `types/`, `utils/`, `providers/` (via interfaces) | `api/`, `cli/`, `jobs/`                  |
+| Providers (`providers/`)                                         | `types/`, `utils/`                                | Core logic, `api/`, `cli/`               |
+| API (`api/`)                                                     | Core logic, `providers/`, `types/`                | `cli/`                                   |
+| Jobs (`jobs/`)                                                   | Core logic, `providers/`, `types/`                | `api/`, `cli/`                           |
+| CLI (`cli/`)                                                     | Core logic, `types/`                              | `api/`                                   |
+| Database (`db/`)                                                 | `types/`                                          | Core logic, `api/`, `cli/`, `providers/` |

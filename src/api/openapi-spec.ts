@@ -375,6 +375,28 @@ The \`/public\` and \`/api/health\` endpoints are unauthenticated.`,
         },
       },
     },
+    '/api/v1/feedback': {
+      post: {
+        tags: ['System'],
+        summary: 'Send in-app feedback',
+        requestBody: {
+          required: true,
+          content: {
+            'application/json': {
+              schema: {
+                type: 'object',
+                properties: { message: { type: 'string' }, page: { type: 'string' } },
+                required: ['message', 'page'],
+              },
+            },
+          },
+        },
+        responses: {
+          '201': { description: 'Stored' },
+          '400': { $ref: '#/components/responses/ValidationError' },
+        },
+      },
+    },
     '/api/v1/outcomes': {
       get: {
         tags: ['Portfolio'],
@@ -1238,6 +1260,42 @@ The \`/public\` and \`/api/health\` endpoints are unauthenticated.`,
         parameters: [{ name: 'domain', in: 'path', required: true, schema: { type: 'string' } }],
         responses: {
           '200': { description: 'Score result (JSON or HTML)' },
+          '400': { $ref: '#/components/responses/ValidationError' },
+        },
+      },
+    },
+    '/public/renewal-check': {
+      post: {
+        tags: ['Public'],
+        summary: 'Keep/drop/reprice on a pasted list of up to 10 domains, nothing stored',
+        requestBody: {
+          required: true,
+          content: {
+            'application/json': {
+              schema: {
+                type: 'object',
+                properties: {
+                  rows: {
+                    type: 'array',
+                    maxItems: 10,
+                    items: {
+                      type: 'object',
+                      properties: {
+                        domain: { type: 'string' },
+                        renewalCost: { type: 'number' },
+                        renewalDate: { type: 'string', format: 'date' },
+                      },
+                      required: ['domain', 'renewalCost'],
+                    },
+                  },
+                },
+                required: ['rows'],
+              },
+            },
+          },
+        },
+        responses: {
+          '200': { description: 'Verdicts and projected saving' },
           '400': { $ref: '#/components/responses/ValidationError' },
         },
       },

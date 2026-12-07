@@ -51,10 +51,10 @@ flowchart TB
 
 ## Stage Details
 
-| Stage | Provider | Key Logic |
-|-------|----------|-----------|
-| 1. Candidate Generation | — | Keyword combos, brandable patterns, closeout CSV parser |
-| 2. DNS Pre-filter | `UnboundResolver` (+ `NodeDnsFallback`) | Validating recursive resolver; Node.js DNS is the fallback for non-Available verdicts only |
-| 3. RDAP Confirmation | `PublicRdapProvider` + `FailoverRdapProvider` | RDAP lookup → available + not premium |
-| 4. Scoring Engine | `ManualKeywordProvider`, `ManualCompsProvider` | 4 signals → weighted aggregate → expected value |
-| 5. Trademark Gate | `UsptoCasesProvider` + `EuipoProvider` | Fuzzy token matching + exact match; any hit = blocked. A source that cannot fully enumerate its register yields Unverified, never Clear |
+| Stage                   | Provider                                       | Key Logic                                                                                                                               |
+| ----------------------- | ---------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| 1. Candidate Generation | —                                              | Keyword combos, brandable patterns, closeout CSV parser                                                                                 |
+| 2. DNS Pre-filter       | `UnboundResolver` (+ `NodeDnsFallback`)        | Validating recursive resolver; Node.js DNS is the fallback for non-Available verdicts only                                              |
+| 3. RDAP Confirmation    | `PublicRdapProvider` + `FailoverRdapProvider`  | RDAP lookup → available + not premium                                                                                                   |
+| 4. Scoring Engine       | `ManualKeywordProvider`, `ManualCompsProvider` | 4 signals → weighted aggregate → expected value                                                                                         |
+| 5. Trademark Gate       | `UsptoCasesProvider` + `EuipoProvider`         | Fuzzy token matching + exact match; any hit = blocked. A source that cannot fully enumerate its register yields Unverified, never Clear |

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+import { PlanLimitBanner } from '@/components/PlanLimitBanner';
 import { useState } from 'react';
 import { usePortfolioList, useUpdateVerdict } from '@/hooks/usePortfolio';
 import { RenewalSavingsCard } from '@/components/RenewalSavingsCard';
@@ -75,6 +76,7 @@ export function RenewalReviewPage() {
         title="Renewal review"
         subtitle="Decide what to keep, reprice or drop before the next renewal invoice."
       />
+      <PlanLimitBanner />
       <div className="grid gap-4 md:grid-cols-2">
         <RenewalSavingsCard />
         <Card data-testid="digest-info">
@@ -134,8 +136,11 @@ export function RenewalReviewPage() {
       ) : (
         <Card>
           <CardContent className="overflow-x-auto">
-            <table className="w-full text-left text-sm" data-testid="renewal-review-table">
-              <thead className="text-text-muted">
+            <table
+              className="block w-full text-left text-sm sm:table"
+              data-testid="renewal-review-table"
+            >
+              <thead className="hidden text-text-muted sm:table-header-group">
                 <tr>
                   <th className="py-2 font-medium">Domain</th>
                   <th className="py-2 font-medium">Renews in</th>
@@ -145,10 +150,15 @@ export function RenewalReviewPage() {
                   <th className="py-2 font-medium">Decision</th>
                 </tr>
               </thead>
-              <tbody>
+              <tbody className="block sm:table-row-group">
                 {soon.map(({ entry, days }) => (
-                  <tr key={entry.domain} className="border-t border-border">
-                    <td className="py-2 font-mono text-text-primary">{entry.domain}</td>
+                  <tr
+                    key={entry.domain}
+                    className="flex flex-wrap items-center gap-x-3 border-t border-border py-2 sm:table-row sm:py-0"
+                  >
+                    <td className="w-full break-all py-1 font-mono text-text-primary sm:w-auto sm:py-2">
+                      {entry.domain}
+                    </td>
                     <td className="py-2 text-text-secondary">{days} day(s)</td>
                     <td className="py-2 text-text-secondary">
                       {money(entry.renewalCost, entry.renewalCurrency)}
@@ -166,7 +176,7 @@ export function RenewalReviewPage() {
                         {entry.verdict}
                       </Badge>
                     </td>
-                    <td className="py-2">
+                    <td className="w-full py-2 sm:w-auto">
                       <div className="flex gap-1">
                         {(['keep', 'reprice', 'drop'] as const).map((verdict) => (
                           <Button

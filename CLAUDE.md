@@ -31,7 +31,7 @@ decisions (superseded by ADR-0026, ADR-0027 for the SaaS era).
 | **Backend**        | Node.js 22+, Express 5                                                                                |
 | **Database**       | SQLite (community) / PostgreSQL (cloud)                                                               |
 | **CLI**            | Commander (23 commands)                                                                               |
-| **API**            | Express REST (37 route modules)                                                                       |
+| **API**            | Express REST (38 route modules)                                                                       |
 | **Frontend**       | React 19 + Vite 8 + Tailwind CSS 4 + Recharts + TanStack Table                                        |
 | **Mobile**         | Mobile-first PWA (Phase A); Capacitor shell only after evidence (ADR-0114, ADR-0117)                  |
 | **Trademark**      | USPTO public API (no key) + EUIPO OAuth2                                                              |

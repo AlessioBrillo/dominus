@@ -1,4 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+import { z } from 'zod';
+import { runRenewalCheck } from '../portfolio/renewal-check.js';
+import {
+  DEFAULT_DROP_VERDICT_CONFIG,
+  type DropVerdictConfig,
+} from '../portfolio/drop-verdict-engine.js';
 import { Router } from 'express';
 import type { Request, Response, NextFunction, RequestHandler } from 'express';
 import rateLimit from 'express-rate-limit';
@@ -120,7 +126,22 @@ interface SitemapCacheEntry {
   expiresAt: number;
 }
 
+const renewalCheckSchema = z.object({
+  rows: z
+    .array(
+      z.object({
+        domain: z.string().refine(isValidDomain),
+        renewalCost: z.number().min(0).max(100000),
+        renewalDate: z.iso.date().optional(),
+      }),
+    )
+    .min(1)
+    .max(10),
+});
+
 export interface PublicRouterOptions {
+  /** Drop thresholds of this deployment, for the anonymous renewal check. */
+  dropVerdictConfig?: DropVerdictConfig;
   /**
    * Absolute base URL of the public site (e.g. 'https://dominus.app').
    * Used as the origin for canonical URLs, Open Graph metadata, JSON-LD,
@@ -634,6 +655,34 @@ export function createPublicRouter(
       }),
     );
   });
+
+  // Anonymous keep/drop on a pasted list. Nothing is stored.
+  router.post(
+    '/renewal-check',
+    postRateLimiter,
+    async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+      try {
+        const parsed = renewalCheckSchema.safeParse(req.body);
+        if (!parsed.success) {
+          res.status(400).json({
+            error: {
+              code: 'VALIDATION_ERROR',
+              message: 'Send 1 to 10 rows with a valid domain and a renewal cost',
+            },
+          });
+          return;
+        }
+        const result = await runRenewalCheck(
+          parsed.data.rows,
+          async (domain) => (await anonScoring.valuate(domain)).score.weightedScore,
+          options.dropVerdictConfig ?? DEFAULT_DROP_VERDICT_CONFIG,
+        );
+        res.json(result);
+      } catch (err: unknown) {
+        next(err);
+      }
+    },
+  );
 
   router.post(
     '/scores',

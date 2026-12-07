@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+import { RenewalDemo } from '@/components/RenewalDemo';
 import { Link } from 'react-router-dom';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
@@ -308,6 +309,13 @@ export function LandingPage() {
                 />
               </CardContent>
             </Card>
+          </div>
+        </section>
+
+        <section id="try" className="border-t border-border">
+          <div className="mx-auto max-w-3xl px-4 py-16">
+            <h2 className="mb-4 text-2xl font-bold text-text-primary">Try it without an account</h2>
+            <RenewalDemo />
           </div>
         </section>
 

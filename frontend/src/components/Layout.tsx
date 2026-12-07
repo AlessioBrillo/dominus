@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+import { FeedbackButton } from '@/components/FeedbackButton';
 import { useEffect, useState } from 'react';
 import { Outlet, NavLink, useLocation, useNavigate } from 'react-router-dom';
 import {
@@ -237,6 +238,7 @@ export function Layout() {
             </div>
           </details>
         </nav>
+        <FeedbackButton />
 
         <div className={cn('border-t border-border space-y-2', sidebarOpen ? 'p-4' : 'p-2')}>
           <button
@@ -372,6 +374,7 @@ export function Layout() {
                 </NavLink>
               ))}
             </nav>
+            <FeedbackButton />
             <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-border pt-3">
               <Button variant="ghost" size="sm" onClick={toggleTheme} className="text-text-muted">
                 {theme === 'dark' ? (

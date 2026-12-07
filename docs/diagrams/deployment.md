@@ -135,19 +135,19 @@ database node, and Caddy).
 
 ## Resource Requirements
 
-| Edition | CPU | RAM | Storage | Cost |
-|---------|-----|-----|---------|------|
-| Community (Docker, SQLite) | 0.5 core | 256 MB | 1 GB (SQLite + data files) | ~€0 (existing hardware) |
-| Cloud (Compose + PGSQL) | 1 core | 1 GB | 10 GB (PostgreSQL + backups) | ~€25-50/mo |
-| Enterprise (Terraform) | 2+ cores | 2+ GB | 40 GB+ NVMe + object storage | on contract |
+| Edition                    | CPU      | RAM    | Storage                      | Cost                    |
+| -------------------------- | -------- | ------ | ---------------------------- | ----------------------- |
+| Community (Docker, SQLite) | 0.5 core | 256 MB | 1 GB (SQLite + data files)   | ~€0 (existing hardware) |
+| Cloud (Compose + PGSQL)    | 1 core   | 1 GB   | 10 GB (PostgreSQL + backups) | ~€25-50/mo              |
+| Enterprise (Terraform)     | 2+ cores | 2+ GB  | 40 GB+ NVMe + object storage | on contract             |
 
 ## Port Mapping
 
 One HTTP port per deployment; there is no dedicated metrics port.
 
-| Port | Protocol | Purpose | Notes |
-|------|----------|---------|-------|
-| `PORT` (default 3000) | HTTP | REST API + dashboard | bound to `127.0.0.1` by default in compose; expose deliberately |
-| `PORT` (same) | HTTP | Prometheus metrics at `/api/v1/metrics/*` | optionally bearer-protected with `METRICS_TOKEN` |
-| 5300 | TCP/UDP | Unbound resolver | internal compose network only |
-| 9090 | HTTP | worker/scheduler healthcheck | loopback only, never exposed |
+| Port                  | Protocol | Purpose                                   | Notes                                                           |
+| --------------------- | -------- | ----------------------------------------- | --------------------------------------------------------------- |
+| `PORT` (default 3000) | HTTP     | REST API + dashboard                      | bound to `127.0.0.1` by default in compose; expose deliberately |
+| `PORT` (same)         | HTTP     | Prometheus metrics at `/api/v1/metrics/*` | optionally bearer-protected with `METRICS_TOKEN`                |
+| 5300                  | TCP/UDP  | Unbound resolver                          | internal compose network only                                   |
+| 9090                  | HTTP     | worker/scheduler healthcheck              | loopback only, never exposed                                    |

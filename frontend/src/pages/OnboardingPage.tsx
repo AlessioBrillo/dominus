@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+import { RenewalDemo } from '@/components/RenewalDemo';
 import { useCallback, useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
@@ -545,6 +546,15 @@ export function OnboardingPage() {
                   Paste your domains and their renewal dates for a real keep/drop/reprice decision.
                 </p>
               </div>
+
+              <details className="rounded-lg border border-border p-3">
+                <summary className="cursor-pointer text-sm text-text-secondary">
+                  No export at hand? See verdicts on a sample list first
+                </summary>
+                <div className="mt-3">
+                  <RenewalDemo />
+                </div>
+              </details>
 
               <div className="space-y-4">
                 <div>
