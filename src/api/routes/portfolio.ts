@@ -23,6 +23,10 @@ const portfolioInputSchema = z.object({
   renewalDate: z.string().min(1),
   acquisitionCost: z.number().nonnegative(),
   renewalCost: z.number().nonnegative(),
+  renewalCurrency: z
+    .string()
+    .regex(/^[A-Za-z]{3}$/)
+    .optional(),
   registrar: z.string().min(1).max(255),
   notes: z.string().optional(),
 });
@@ -62,6 +66,11 @@ const registrarImportPreviewSchema = z.object({
     .enum(['godaddy', 'namecheap', 'cloudflare', 'dynadot', 'porkbun', 'canonical'])
     .default('canonical'),
   defaultRenewalCost: z.number().nonnegative(),
+  dateFormat: z.enum(['mdy', 'dmy']).optional(),
+  defaultCurrency: z
+    .string()
+    .regex(/^[A-Za-z]{3}$/)
+    .optional(),
 });
 
 const outcomeInputSchema = z.object({
@@ -159,6 +168,7 @@ export function createPortfolioRouter(
             parsed.data.csv,
             parsed.data.registrar as RegistrarImportKind,
             parsed.data.defaultRenewalCost,
+            { dateFormat: parsed.data.dateFormat, defaultCurrency: parsed.data.defaultCurrency },
           ),
         );
       } catch (err: unknown) {

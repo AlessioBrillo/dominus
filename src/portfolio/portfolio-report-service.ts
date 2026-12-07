@@ -49,30 +49,33 @@ export class PortfolioReportService {
     }
 
     const totalAcquisitionCost = entries.reduce((s, e) => s + e.acquisitionCost, 0);
-    const totalAnnualRenewalCost = entries.reduce((s, e) => s + e.renewalCost, 0);
+    const totalAnnualRenewalCost = entries.reduce(
+      (s, e) => ((e.renewalCurrency ?? 'EUR') === 'EUR' ? s + e.renewalCost : s),
+      0,
+    );
     const scored = entries.filter((e) => e.currentScore !== undefined);
     const withListPrice = entries.filter((e) => e.suggestedListPrice !== undefined);
     const averageScore =
       scored.length > 0 ? scored.reduce((s, e) => s + (e.currentScore ?? 0), 0) / scored.length : 0;
 
-    const totalExpectedValue = scored.reduce(
-      (s, e) =>
-        s + ((e.currentScore ?? 0) / 100) * 500 * (1 + ((e.suggestedListPrice ?? 0) / 500) * 0.5),
-      0,
-    );
+    // ADR-0119: money only from evidence. A list price is persisted only when
+    // the score had a comparable-sales range, so a domain without one adds
+    // nothing here — there is no constant to stand in for it.
     const totalSuggestedListPrice = withListPrice.reduce(
       (s, e) => s + (e.suggestedListPrice ?? 0),
       0,
     );
+    const totalExpectedValue = totalSuggestedListPrice;
 
-    // Compute aggregate NPV across all scored domains
+    // Aggregate NPV only across domains whose value is evidence-backed.
     let aggregateNpv = 0;
     let aggregateProjectedAnnualReturn = 0;
     for (const e of scored) {
+      if (e.suggestedListPrice === undefined) continue;
       const normalisedScore = Math.min(1, Math.max(0, (e.currentScore ?? 0) / 100));
       const npvResult = computeNpv(
         {
-          expectedValue: e.suggestedListPrice ?? (e.currentScore ?? 0) * 5,
+          expectedValue: e.suggestedListPrice,
           confidence: normalisedScore,
           acquisitionCost: e.acquisitionCost,
           renewalCost: e.renewalCost,
@@ -255,11 +258,15 @@ export class PortfolioReportService {
       const roi = await this.domainRoi(entry.domain);
       if (roi) {
         // Compute NPV for holding domains
-        if (roi.status === 'holding' && entry.currentScore !== undefined) {
+        if (
+          roi.status === 'holding' &&
+          entry.currentScore !== undefined &&
+          entry.suggestedListPrice !== undefined
+        ) {
           const normalisedScore = Math.min(1, Math.max(0, entry.currentScore / 100));
           const npvResult = computeNpv(
             {
-              expectedValue: entry.suggestedListPrice ?? entry.currentScore * 5,
+              expectedValue: entry.suggestedListPrice,
               confidence: normalisedScore,
               acquisitionCost: entry.acquisitionCost,
               renewalCost: entry.renewalCost,

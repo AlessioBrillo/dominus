@@ -23,6 +23,9 @@ export function LoginForm({
   const [magicAvailable, setMagicAvailable] = useState(false);
   const [email, setEmail] = useState('');
   const [magicSent, setMagicSent] = useState(false);
+  // With a passwordless flow available it is the front door; the API key stays
+  // for the CLI and automation, one click away (not the first thing a person sees).
+  const [showKey, setShowKey] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -87,22 +90,26 @@ export function LoginForm({
           </CardHeader>
         )}
         <CardContent>
-          <form onSubmit={handleSubmit} className="space-y-4">
-            <Input
-              type="password"
-              placeholder="API Key"
-              aria-label="API key"
-              value={key}
-              onChange={(e) => setKey(e.target.value)}
-            />
+          <form onSubmit={handleSubmit} className="flex flex-col gap-4">
+            {(!magicAvailable || showKey) && (
+              <Input
+                type="password"
+                placeholder="API Key"
+                aria-label="API key"
+                value={key}
+                onChange={(e) => setKey(e.target.value)}
+              />
+            )}
             {error && (
               <p role="alert" className="text-xs text-danger">
                 {error}
               </p>
             )}
-            <Button type="submit" disabled={loading} className="w-full">
-              {loading ? 'Authenticating...' : 'Authenticate'}
-            </Button>
+            {(!magicAvailable || showKey) && (
+              <Button type="submit" disabled={loading} className="w-full">
+                {loading ? 'Authenticating...' : 'Authenticate'}
+              </Button>
+            )}
             {!ssoChecking && ssoAvailable && (
               <Button
                 type="button"
@@ -114,9 +121,9 @@ export function LoginForm({
               </Button>
             )}
             {magicAvailable && (
-              <div className="space-y-2 border-t border-border pt-4">
+              <div className="order-first space-y-2">
                 <p className="text-xs text-text-muted">
-                  Or sign in with the email of your workspace.
+                  Sign in with the email of your workspace: we send you a link.
                 </p>
                 <Input
                   type="email"
@@ -127,7 +134,7 @@ export function LoginForm({
                 />
                 <Button
                   type="button"
-                  variant="outline"
+                  variant={showKey ? 'outline' : 'default'}
                   className="w-full"
                   disabled={!email.trim() || magicSent}
                   onClick={async () => {
@@ -146,6 +153,15 @@ export function LoginForm({
                   <p role="status" className="text-xs text-text-muted">
                     If that address has a workspace, a sign-in link is on its way.
                   </p>
+                )}
+                {!showKey && (
+                  <button
+                    type="button"
+                    className="block w-full text-center text-xs text-text-muted underline hover:text-text-primary"
+                    onClick={() => setShowKey(true)}
+                  >
+                    Use an API key instead
+                  </button>
                 )}
               </div>
             )}

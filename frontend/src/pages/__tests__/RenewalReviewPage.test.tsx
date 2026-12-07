@@ -70,7 +70,7 @@ describe('RenewalReviewPage', () => {
 
     render(<RenewalReviewPage />, { wrapper: createWrapper() });
     const table = await screen.findByTestId('renewal-review-table');
-    await userEvent.click(within(table).getByRole('button', { name: 'drop' }));
+    await userEvent.click(within(table).getByRole('button', { name: /^drop /i }));
 
     const prompt = await screen.findByTestId('disagreement-reason');
     expect(mutate).not.toHaveBeenCalled();

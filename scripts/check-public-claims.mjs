@@ -64,8 +64,8 @@ const FILES = [
 /** Documentation files are the only place the withdrawal-waiver rule applies. */
 const DOCS = [LEGAL_SURFACE, LAUNCH_READINESS];
 
-const EDITION_LIMIT_MESSAGE =
-  'self-hosted Community edition has no such limit; those are Cloud Free-tier limits';
+const STALE_LIMIT_MESSAGE =
+  'stale Cloud Free limit: the enforced free tier is 50 candidates / 15 domains (ADR-0121, src/types/team.ts)';
 
 /**
  * Forbidden claims. `files` narrows a pattern to a subset of FILES; without
@@ -74,8 +74,7 @@ const EDITION_LIMIT_MESSAGE =
 const FORBIDDEN_PATTERNS = [
   {
     pattern: /keyword search volume\s*[×x]\s*CPC/i,
-    message:
-      'the free default is retail-sale counts, not Keyword Planner search volume and CPC',
+    message: 'the free default is retail-sale counts, not Keyword Planner search volume and CPC',
   },
   {
     pattern: /trademark clearance/i,
@@ -94,14 +93,19 @@ const FORBIDDEN_PATTERNS = [
     message: 'do not guarantee valuation outcomes',
   },
   {
-    pattern: /50 candidates scored per month/i,
+    pattern: /25 estimates per month/i,
     files: [LANDING_PAGE],
-    message: EDITION_LIMIT_MESSAGE,
+    message: STALE_LIMIT_MESSAGE,
   },
   {
-    pattern: /50 domains tracked/i,
+    pattern: /(?<!\d)5 domains tracked/i,
     files: [LANDING_PAGE],
-    message: EDITION_LIMIT_MESSAGE,
+    message: STALE_LIMIT_MESSAGE,
+  },
+  {
+    pattern: /14-day (?:Pro )?trial|Start Pro trial/i,
+    files: [LANDING_PAGE],
+    message: 'there is no trial: the free tier is the trial (ADR-0121)',
   },
   {
     pattern: /art\. 59\(1\)\(o\) consent/i,
@@ -155,9 +159,7 @@ for (const { pattern, files, message } of FORBIDDEN_PATTERNS) {
     const match = pattern.exec(source);
     if (!match) continue;
     const line = source.slice(0, match.index).split('\n').length;
-    failures.push(
-      `${relPath}:${line} ${message} (found "${match[0]}")`,
-    );
+    failures.push(`${relPath}:${line} ${message} (found "${match[0]}")`);
   }
 }
 

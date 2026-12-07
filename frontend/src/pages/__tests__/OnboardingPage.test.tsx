@@ -5,6 +5,7 @@ import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { importPortfolio, updateOnboardingState } from '@/api/onboarding';
 import { scoreDomain } from '@/api/score';
+import { previewPortfolioImport } from '@/api/portfolio';
 import { MemoryRouter } from 'react-router-dom';
 
 vi.mock('@/api/onboarding', () => ({
@@ -19,6 +20,32 @@ vi.mock('@/api/onboarding', () => ({
   }),
   importPortfolio: vi.fn().mockResolvedValue({ imported: 0, errors: [] }),
   updateOnboardingState: vi.fn().mockResolvedValue(undefined),
+}));
+
+// A faithful stand-in for the server parser: one row per line, "domain,date[,cost]".
+vi.mock('@/api/portfolio', () => ({
+  previewPortfolioImport: vi.fn(({ csv, defaultRenewalCost, defaultCurrency }) => {
+    const rows = [];
+    for (const line of csv.split(String.fromCharCode(10)).filter((l: string) => l.trim() !== '')) {
+      const [domain, date, cost] = line.split(',');
+      if (!date || !/^\d{4}-\d{2}-\d{2}$/.test(date.trim())) {
+        return Promise.resolve({
+          ok: false,
+          rows: [],
+          warnings: [],
+          error: domain + ': no valid renewal date (YYYY-MM-DD). We never guess one.',
+        });
+      }
+      rows.push({
+        domain: domain.trim().toLowerCase(),
+        renewalDate: date.trim(),
+        renewalCost: cost ? Number(cost) : defaultRenewalCost,
+        renewalCurrency: defaultCurrency ?? 'EUR',
+        registrar: 'manual',
+      });
+    }
+    return Promise.resolve({ ok: true, registrar: 'canonical', rows, warnings: [] });
+  }),
 }));
 
 vi.mock('@/api/score', () => ({
@@ -86,11 +113,14 @@ function renderWithProviders() {
   );
 }
 
-async function scoreFirstDomain(user: ReturnType<typeof userEvent.setup>) {
-  await user.type(await screen.findByLabelText(/domain to score/i), 'vintagecoffee.com');
-  await user.click(screen.getByRole('button', { name: /^score$/i }));
-  expect(await screen.findByText(/market: not available/i)).toBeInTheDocument();
-  await user.click(screen.getByRole('button', { name: /next: import portfolio/i }));
+async function typeCsv(user: ReturnType<typeof userEvent.setup>, csv: string) {
+  const box = await screen.findByLabelText(/registrar csv export/i);
+  await user.click(box);
+  await user.paste(csv);
+  // The preview comes from the server (debounced): wait until it is ready.
+  await waitFor(() =>
+    expect(screen.getByRole('button', { name: /analyze portfolio/i })).toBeEnabled(),
+  );
 }
 
 describe('OnboardingPage', () => {
@@ -98,14 +128,16 @@ describe('OnboardingPage', () => {
     vi.clearAllMocks();
   });
 
-  it('starts with the score step, not a welcome page', async () => {
+  it('starts with the portfolio import, not a score or a welcome page', async () => {
     renderWithProviders();
-    expect(await screen.findByRole('heading', { name: /score a domain/i })).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /skip setup/i })).not.toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /next: import portfolio/i })).toBeDisabled();
+    expect(
+      await screen.findByRole('heading', { name: /import your portfolio/i }),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /skip for now/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /analyze portfolio/i })).toBeDisabled();
   });
 
-  it('shows the three mandatory activation steps', async () => {
+  it('shows the three activation steps, import first', async () => {
     renderWithProviders();
     await waitFor(() => {
       const indicators = screen.getAllByText(/Score a domain|Import portfolio|Turn on alerts/);
@@ -113,44 +145,49 @@ describe('OnboardingPage', () => {
     });
   });
 
-  it('scores a real domain with its evidence state before continuing', async () => {
+  it('can be skipped and resumes later: it records the skip and leaves', async () => {
     const user = userEvent.setup();
     renderWithProviders();
-    await scoreFirstDomain(user);
-    expect(
-      await screen.findByRole('heading', { name: /import your portfolio/i }),
-    ).toBeInTheDocument();
-    expect(scoreDomain).toHaveBeenCalledWith('vintagecoffee.com');
+    await user.click(await screen.findByRole('button', { name: /skip for now/i }));
+    await waitFor(() =>
+      expect(updateOnboardingState).toHaveBeenLastCalledWith(
+        'complete',
+        expect.objectContaining({ skipped: true }),
+      ),
+    );
   });
 
-  it('accepts sample data as a first score fallback', async () => {
-    const user = userEvent.setup();
-    renderWithProviders();
-    await user.click(await screen.findByRole('button', { name: /use sample data instead/i }));
-    expect(await screen.findByText('example.com')).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: /next: import portfolio/i }));
-    expect(
-      await screen.findByRole('heading', { name: /import your portfolio/i }),
-    ).toBeInTheDocument();
-  });
-
-  it('reports how many imported domains fall outside the free plan', async () => {
+  it('scores a real domain after the import, with its evidence state', async () => {
     vi.mocked(importPortfolio).mockResolvedValueOnce({
-      imported: 12,
+      imported: 1,
       verdicts: [],
-      summary: { keep: 6, drop: 3, reprice: 3, annualSavingsEur: 120 },
+      summary: { keep: 1, drop: 0, reprice: 0, annualSavingsEur: 0 },
     });
     const user = userEvent.setup();
     renderWithProviders();
-    await scoreFirstDomain(user);
-    await user.type(
-      await screen.findByLabelText(/registrar csv export/i),
-      'a.com,2027-04-10,18\nb.com,2027-06-01',
-    );
+    await typeCsv(user, 'a.com,2027-04-10,18');
+    await user.click(screen.getByRole('button', { name: /analyze portfolio/i }));
+    await user.click(await screen.findByRole('button', { name: /next: try a score/i }));
+    await user.type(await screen.findByLabelText(/domain to score/i), 'vintagecoffee.com');
+    await user.click(screen.getByRole('button', { name: /^score$/i }));
+    expect(await screen.findByText(/market: not available/i)).toBeInTheDocument();
+    expect(scoreDomain).toHaveBeenCalledWith('vintagecoffee.com');
+  });
+
+  it('reports rows the plan left out, from the server, not from a guess', async () => {
+    vi.mocked(importPortfolio).mockResolvedValueOnce({
+      imported: 15,
+      verdicts: [],
+      summary: { keep: 9, drop: 3, reprice: 3, annualSavingsEur: 120 },
+      overLimit: { count: 7, limitValue: 15 },
+    });
+    const user = userEvent.setup();
+    renderWithProviders();
+    await typeCsv(user, 'a.com,2027-04-10,18');
     await user.click(screen.getByRole('button', { name: /analyze portfolio/i }));
 
     expect(
-      await screen.findByText(/7 of your 12 domains are outside the free workspace/i),
+      await screen.findByText(/7 of your domains did not fit the free plan \(15 domains\)/i),
     ).toBeInTheDocument();
     expect(screen.getByRole('link', { name: /see plans/i })).toHaveAttribute('href', '/billing');
   });
@@ -163,13 +200,10 @@ describe('OnboardingPage', () => {
     });
     const user = userEvent.setup();
     renderWithProviders();
-    await scoreFirstDomain(user);
-    await user.type(
-      await screen.findByLabelText(/registrar csv export/i),
-      'a.com,2027-04-10\nb.com,2027-06-01',
-    );
+    await typeCsv(user, 'a.com,2027-04-10');
     await user.click(screen.getByRole('button', { name: /analyze portfolio/i }));
-    await user.click(await screen.findByRole('button', { name: /next: turn on alerts/i }));
+    await user.click(await screen.findByRole('button', { name: /next: try a score/i }));
+    await user.click(await screen.findByRole('button', { name: /skip scoring/i }));
 
     expect(await screen.findByRole('heading', { name: /turn on alerts/i })).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: /continue without notifications/i }));
@@ -182,7 +216,7 @@ describe('OnboardingPage', () => {
     });
   });
 
-  it('imports registrar renewal dates and per-row costs, never invented ones', async () => {
+  it('imports the server-parsed dates, costs and currency, never invented ones', async () => {
     vi.mocked(importPortfolio).mockResolvedValueOnce({
       imported: 2,
       verdicts: [],
@@ -190,39 +224,36 @@ describe('OnboardingPage', () => {
     });
     const user = userEvent.setup();
     renderWithProviders();
-    await scoreFirstDomain(user);
-    await user.type(
-      await screen.findByLabelText(/registrar csv export/i),
-      'VintageCoffee.com,2027-04-10,18\noldmaproom.net,2027-06-01',
+    await typeCsv(
+      user,
+      'VintageCoffee.com,2027-04-10,18' + String.fromCharCode(10) + 'oldmaproom.net,2027-06-01',
     );
     await user.click(screen.getByRole('button', { name: /analyze portfolio/i }));
 
     await waitFor(() => expect(importPortfolio).toHaveBeenCalledTimes(1));
+    expect(previewPortfolioImport).toHaveBeenCalled();
     const domains = vi.mocked(importPortfolio).mock.calls[0]?.[0];
     expect(domains).toMatchObject([
       {
         domain: 'vintagecoffee.com',
         renewalDate: '2027-04-10',
         renewalCost: 18,
+        renewalCurrency: 'EUR',
         acquisitionCost: 0,
       },
-      {
-        domain: 'oldmaproom.net',
-        renewalDate: '2027-06-01',
-        renewalCost: 12,
-      },
+      { domain: 'oldmaproom.net', renewalDate: '2027-06-01', renewalCost: 12 },
     ]);
   });
 
   it('refuses to import a domain without a valid renewal date', async () => {
     const user = userEvent.setup();
     renderWithProviders();
-    await scoreFirstDomain(user);
-    await user.type(await screen.findByLabelText(/registrar csv export/i), 'vintagecoffee.com');
-    await user.click(screen.getByRole('button', { name: /analyze portfolio/i }));
+    const box = await screen.findByLabelText(/registrar csv export/i);
+    await user.click(box);
+    await user.paste('vintagecoffee.com');
 
-    expect(await screen.findByRole('alert')).toHaveTextContent(/YYYY-MM-DD/);
+    expect(await screen.findByText(/no valid renewal date/i)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /analyze portfolio/i })).toBeDisabled();
     expect(importPortfolio).not.toHaveBeenCalled();
-    expect(screen.queryByRole('button', { name: /next: turn on alerts/i })).toBeNull();
   });
 });

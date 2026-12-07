@@ -113,7 +113,7 @@ export function SignupPage() {
             {isWaitlist
               ? 'Join the waitlist and we will tell you when DOMINUS Cloud opens.'
               : wantsPro
-                ? 'Verify your mailbox to continue to the 14-day Pro trial'
+                ? 'Verify your mailbox to continue to Pro checkout'
                 : 'Start with the free tier - upgrade anytime'}
           </CardDescription>
         </CardHeader>

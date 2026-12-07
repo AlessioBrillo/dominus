@@ -222,7 +222,7 @@ describe('UsageMeterService', () => {
       expect(first.usage.candidates_scored.limitValue).toBe(50);
       expect(first.usage.candidates_scored.isOverLimit).toBe(false);
       expect(first.usage.api_calls.limitValue).toBe(1000);
-      expect(first.usage.domains_tracked.limitValue).toBe(50);
+      expect(first.usage.domains_tracked.limitValue).toBe(15);
     });
 
     it('aggregates usage per feature per month, oldest first', async () => {
@@ -288,5 +288,33 @@ describe('UsageMeterService', () => {
         service.record(TENANT, 'candidates_scored', 10_000_000, PERIOD),
       ).resolves.not.toThrow();
     });
+  });
+});
+
+describe('UsageMeterService — domains_tracked is a stock (ADR-0121)', () => {
+  it('limits the live portfolio size, not additions per month, and frees a slot on delete', async () => {
+    const db = SqliteProvider.openInMemory();
+    await db.runMigrations();
+    const subRepo = new SubscriptionRepository(db);
+    let live = 0;
+    const service = new UsageMeterService(new UsageRepository(db), subRepo, {
+      trackedCounter: (): Promise<number> => Promise.resolve(live),
+    });
+    await subRepo.ensureDefault('t');
+
+    live = 14;
+    await expect(service.record('t', 'domains_tracked', 1, '2026-07-01')).resolves.toBeDefined();
+    live = 15; // free plan allows 15
+    await expect(service.record('t', 'domains_tracked', 1, '2026-07-01')).rejects.toThrow(
+      /Usage limit exceeded/i,
+    );
+    // Same month, but a domain was deleted: the slot is free again.
+    live = 14;
+    await expect(service.record('t', 'domains_tracked', 1, '2026-07-01')).resolves.toBeDefined();
+    // The meter shows the live size and records nothing per month.
+    const usage = await service.getUsageForPeriod('t', 'domains_tracked', '2026-07-01');
+    expect(usage.currentUsage).toBe(14);
+    expect(usage.limitValue).toBe(15);
+    await db.close();
   });
 });

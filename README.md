@@ -56,7 +56,7 @@ flowchart LR
 
 The same React application ships a **mobile-first shell** and an installable PWA
 (manifest, maskable icons, app-shell service worker and web push where the
-platform supports it). Five decision destinations — Today, Appraise, Holdings,
+platform supports it). Five decision destinations — Today, Renewals, Holdings,
 Alerts and Account — replace the wide desktop tables on a phone; the desktop
 dashboard is unchanged.
 

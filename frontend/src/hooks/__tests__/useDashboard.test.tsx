@@ -18,7 +18,7 @@ const mockStats: DashboardResult = {
     keepCount: 5,
     dropCount: 3,
     repriceCount: 2,
-    totalListValue: 15000,
+    renewalsDueCount: 4,
     activeAlertCount: 1,
     recentAlerts: [
       {

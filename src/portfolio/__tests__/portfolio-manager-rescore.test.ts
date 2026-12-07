@@ -54,7 +54,9 @@ describe('PortfolioManager.rescoreAll', () => {
     expect(summary.results).toHaveLength(1);
     const stored = await repo.findByDomain('alpha.com');
     expect(stored?.currentScore).toBe(summary.results[0]?.calibratedScore);
-    expect(stored?.suggestedListPrice).toBe(summary.results[0]?.suggestedListPrice);
+    // A list price is persisted only when it is evidence-backed (0 → none).
+    const price = summary.results[0]?.suggestedListPrice ?? 0;
+    expect(stored?.suggestedListPrice).toBe(price > 0 ? price : undefined);
   });
 
   it('throws clearly when the rescore service has not been configured', async () => {
@@ -191,5 +193,49 @@ describe('PortfolioManager.rescoreAll', () => {
     // Assert
     expect(summary.results[0]?.trademarkVerdict).toBe(GateVerdict.Blocked);
     expect(summary.results[0]?.trademarkClear).toBe(false);
+  });
+});
+
+describe('PortfolioManager.rescoreAll — failed rescore', () => {
+  it('keeps the previous score when the rescore threw, instead of persisting zeros', async () => {
+    const db = openTestDb();
+    const repo = new PortfolioRepository(db);
+    const manager = new PortfolioManager(repo, 25, 60);
+    await manager.add({
+      domain: 'alpha.com',
+      tld: '.com',
+      acquiredAt: '2025-01-01T00:00:00.000Z',
+      renewalDate: new Date(Date.now() + 15 * 86_400_000).toISOString(),
+      acquisitionCost: 12,
+      renewalCost: 12,
+      registrar: 'namecheap',
+    });
+    await manager.updateScore('alpha.com', 61, 400);
+    manager.setRescoreService({
+      rescore: () =>
+        Promise.resolve({
+          totalDurationMs: 1,
+          results: [
+            {
+              domain: 'alpha.com',
+              weightedScore: 0,
+              calibratedScore: 0,
+              suggestedListPrice: 0,
+              expectedValue: 0,
+              confidence: 0,
+              trademarkClear: false,
+              trademarkVerdict: GateVerdict.Unverified,
+              verifiedSources: [],
+              error: 'provider outage',
+            },
+          ],
+        }),
+    } as unknown as PortfolioRescoreService);
+
+    await manager.rescoreAll();
+
+    const stored = await repo.findByDomain('alpha.com');
+    expect(stored?.currentScore).toBe(61);
+    expect(stored?.verdict).not.toBe(Verdict.Drop);
   });
 });

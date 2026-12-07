@@ -58,6 +58,17 @@ describe('PortfolioReportService', () => {
       expect(report.domainsAtRisk).toEqual([]);
     });
 
+    it('adds no value or NPV for a scored domain without an evidence-backed list price', async () => {
+      await portfolioRepo.insert(makePortfolioInput('nolist.com'));
+      await portfolioRepo.updateScore('nolist.com', 80, null);
+
+      const report = await service.generate();
+      expect(report.domainsWithScore).toBe(1);
+      expect(report.totalExpectedValue).toBe(0);
+      expect(report.totalSuggestedListPrice).toBe(0);
+      expect(report.aggregateNpv).toBe(0);
+    });
+
     it('computes aggregate metrics for scored domains', async () => {
       await portfolioRepo.insert(makePortfolioInput('alpha.com'));
       await portfolioRepo.insert(makePortfolioInput('beta.com'));

@@ -76,7 +76,10 @@ export class PnlService {
 
     const totalInvestment = allEntries.reduce((sum, e) => sum + e.acquisitionCost, 0);
     const totalReturns = soldOutcomes.reduce((sum, o) => sum + (o.salePriceEur ?? 0), 0);
-    const holdingCosts = allEntries.reduce((sum, e) => sum + e.renewalCost, 0);
+    const holdingCosts = allEntries.reduce(
+      (sum, e) => ((e.renewalCurrency ?? 'EUR') === 'EUR' ? sum + e.renewalCost : sum),
+      0,
+    );
 
     const netPnl = totalReturns - totalInvestment - holdingCosts;
     const denominator = totalInvestment + holdingCosts;

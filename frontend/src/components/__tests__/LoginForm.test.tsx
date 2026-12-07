@@ -90,6 +90,17 @@ describe('LoginForm', () => {
     expect(await screen.findByRole('status')).toHaveTextContent(/link is on its way/i);
   });
 
+  it('makes the email link the front door and keeps the API key one click away', async () => {
+    mockGetMagicLinkStatus.mockResolvedValueOnce({ enabled: true });
+    render(<LoginForm />);
+
+    await screen.findByPlaceholderText('you@example.com');
+    expect(screen.queryByPlaceholderText('API Key')).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: /use an api key instead/i }));
+    expect(screen.getByPlaceholderText('API Key')).toBeInTheDocument();
+  });
+
   it('shows the login error message on failure', async () => {
     mockLogin.mockRejectedValueOnce(new Error('Invalid API key'));
     render(<LoginForm />);

@@ -7,6 +7,7 @@ import {
   createPortalSession,
   changeSubscription,
   cancelSubscription,
+  resumeSubscription,
   type BillingInterval,
   type BillingPlan,
   type ContractAcceptanceRef,
@@ -87,11 +88,25 @@ export function useCancelSubscription() {
   return useMutation({
     mutationFn: (mode: 'immediate' | 'period_end') => cancelSubscription(mode),
     onSuccess: () => {
-      toast.success('The subscription was cancelled.');
+      toast.success('The subscription will end at the close of the paid period.');
       void queryClient.invalidateQueries({ queryKey: queryKeys.billing.subscription() });
     },
     onError: (err: unknown) => {
       toast.error(err instanceof Error ? err.message : 'Failed to cancel the subscription');
+    },
+  });
+}
+
+export function useResumeSubscription() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: () => resumeSubscription(),
+    onSuccess: () => {
+      toast.success('The subscription will continue.');
+      void queryClient.invalidateQueries({ queryKey: queryKeys.billing.subscription() });
+    },
+    onError: (err: unknown) => {
+      toast.error(err instanceof Error ? err.message : 'Failed to resume the subscription');
     },
   });
 }

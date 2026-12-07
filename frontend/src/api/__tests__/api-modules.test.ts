@@ -278,9 +278,9 @@ describe('api/dashboard', () => {
       .mockResolvedValueOnce({ status: 'ok' })
       .mockResolvedValueOnce({
         portfolio: [
-          { entry: { verdict: 'keep', suggestedListPrice: 100 }, renewalClock: {} },
-          { entry: { verdict: 'drop' }, renewalClock: {} },
-          { entry: { verdict: 'reprice', suggestedListPrice: 50 }, renewalClock: {} },
+          { entry: { verdict: 'keep', renewalDate: '2020-01-01' }, renewalClock: {} },
+          { entry: { verdict: 'drop', renewalDate: '2999-01-01' }, renewalClock: {} },
+          { entry: { verdict: 'reprice', renewalDate: '2999-01-01' }, renewalClock: {} },
         ],
       })
       .mockResolvedValueOnce({
@@ -299,7 +299,7 @@ describe('api/dashboard', () => {
     expect(result.stats.keepCount).toBe(1);
     expect(result.stats.dropCount).toBe(1);
     expect(result.stats.repriceCount).toBe(1);
-    expect(result.stats.totalListValue).toBe(150);
+    expect(result.stats.renewalsDueCount).toBe(1); // only the overdue one
     expect(result.stats.activeAlertCount).toBe(3);
     expect(result.stats.recentAlerts).toHaveLength(3);
     expect(result.stats.health).toEqual({ status: 'ok' });

@@ -48,6 +48,8 @@ const primaryNavItems = [
   { to: '/portfolio', label: 'Portfolio', icon: Briefcase },
   { to: '/renewal-review', label: 'Renewal review', icon: Clock },
   { to: '/alerts', label: 'Renewal alerts', icon: Bell },
+  { to: '/outcomes', label: 'Outcomes', icon: History },
+  { to: '/watchlist', label: 'Watchlist', icon: Eye },
   { to: '/buy', label: 'Buy', icon: ShoppingBag },
 ] as const;
 
@@ -56,8 +58,6 @@ const advancedNavItems = [
   { to: '/runs', label: 'Runs', icon: Play },
   { to: '/listings', label: 'Listings', icon: ShoppingCart },
   { to: '/bids', label: 'Bids', icon: Gavel },
-  { to: '/outcomes', label: 'Outcomes', icon: History },
-  { to: '/watchlist', label: 'Watchlist', icon: Eye },
   { to: '/backtest', label: 'Backtest', icon: TrendingUp },
   { to: '/analytics', label: 'Analytics', icon: BarChart3 },
   { to: '/automation', label: 'Automation', icon: Bot },
@@ -86,7 +86,7 @@ const operatorNavItems = [
  */
 const mobileNavItems = [
   { to: '/', label: 'Today', icon: LayoutDashboard },
-  { to: '/score', label: 'Appraise', icon: Search },
+  { to: '/renewal-review', label: 'Renewals', icon: Clock },
   { to: '/portfolio', label: 'Holdings', icon: Briefcase },
   { to: '/alerts', label: 'Alerts', icon: Bell },
   { to: '/account', label: 'Account', icon: User },

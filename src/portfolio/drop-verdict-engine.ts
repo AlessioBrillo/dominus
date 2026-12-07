@@ -113,8 +113,19 @@ function computeNpvBasedDropVerdict(
   const safeScore = entry.currentScore!;
   const currentScoreNormalised = Math.min(1, Math.max(0, safeScore / 100));
 
+  // ADR-0119: no invented value. Without an evidence-backed list price the
+  // NPV is not calculable, and a drop is never issued on a guess.
+  if (entry.suggestedListPrice === undefined) {
+    return {
+      domain: entry.domain,
+      verdict: Verdict.Reprice,
+      reason:
+        'NPV not calculable — no comparable-sales range for this domain; use the threshold method or add comparables',
+    };
+  }
+
   const npvInput: NpvInput = {
-    expectedValue: entry.suggestedListPrice ?? safeScore * 5,
+    expectedValue: entry.suggestedListPrice,
     confidence: currentScoreNormalised,
     acquisitionCost: entry.acquisitionCost,
     renewalCost: entry.renewalCost,

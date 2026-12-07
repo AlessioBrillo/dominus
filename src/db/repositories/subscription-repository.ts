@@ -92,11 +92,13 @@ export class SubscriptionRepository {
     periodStart: string,
     periodEnd: string,
     plan?: SubscriptionPlan,
+    cancelAtPeriodEnd?: boolean,
   ): Promise<void> {
     await this.#db.exec(
       `UPDATE tenant_subscriptions
        SET stripe_subscription_id = ?, status = ?, current_period_start = ?, current_period_end = ?,
-           plan = COALESCE(?, plan), updated_at = CURRENT_TIMESTAMP,
+           plan = COALESCE(?, plan), cancel_at_period_end = COALESCE(?, cancel_at_period_end),
+           updated_at = CURRENT_TIMESTAMP,
            past_due_since = CASE
              WHEN ? = 'past_due' AND status <> 'past_due' THEN CURRENT_TIMESTAMP
              WHEN ? = 'past_due' THEN past_due_since
@@ -108,10 +110,18 @@ export class SubscriptionRepository {
         periodStart,
         periodEnd,
         plan ?? null,
+        cancelAtPeriodEnd === undefined ? null : cancelAtPeriodEnd ? 1 : 0,
         status,
         status,
         tenantId,
       ],
+    );
+  }
+
+  async setCancelAtPeriodEnd(tenantId: string, value: boolean): Promise<void> {
+    await this.#db.exec(
+      'UPDATE tenant_subscriptions SET cancel_at_period_end = ?, updated_at = CURRENT_TIMESTAMP WHERE tenant_id = ?',
+      [value ? 1 : 0, tenantId],
     );
   }
 

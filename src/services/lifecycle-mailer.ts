@@ -4,7 +4,7 @@ import { getLogger } from '../logger.js';
 
 const logger = getLogger();
 
-export type LifecycleKind = 'welcome' | 'trial_ending' | 'receipt' | 'payment_failed' | 'cancelled';
+export type LifecycleKind = 'welcome' | 'receipt' | 'payment_failed' | 'cancelled';
 
 export interface LifecycleMailerDeps {
   mailer: Mailer | undefined;
@@ -17,23 +17,18 @@ const MESSAGES: Record<LifecycleKind, (detail: string) => { subject: string; tex
     subject: 'Welcome to DOMINUS Cloud',
     text:
       'Your workspace is ready. Import the domains you already own to see their renewal ' +
-      'clock and keep/drop verdicts.\n\nThe trial lasts 14 days. We do not charge you before it ends.\n',
-  }),
-  trial_ending: () => ({
-    subject: 'Your DOMINUS trial ends soon',
-    text:
-      'Your 14-day trial is about to end. Unless you cancel, the subscription becomes ' +
-      'paid at the price shown at checkout. You can manage or cancel it in Billing.\n',
+      'clock and keep/drop verdicts.\n',
   }),
   receipt: (detail) => ({
     subject: 'Your DOMINUS receipt',
     text: `A payment for ${detail} has been received. The invoice is in your Stripe account.\n`,
   }),
-  payment_failed: () => ({
+  payment_failed: (detail) => ({
     subject: 'Action needed: your DOMINUS payment failed',
     text:
-      'We could not charge your payment method. Paid capacity is limited to the free plan ' +
-      'until the payment succeeds. Update the card in Billing to restore your workspace.\n',
+      'We could not charge your payment method. Your plan stays active while the payment is ' +
+      `retried${detail ? ` until ${detail}` : ''}; after that the workspace falls back to the ` +
+      'free plan. Update the card in Billing to avoid it.\n',
   }),
   cancelled: () => ({
     subject: 'Your DOMINUS subscription has been cancelled',

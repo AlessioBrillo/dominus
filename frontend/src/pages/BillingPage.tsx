@@ -5,10 +5,11 @@ import {
   useCreatePortalSession,
   useChangeSubscription,
   useCancelSubscription,
+  useResumeSubscription,
 } from '@/hooks/useBilling';
 import { useState } from 'react';
 import { useLegalContent } from '@/hooks/useLegalContent';
-import type { BillingPlan } from '@/api/billing';
+import type { BillingInterval, BillingPlan } from '@/api/billing';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -27,7 +28,7 @@ const PLAN_LABELS: Record<string, string> = {
  * One hosted self-service plan (ADR-0111). The published figure is the total
  * payable — VAT included where applicable — and never a net figure plus VAT.
  */
-const PRO_PRICE_LABEL = '€29/mo';
+const PRO_PRICE_LABEL: Record<BillingInterval, string> = { month: '€29/mo', year: '€290/yr' };
 
 const PLAN_FEATURES: Record<BillingPlan, string[]> = {
   pro: [
@@ -60,6 +61,9 @@ export function BillingPage() {
   const portalMutation = useCreatePortalSession();
   const changeMutation = useChangeSubscription();
   const cancelMutation = useCancelSubscription();
+  const resumeMutation = useResumeSubscription();
+  const [interval, setInterval] = useState<BillingInterval>('month');
+  const [confirmingCancel, setConfirmingCancel] = useState(false);
 
   // The contract is formed in the app, before Stripe. A checkout is never
   // opened until the customer has accepted a specific version of the terms,
@@ -121,12 +125,12 @@ export function BillingPage() {
     };
     try {
       if (hasSubscription) {
-        changeMutation.mutate({ plan: pendingPlan, interval: 'month', contract });
+        changeMutation.mutate({ plan: pendingPlan, interval, contract });
       } else {
         const baseUrl = `${window.location.protocol}//${window.location.host}`;
         checkoutMutation.mutate({
           plan: pendingPlan,
-          interval: 'month',
+          interval,
           successUrl: `${baseUrl}/billing`,
           cancelUrl: `${baseUrl}/billing`,
           contract,
@@ -306,8 +310,17 @@ export function BillingPage() {
 
               {subscription.currentPeriodEnd && (
                 <p className="text-sm text-text-muted">
-                  Current period ends:{' '}
+                  {subscription.cancelAtPeriodEnd
+                    ? 'Your subscription ends on '
+                    : 'Current period ends: '}
                   {new Date(subscription.currentPeriodEnd).toLocaleDateString()}
+                  {subscription.cancelAtPeriodEnd && ' — you keep Pro until then.'}
+                </p>
+              )}
+              {subscription.status === 'past_due' && (
+                <p role="alert" className="text-sm text-warning">
+                  Your last payment failed. Update your card in Manage Billing: Pro stays active for
+                  21 days while the payment is retried.
                 </p>
               )}
 
@@ -321,14 +334,46 @@ export function BillingPage() {
                     {portalMutation.isPending ? 'Opening...' : 'Manage Billing'}
                   </Button>
                 )}
-                {subscription.stripeSubscriptionId && (
+                {subscription.stripeSubscriptionId && subscription.cancelAtPeriodEnd && (
                   <Button
                     variant="outline"
-                    onClick={() => cancelMutation.mutate('period_end')}
-                    disabled={cancelMutation.isPending}
+                    onClick={() => resumeMutation.mutate()}
+                    disabled={resumeMutation.isPending}
                   >
-                    {cancelMutation.isPending ? 'Cancelling...' : 'Cancel subscription'}
+                    {resumeMutation.isPending ? 'Resuming...' : 'Keep my subscription'}
                   </Button>
+                )}
+                {subscription.stripeSubscriptionId &&
+                  !subscription.cancelAtPeriodEnd &&
+                  !confirmingCancel && (
+                    <Button variant="outline" onClick={() => setConfirmingCancel(true)}>
+                      Cancel subscription
+                    </Button>
+                  )}
+                {confirmingCancel && !subscription.cancelAtPeriodEnd && (
+                  <div
+                    className="flex items-center gap-3"
+                    role="group"
+                    aria-label="Confirm cancellation"
+                  >
+                    <span className="text-sm text-text-secondary">
+                      Pro continues until the end of the paid period. Cancel?
+                    </span>
+                    <Button
+                      variant="outline"
+                      onClick={() =>
+                        cancelMutation.mutate('period_end', {
+                          onSuccess: () => setConfirmingCancel(false),
+                        })
+                      }
+                      disabled={cancelMutation.isPending}
+                    >
+                      {cancelMutation.isPending ? 'Cancelling...' : 'Yes, cancel'}
+                    </Button>
+                    <Button variant="ghost" onClick={() => setConfirmingCancel(false)}>
+                      Keep it
+                    </Button>
+                  </div>
                 )}
               </div>
 
@@ -350,10 +395,28 @@ export function BillingPage() {
           <CardHeader>
             <CardTitle>Plans</CardTitle>
             <CardDescription>
-              One hosted self-service plan — €29 per month, VAT included where applicable
+              One hosted self-service plan — €29 per month or €290 per year (two months free), VAT
+              included where applicable
             </CardDescription>
           </CardHeader>
           <CardContent>
+            <div
+              className="mb-4 inline-flex rounded-md border border-border p-0.5"
+              role="group"
+              aria-label="Billing interval"
+            >
+              {(['month', 'year'] as const).map((value) => (
+                <button
+                  key={value}
+                  type="button"
+                  aria-pressed={interval === value}
+                  onClick={() => setInterval(value)}
+                  className={`px-3 py-1 text-sm rounded ${interval === value ? 'bg-brand-500 text-white' : 'text-text-muted'}`}
+                >
+                  {value === 'month' ? 'Monthly' : 'Yearly'}
+                </button>
+              ))}
+            </div>
             <div className="grid gap-4 sm:grid-cols-2">
               <PlanCard
                 name="Cloud Free"
@@ -361,7 +424,7 @@ export function BillingPage() {
                 features={[
                   // Cloud Free limits from src/types/team.ts (TEAM_PLAN_LIMITS.free).
                   '50 candidates scored per month',
-                  '50 domains tracked',
+                  '15 domains tracked',
                   '1 seat, 1 machine key',
                   'Managed hosting',
                 ]}
@@ -374,7 +437,7 @@ export function BillingPage() {
                   <PlanCard
                     key={plan.id}
                     name={PLAN_LABELS[plan.id] ?? plan.id}
-                    price={PRO_PRICE_LABEL}
+                    price={PRO_PRICE_LABEL[interval]}
                     features={PLAN_FEATURES[plan.id]}
                     current={subscription?.plan === plan.id}
                     highlighted
@@ -391,8 +454,9 @@ export function BillingPage() {
                 ))}
             </div>
             <p className="mt-4 text-xs text-text-muted">
-              €29 per month is the total payable — VAT included where applicable. A validated
-              business VAT ID moves the invoice to reverse charge without changing the amount paid.
+              €29 per month (or €290 per year) is the total payable — VAT included where applicable.
+              A validated business VAT ID moves the invoice to reverse charge without changing the
+              amount paid.
             </p>
           </CardContent>
         </Card>

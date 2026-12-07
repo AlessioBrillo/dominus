@@ -43,6 +43,8 @@ function makeGateClear(): TrademarkGate {
   return gate as unknown as TrademarkGate;
 }
 
+const COMPS_RANGE = { basis: 'comps', compsCount: 5, lowEur: 200, likelyEur: 500, highEur: 900 };
+
 function makePriceCheck(overrides: Partial<RegistrarPriceCheck> = {}): RegistrarPriceCheck {
   return {
     domain: 'example.com',
@@ -129,6 +131,7 @@ describe('PurchaseService', () => {
         confidence: 0.7,
         suggestedBuyMax: 250,
         suggestedListPrice: 1250,
+        valueRange: COMPS_RANGE,
         signals: [],
       });
       const svc = new PurchaseService({
@@ -142,6 +145,53 @@ describe('PurchaseService', () => {
       expect(result.expectedValue).toBe(500);
       expect(result.confidence).toBe(0.7);
       expect(result.suggestedBuyMax).toBe(250);
+    });
+
+    it('withholds every monetary figure when there is no comparable-sales range (ADR-0119)', async () => {
+      const reg = createMockRegistrar();
+      reg.checkPrice.mockResolvedValue([makePriceCheck({ registerPriceEur: 10 })]);
+      const engine = createMockEngine();
+      engine.score.mockResolvedValue({
+        expectedValue: 500,
+        confidence: 0.7,
+        suggestedBuyMax: 250,
+        suggestedListPrice: 1250,
+        valueRange: { basis: 'unavailable', compsCount: 0, lowEur: 0, likelyEur: 0, highEur: 0 },
+        signals: [],
+      });
+      const svc = new PurchaseService({
+        registrar: reg,
+        portfolioManager: createMockPortfolioManager(),
+        outcomeRepo: createMockOutcomeRepo(),
+        engine,
+        gate: makeGateClear(),
+        autoApproval: AutoApprovalPolicy.UnderBuyMax,
+      });
+
+      const result = await svc.preflight('example.com');
+      expect(result.expectedValue).toBeNull();
+      expect(result.suggestedBuyMax).toBeNull();
+      // No evidence-backed ceiling: the absolute cap must not auto-approve.
+      expect(result.operatorApprovalRequired).toBe(true);
+    });
+
+    it('never treats a partial trademark screen as clear, even with auto-approval Always', async () => {
+      const reg = createMockRegistrar();
+      reg.checkPrice.mockResolvedValue([makePriceCheck()]);
+      const gate = createMockGate();
+      gate.check.mockResolvedValue({ verdict: GateVerdict.Clear, partial: true });
+      const svc = new PurchaseService({
+        registrar: reg,
+        portfolioManager: createMockPortfolioManager(),
+        outcomeRepo: createMockOutcomeRepo(),
+        gate,
+        autoApproval: AutoApprovalPolicy.Always,
+      });
+
+      const result = await svc.preflight('example.com');
+      expect(result.trademarkClear).toBe(false);
+      expect(result.trademarkVerdict).toBe('partial');
+      expect(result.operatorApprovalRequired).toBe(true);
     });
 
     it('sets expectedValue to null when engine score throws', async () => {
@@ -204,6 +254,7 @@ describe('PurchaseService', () => {
         confidence: 0.7,
         suggestedBuyMax: 250,
         suggestedListPrice: 1250,
+        valueRange: COMPS_RANGE,
         signals: [],
       });
 
@@ -232,6 +283,7 @@ describe('PurchaseService', () => {
         confidence: 0.7,
         suggestedBuyMax: 250,
         suggestedListPrice: 1250,
+        valueRange: COMPS_RANGE,
         signals: [],
       });
 

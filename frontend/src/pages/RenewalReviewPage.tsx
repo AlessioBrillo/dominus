@@ -8,6 +8,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
 import type { PortfolioEntry } from '@/types/domain';
+import { money } from '@/lib/money';
 
 const VERDICT_VARIANT = {
   keep: 'success',
@@ -132,14 +133,14 @@ export function RenewalReviewPage() {
         </Card>
       ) : (
         <Card>
-          <CardContent>
+          <CardContent className="overflow-x-auto">
             <table className="w-full text-left text-sm" data-testid="renewal-review-table">
               <thead className="text-text-muted">
                 <tr>
                   <th className="py-2 font-medium">Domain</th>
                   <th className="py-2 font-medium">Renews in</th>
-                  <th className="py-2 font-medium">Cost (€)</th>
-                  <th className="py-2 font-medium">Priority</th>
+                  <th className="py-2 font-medium">Cost</th>
+                  <th className="hidden py-2 font-medium sm:table-cell">Priority</th>
                   <th className="py-2 font-medium">Verdict</th>
                   <th className="py-2 font-medium">Decision</th>
                 </tr>
@@ -149,8 +150,10 @@ export function RenewalReviewPage() {
                   <tr key={entry.domain} className="border-t border-border">
                     <td className="py-2 font-mono text-text-primary">{entry.domain}</td>
                     <td className="py-2 text-text-secondary">{days} day(s)</td>
-                    <td className="py-2 text-text-secondary">{entry.renewalCost}</td>
                     <td className="py-2 text-text-secondary">
+                      {money(entry.renewalCost, entry.renewalCurrency)}
+                    </td>
+                    <td className="hidden py-2 text-text-secondary sm:table-cell">
                       {(entry.renewalCost / (days + 1)).toFixed(1)}
                     </td>
                     <td className="py-2">
@@ -170,6 +173,7 @@ export function RenewalReviewPage() {
                             key={verdict}
                             size="sm"
                             variant="outline"
+                            aria-label={`${verdict} ${entry.domain}`}
                             onClick={() => requestVerdict(entry.domain, verdict)}
                           >
                             {verdict}

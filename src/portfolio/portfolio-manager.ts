@@ -5,6 +5,7 @@ import type {
   RenewalClockData,
 } from '../types/portfolio.js';
 import { Verdict } from '../types/portfolio.js';
+import { DomainNotFoundError } from '../types/errors.js';
 import type { PortfolioRepository } from '../db/repositories/portfolio-repository.js';
 import { computeDropVerdict, DEFAULT_DROP_VERDICT_CONFIG } from './drop-verdict-engine.js';
 import type { DropVerdictConfig } from './drop-verdict-engine.js';
@@ -160,8 +161,26 @@ export class PortfolioManager {
     }
   }
 
-  async updateScore(domain: string, score: number, listPrice: number): Promise<void> {
+  async updateScore(domain: string, score: number, listPrice: number | null): Promise<void> {
     await this.repo.updateScore(domain, score, listPrice);
+  }
+
+  /**
+   * Persist a fresh score for one entry and return the keep/drop/reprice
+   * verdict it implies, persisted too. This is what makes the first import
+   * show real verdicts instead of the column default (Keep).
+   */
+  async applyScore(
+    domain: string,
+    score: number,
+    listPrice: number | null,
+  ): Promise<{ verdict: Verdict; reason: string }> {
+    await this.repo.updateScore(domain, score, listPrice);
+    const entry = await this.repo.findByDomain(domain);
+    if (entry === null || entry === undefined) throw new DomainNotFoundError(domain);
+    const result = computeDropVerdict(entry, this.#dropConfig);
+    await this.repo.updateVerdict(domain, result.verdict, result.reason);
+    return { verdict: result.verdict, reason: result.reason };
   }
 
   /**
@@ -183,7 +202,14 @@ export class PortfolioManager {
     const summary = await this.#rescoreService.rescore(entries);
 
     for (const r of summary.results) {
-      await this.repo.updateScore(r.domain, r.calibratedScore, r.suggestedListPrice);
+      // A rescore that threw carries zeros: persisting them would turn a
+      // provider outage into a Drop verdict. Keep the previous score instead.
+      if (r.error !== undefined && r.weightedScore === 0 && r.confidence === 0) continue;
+      await this.repo.updateScore(
+        r.domain,
+        r.calibratedScore,
+        r.suggestedListPrice > 0 ? r.suggestedListPrice : null,
+      );
     }
 
     await this.refreshVerdicts();

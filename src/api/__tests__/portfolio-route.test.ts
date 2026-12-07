@@ -122,6 +122,7 @@ describe('Portfolio API', () => {
           domain: 'alpha.com',
           renewalDate: '2027-04-12',
           renewalCost: 10,
+          renewalCurrency: 'EUR',
           registrar: 'namecheap',
         },
       ]);
@@ -160,12 +161,13 @@ describe('Portfolio API', () => {
     });
 
     it('returns structured 429 when the domains_tracked allowance is exhausted', async () => {
-      const PERIOD = UsageMeterService.periodStart(new Date().toISOString());
       const usageRepo = new UsageRepository(provider);
       const subRepo = new SubscriptionRepository(provider);
       await subRepo.ensureDefault('default');
-      const usageService = new UsageMeterService(usageRepo, subRepo);
-      await usageService.record('default', 'domains_tracked', 50, PERIOD);
+      // domains_tracked is a stock: the free plan allows 15 live domains.
+      const usageService = new UsageMeterService(usageRepo, subRepo, {
+        trackedCounter: (): Promise<number> => Promise.resolve(15),
+      });
 
       const enforcer = new PipelineUsageEnforcer(usageService, true);
       const manager = new PortfolioManager(new PortfolioRepository(provider), 50, 60, {}, enforcer);
@@ -189,7 +191,7 @@ describe('Portfolio API', () => {
       expect(res.status).toBe(429);
       expect(res.body.error.code).toBe('USAGE_LIMIT_EXCEEDED');
       expect(res.body.usage.feature).toBe('domains_tracked');
-      expect(res.body.usage.limitValue).toBe(50);
+      expect(res.body.usage.limitValue).toBe(15);
     });
   });
 

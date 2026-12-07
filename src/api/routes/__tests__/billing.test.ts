@@ -37,18 +37,18 @@ describe('API: /api/v1/billing/subscription', () => {
   it('changes the plan on the existing subscription', async () => {
     const changeSubscription = vi.fn(async () => ({
       subscriptionId: 'sub_1',
-      priceId: 'price_team_monthly',
-      plan: 'team' as const,
+      priceId: 'price_pro_monthly',
+      plan: 'pro' as const,
     }));
     const app = buildApp({ isConfigured: true, changeSubscription } as unknown as BillingService);
 
     const res = await request(app)
       .post('/api/v1/billing/subscription')
-      .send({ action: 'change', plan: 'team', interval: 'month' });
+      .send({ action: 'change', plan: 'pro', interval: 'month' });
 
     expect(res.status).toBe(200);
-    expect(res.body.plan).toBe('team');
-    expect(changeSubscription).toHaveBeenCalledWith('tenant-1', 'team', 'month');
+    expect(res.body.plan).toBe('pro');
+    expect(changeSubscription).toHaveBeenCalledWith('tenant-1', 'pro', 'month');
   });
 
   it('answers NO_SUBSCRIPTION when the tenant has none', async () => {
@@ -75,7 +75,7 @@ describe('API: /api/v1/billing/subscription', () => {
 
     const res = await request(app)
       .post('/api/v1/billing/subscription')
-      .send({ action: 'change', plan: 'team', interval: 'month' });
+      .send({ action: 'change', plan: 'pro', interval: 'month' });
 
     expect(res.status).toBe(404);
     expect(res.body.error.code).toBe('NO_SUBSCRIPTION');
@@ -105,7 +105,7 @@ describe('API: /api/v1/billing/subscription', () => {
 
     const res = await request(app)
       .post('/api/v1/billing/subscription')
-      .send({ action: 'change', plan: 'team', interval: 'month' });
+      .send({ action: 'change', plan: 'pro', interval: 'month' });
 
     expect(res.status).toBe(400);
     expect(res.body.error.code).toBe('PRICE_NOT_CONFIGURED');
@@ -160,7 +160,7 @@ describe('API: /api/v1/billing/subscription', () => {
 
     const res = await request(app)
       .post('/api/v1/billing/subscription')
-      .send({ action: 'change', plan: 'team', interval: 'month' });
+      .send({ action: 'change', plan: 'pro', interval: 'month' });
 
     expect(res.status).toBe(400);
     expect(res.body.error.code).toBe('BILLING_NOT_CONFIGURED');

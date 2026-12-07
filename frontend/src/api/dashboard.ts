@@ -8,7 +8,8 @@ export interface DashboardStats {
   keepCount: number;
   dropCount: number;
   repriceCount: number;
-  totalListValue: number;
+  /** Domains whose renewal falls within the next 60 days (or is overdue). */
+  renewalsDueCount: number;
   activeAlertCount: number;
   recentAlerts: Alert[];
   health: HealthResponse | null;
@@ -60,7 +61,10 @@ export async function fetchDashboardStats(signal?: AbortSignal): Promise<Dashboa
       keepCount: portfolio.filter((p) => p.verdict === 'keep').length,
       dropCount: portfolio.filter((p) => p.verdict === 'drop').length,
       repriceCount: portfolio.filter((p) => p.verdict === 'reprice' || p.verdict === 'hold').length,
-      totalListValue: portfolio.reduce((sum, p) => sum + (p.suggestedListPrice ?? 0), 0),
+      renewalsDueCount: portfolio.filter((p) => {
+        const due = Date.parse(p.renewalDate);
+        return Number.isFinite(due) && due - Date.now() <= 60 * 86_400_000;
+      }).length,
       activeAlertCount: alerts.filter((a) => !a.acknowledgedAt).length,
       recentAlerts: alerts.filter((a) => !a.acknowledgedAt).slice(0, 5),
       health: healthVal,

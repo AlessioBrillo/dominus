@@ -18,23 +18,23 @@ managed PostgreSQL, team accounts, and priority support.
 
 The core asset is the **scoring engine**: a heuristic valuator that outputs
 `expected_value`, `confidence`, `suggested_buy_max`, and `suggested_list_price`
-per domain candidate. The engine must be more conservative than commercial
-appraisal tools, not more generous.
+per domain candidate. The engine states a range only when comparable sales
+back it and says so when they do not; it never fills a gap with a number.
 
 See [ADR-0001](docs/adr/0001-project-architecture.md) for original architecture
 decisions (superseded by ADR-0026, ADR-0027 for the SaaS era).
 
 ## Current stack
 
-| Layer              | Technology                                                     |
-| ------------------ | -------------------------------------------------------------- |
-| **Backend**        | Node.js 22+, Express 5                                         |
-| **Database**       | SQLite (community) / PostgreSQL (cloud)                        |
-| **CLI**            | Commander (23 commands)                                        |
-| **API**            | Express REST (37 route modules)                                |
-| **Frontend**       | React 19 + Vite 8 + Tailwind CSS 4 + Recharts + TanStack Table |
-| **Mobile**         | Mobile-first PWA (Phase A); Capacitor shell only after evidence (ADR-0114, ADR-0117) |
-| **Trademark**      | USPTO public API (no key) + EUIPO OAuth2                       |
+| Layer              | Technology                                                                                            |
+| ------------------ | ----------------------------------------------------------------------------------------------------- |
+| **Backend**        | Node.js 22+, Express 5                                                                                |
+| **Database**       | SQLite (community) / PostgreSQL (cloud)                                                               |
+| **CLI**            | Commander (23 commands)                                                                               |
+| **API**            | Express REST (37 route modules)                                                                       |
+| **Frontend**       | React 19 + Vite 8 + Tailwind CSS 4 + Recharts + TanStack Table                                        |
+| **Mobile**         | Mobile-first PWA (Phase A); Capacitor shell only after evidence (ADR-0114, ADR-0117)                  |
+| **Trademark**      | USPTO public API (no key) + EUIPO OAuth2                                                              |
 | **Infrastructure** | Docker, Docker Compose, Terraform (Hetzner); GitHub Actions is a billing-blocked mirror, not the gate |
 
 See [ADR-0001](docs/adr/0001-project-architecture.md) for the original rationale
@@ -92,13 +92,15 @@ for the backtest-driven tuning loop.
 - **Cost discipline**: no paid API is required for the community edition.
   Every feature runs at €0 infra cost.
   See [ADR-0001](docs/adr/0001-project-architecture.md).
-- **Community-first**: the AGPL community edition has every feature that
-  DOMINUS Cloud has. Monetisation is on managed infrastructure, not feature gating.
+- **Community-first**: the AGPL community edition keeps the decision features
+  of DOMINUS Cloud; the hosted tiers differ in capacity (domains tracked,
+  scoring volume, seats) and managed operation, not in gated features. See
+  [ADR-0121](docs/adr/0121-plan-contract-and-limits.md).
   See [ADR-0025](docs/adr/0025-license-change-agpl-commercial.md).
 - **Renewal clock matters more than acquisition volume**: a domain that doesn't
   sell is a recurring liability. Drop logic is a first-class feature.
-- **Zero lock-in**: migrate from DOMINUS Cloud to self-hosted with a single
-  database dump. The community edition reads the same schema.
+- **Low lock-in**: the community edition reads the same schema, and the data
+  export (settings, `dominus tenant export`) is the way out of DOMINUS Cloud.
 
 ## Production operations
 
@@ -155,8 +157,9 @@ Resolved design decisions:
    issued before it, and an unverified seat can never be claimed through
    single sign-on; the scheduled jobs run once per tenant; the alerts of a
    customer go to the customer; the queue is fair per tenant; the
-   row-level-security policies cover every tenant table and deny when no
-   tenant context is active. See
+   row-level-security policies cover the 22 of 36 tenant-scoped tables that
+   carry a tenant context and deny when no tenant context is active (the
+   other 14 are control-plane tables scoped by the repository). See
    [ADR-0107](docs/adr/0107-trust-boundary-of-a-paying-tenant.md).
 1. **Starting segment: economic closeouts first** — Stage 1 imports closeout
    CSVs (`run --closeout-csv`), carrying age/backlinks/wayback into the
@@ -165,21 +168,25 @@ Resolved design decisions:
    DOMINUS Cloud; the CLI remains fully functional for automation.
    See [ADR-0028](docs/adr/0028-frontend-architecture-professional-dashboard.md).
 3. **Registrar**: manual purchases by default. The [RegistrarProvider]
-   interface has one verified production implementation, Cloudflare;
-   Dynadot, Porkbun and Namecheap providers are registered but marked
-   experimental (unverified against vendor APIs — see ADR-0082). Use
-   `REGISTRAR_PROVIDER=manual` (default) unless you have verified
-   credentials.
+   interface has one verified production implementation, Cloudflare, plus
+   the manual one. Providers that could not be verified against the vendor
+   API are not shipped (ADR-0082): Dynadot, Porkbun and Namecheap purchase
+   providers were removed. Their CSV exports are still imported (renewal
+   dates), which needs no API. Use `REGISTRAR_PROVIDER=manual` (default)
+   unless you have verified Cloudflare credentials.
    See [ADR-0004](docs/adr/0004-provider-abstraction-pattern.md).
 4. **Drop policy** — defaults live in config (`DROP_SCORE_THRESHOLD`,
    `DROP_RENEWAL_HORIZON_DAYS`); thresholds are tuned via backtest feedback.
 5. **Async-default execution** — pipeline runs enqueue to job_queue by default;
    call `--sync` for immediate synchronous execution. The worker is enabled
    by default (`WORKER_ENABLED=true`). See [ADR-0023](docs/adr/0023-job-queue-worker-pool-architecture.md).
-6. **License**: AGPL v3 + commercial option. Community edition is free forever.
+6. **License**: AGPL v3 + commercial option. The community edition is free software, with no paid tier required.
    See [ADR-0025](docs/adr/0025-license-change-agpl-commercial.md).
-7. **SaaS model**: hosting-only monetisation — no feature gating.
-   See [ADR-0026](docs/adr/0026-monetization-and-saas-model.md).
+7. **SaaS model**: hosting-only monetisation — no feature gating. One
+   self-service plan, Pro at €29/month or €290/year; hosted free is 15 domains
+   tracked and 50 candidates scored per month; no trial. See
+   [ADR-0026](docs/adr/0026-monetization-and-saas-model.md) and
+   [ADR-0121](docs/adr/0121-plan-contract-and-limits.md).
 8. **Database abstraction**: SQLite for community, PostgreSQL for cloud.
    See [ADR-0027](docs/adr/0027-saas-architecture-multi-tenant.md).
 

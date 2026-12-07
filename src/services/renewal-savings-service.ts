@@ -75,6 +75,9 @@ export class RenewalSavingsService {
         // Use the cost recorded at drop time, not the current editable value:
         // a later correction to the portfolio must not rewrite history.
         const recordedCost = outcome.totalRenewalCostEur ?? 0;
+        // Only euros are summed into a euro figure: a dollar renewal is not
+        // converted, so it stays out of the total instead of inflating it.
+        if (recordedCost <= 0 && (entry.renewalCurrency ?? 'EUR') !== 'EUR') continue;
         const amountEur = Math.max(0, recordedCost > 0 ? recordedCost : entry.renewalCost);
         if (amountEur <= 0) continue;
         countedCycles.add(cycleKey);

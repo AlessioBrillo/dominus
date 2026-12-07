@@ -271,43 +271,23 @@ describe('BillingService.checkout', () => {
     expect(result).toBeNull();
   });
 
-  it('grants a trial only on the first-ever checkout', async () => {
+  it('never grants a trial: the free plan is the trial (ADR-0121)', async () => {
     const service = new BillingService(baseConfig, subRepo, webhookRepo);
 
     await service.createCheckoutSession(
       'tenant-1',
       'pro',
-      'month',
-      'https://dominus.app/billing?ok=1',
-      'https://dominus.app/billing?cancel=1',
-    );
-    const firstCall = mockStripeApi.createSession.mock.calls[0]?.[0] as Record<string, unknown>;
-    expect(firstCall.subscription_data).toEqual({
-      trial_period_days: 14,
-      metadata: { tenantId: 'tenant-1', plan: 'pro' },
-    });
-
-    await subRepo.upsert({
-      tenantId: 'tenant-1',
-      plan: 'pro',
-      status: 'active',
-      stripeCustomerId: 'cus_1',
-    });
-
-    await service.createCheckoutSession(
-      'tenant-1',
-      'team',
       'year',
       'https://dominus.app/billing?ok=1',
       'https://dominus.app/billing?cancel=1',
     );
-    const secondCall = mockStripeApi.createSession.mock.calls[1]?.[0] as Record<string, unknown>;
+    const call = mockStripeApi.createSession.mock.calls[0]?.[0] as Record<string, unknown>;
     // The subscription always carries the tenant, so the subscription event
     // identifies it even when it arrives before the checkout event.
-    expect(secondCall.subscription_data).toEqual({
-      metadata: { tenantId: 'tenant-1', plan: 'team' },
+    expect(call.subscription_data).toEqual({
+      metadata: { tenantId: 'tenant-1', plan: 'pro' },
     });
-    expect(secondCall.line_items).toEqual([{ price: 'price_team_yearly', quantity: 1 }]);
+    expect(call.line_items).toEqual([{ price: expect.any(String), quantity: 1 }]);
   });
 });
 
@@ -486,33 +466,12 @@ describe('BillingService webhook handling', () => {
 
     await service.handleWebhookEvent(RAW, 'sig');
 
-    expect(lifecycle.send).toHaveBeenCalledWith('payment_failed', 'tenant-1');
-  });
-
-  it('emails the owner before the trial ends', async () => {
-    await subRepo.upsert({
-      tenantId: 'tenant-1',
-      plan: 'pro',
-      status: 'trialing',
-      stripeCustomerId: 'cus_trial',
-    });
-    stubWebhookEvent({
-      id: 'evt_lifecycle_2',
-      type: 'customer.subscription.trial_will_end',
-      object: { customer: 'cus_trial', metadata: { tenantId: 'tenant-1' } },
-    });
-    const lifecycle = { send: vi.fn().mockResolvedValue(undefined) };
-    const service = new BillingService(
-      baseConfig,
-      subRepo,
-      webhookRepo,
-      undefined,
-      lifecycle as never,
+    // The reminder carries the date the grace window ends (21 days, ADR-0121).
+    expect(lifecycle.send).toHaveBeenCalledWith(
+      'payment_failed',
+      'tenant-1',
+      expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/),
     );
-
-    await service.handleWebhookEvent(RAW, 'sig');
-
-    expect(lifecycle.send).toHaveBeenCalledWith('trial_ending', 'tenant-1');
   });
 
   it('ignores invoice.payment_failed for unknown customers', async () => {
@@ -808,6 +767,25 @@ describe('BillingService subscription lifecycle', () => {
 
     expect(changed).toBeNull();
     expect(mockStripeApi.updateSubscription).not.toHaveBeenCalled();
+  });
+
+  it('remembers a period-end cancellation and can resume it', async () => {
+    await subscribe();
+    mockStripeApi.updateSubscription.mockResolvedValue({ id: 'sub_1', status: 'active' });
+    const service = new BillingService(baseConfig, subRepo, webhookRepo);
+
+    expect(await service.resumeSubscription('tenant-1')).toBeNull(); // nothing scheduled
+
+    await service.cancelSubscription('tenant-1', 'period_end');
+    expect((await subRepo.findByTenantId('tenant-1'))?.cancelAtPeriodEnd).toBe(true);
+
+    expect(await service.resumeSubscription('tenant-1')).toEqual({ subscriptionId: 'sub_1' });
+    expect((await subRepo.findByTenantId('tenant-1'))?.cancelAtPeriodEnd).toBe(false);
+    const [, params] = mockStripeApi.updateSubscription.mock.calls[1] as [
+      string,
+      Record<string, unknown>,
+    ];
+    expect(params.cancel_at_period_end).toBe(false);
   });
 
   it('cancels immediately when asked to', async () => {

@@ -2,14 +2,16 @@
 
 ## Metadata
 
-| Field          | Value                                   |
-| -------------- | --------------------------------------- |
-| **Status**     | Accepted                                |
-| **Date**       | 2026-11-24                              |
-| **Authors**    | Alessio Brillo                          |
-| **Deciders**   | Alessio Brillo                          |
-| **Supersedes** | the launch pricing table of ADR-0026    |
-| **Relates to** | ADR-0025, ADR-0026, ADR-0108, ADR-0109   |
+| Field          | Value                                  |
+| -------------- | -------------------------------------- |
+| **Status**     | Accepted                               |
+| **Date**       | 2026-11-24                             |
+| **Authors**    | Alessio Brillo                         |
+| **Deciders**   | Alessio Brillo                         |
+| **Supersedes** | the launch pricing table of ADR-0026   |
+| **Relates to** | ADR-0025, ADR-0026, ADR-0108, ADR-0109 |
+
+> **Superseded in part:** the free and Pro limits and the trial are replaced by [ADR-0121](0121-plan-contract-and-limits.md).
 
 ## Context
 

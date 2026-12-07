@@ -9,6 +9,7 @@ import type { OutcomeRepository } from '../db/repositories/outcome-repository.js
 import type { ScoringEngine } from '../scoring/scoring-engine.js';
 import type { TrademarkGate } from '../trademark/trademark-gate.js';
 import { GateVerdict } from '../trademark/trademark-gate.js';
+import { hasMonetaryEvidence } from '../scoring/decision-contract.js';
 import { parseDomain } from '../utils/domain.js';
 import {
   PurchaseNotApprovedError,
@@ -126,9 +127,12 @@ export class PurchaseService {
           sld: parsed.sld,
           isCloseout: false,
         });
-        expectedValue = score.expectedValue;
+        // ADR-0119: no monetary figure without a comparable-sales range.
+        if (hasMonetaryEvidence(score)) {
+          expectedValue = score.expectedValue;
+          suggestedBuyMax = score.suggestedBuyMax;
+        }
         confidence = score.confidence;
-        suggestedBuyMax = score.suggestedBuyMax;
       } catch {
         expectedValue = null;
       }
@@ -138,7 +142,9 @@ export class PurchaseService {
       try {
         const result = await this.#gate.check(domain);
         trademarkVerdict = result.verdict;
-        trademarkClear = result.verdict === GateVerdict.Clear;
+        // A partial screen is never clear (ADR-0120): same rule as the score decision.
+        trademarkClear = result.verdict === GateVerdict.Clear && result.partial !== true;
+        if (result.partial === true) trademarkVerdict = 'partial';
       } catch {
         trademarkVerdict = 'unverified';
         trademarkClear = false;
@@ -146,7 +152,10 @@ export class PurchaseService {
     }
 
     const cost = price.registerPriceEur ?? 0;
-    const buyMax = suggestedBuyMax ?? this.#buyMaxAbsoluteCap;
+    // Without an evidence-backed buy ceiling there is nothing to auto-approve
+    // against: the absolute cap is a safety bound, not a valuation.
+    const buyMax =
+      suggestedBuyMax !== null ? Math.min(suggestedBuyMax, this.#buyMaxAbsoluteCap) : 0;
     let operatorApprovalRequired = true;
 
     // A domain that has not been cleared by the trademark gate must always

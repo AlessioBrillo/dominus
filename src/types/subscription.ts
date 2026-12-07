@@ -43,6 +43,8 @@ export interface Subscription {
   trialEnd: string | null;
   /** Stable start of the dunning grace; null unless the sub is past_due. */
   pastDueSince: string | null;
+  /** True when the subscription ends at the close of the paid period. */
+  cancelAtPeriodEnd: boolean;
   canceledAt: string | null;
   createdAt: string;
   updatedAt: string;
@@ -59,6 +61,7 @@ export interface SubscriptionRow {
   current_period_end: string | null;
   trial_end: string | null;
   past_due_since: string | null;
+  cancel_at_period_end?: number | boolean | null;
   canceled_at: string | null;
   created_at: string;
   updated_at: string;
@@ -76,6 +79,7 @@ export function subscriptionFromRow(row: SubscriptionRow): Subscription {
     currentPeriodEnd: row.current_period_end,
     trialEnd: row.trial_end,
     pastDueSince: row.past_due_since,
+    cancelAtPeriodEnd: row.cancel_at_period_end === true || row.cancel_at_period_end === 1,
     canceledAt: row.canceled_at,
     createdAt: row.created_at,
     updatedAt: row.updated_at,

@@ -23,6 +23,7 @@ export interface PortfolioImportDomain {
   renewalDate: string;
   acquisitionCost: number;
   renewalCost: number;
+  renewalCurrency?: string;
   registrar?: string;
 }
 
@@ -39,6 +40,7 @@ export interface ImportVerdict {
   monetaryFiguresAllowed?: boolean;
   trademarkClear: boolean;
   renewalCost: number;
+  renewalCurrency?: string;
 }
 
 export interface PortfolioImportResponse {
@@ -50,7 +52,11 @@ export interface PortfolioImportResponse {
     drop: number;
     reprice: number;
     annualSavingsEur: number;
+    /** Savings per billing currency: dollars are never added to euros. */
+    annualSavingsByCurrency?: Record<string, number>;
   };
+  /** Rows left out because the plan allowance is full. */
+  overLimit?: { count: number; limitValue: number | null };
 }
 
 export interface OnboardingState {

@@ -95,8 +95,8 @@ const PLANS = [
     net: 0,
     unit: 'to evaluate',
     features: [
-      '25 estimates per month',
-      '5 domains tracked, with the renewal clock',
+      '50 candidates scored per month',
+      '15 domains tracked, with the renewal clock',
       '1 seat and 1 machine key',
       'Upgrade when your real list outgrows it',
     ],
@@ -112,10 +112,10 @@ const PLANS = [
       '500 candidates scored per month',
       '500 domains tracked',
       '3 people, 5 machine keys',
-      '14-day trial with a card, then €29/month',
+      '€29/month, or €290/year (two months free)',
       'Email support answered within one business day',
     ],
-    cta: 'Start Pro trial',
+    cta: 'Get Pro',
     href: '/signup?plan=pro',
     highlighted: true,
   },
@@ -211,17 +211,18 @@ export function LandingPage() {
           <div className="grid gap-10 lg:grid-cols-[3fr_2fr] lg:items-center">
             <div>
               <Badge variant="outline" className="mb-4">
-                Buy or pass, with evidence
+                Renewal decisions, with evidence
               </Badge>
               <h1 className="text-4xl font-bold leading-tight text-text-primary sm:text-5xl">
-                Buy or pass with evidence, not a guessed price.
+                Know which domains to keep before the renewal bill arrives.
               </h1>
               <p className="mt-4 max-w-2xl text-lg text-text-secondary">
-                DOMINUS runs five checks - availability, registry confirmation, scoring, trademark
-                screening and a renewal clock - and gives you a maximum to pay, a trademark verdict
-                and a keep/drop decision. It shows which evidence is missing instead of filling the
-                gap with a number. It never recommends a domain whose trademark could not be
-                checked.
+                Import your registrar export and get a keep, drop or reprice decision for every
+                domain, with the renewal date, the cost and the evidence behind it. When a domain is
+                dropped before it renews, the saving is recorded - realised, never projected. Before
+                you buy, the same method checks availability and screens the trademark. It shows
+                which evidence is missing instead of filling the gap with a number, and it never
+                recommends a domain whose trademark could not be checked.
               </p>
               <p className="mt-3 max-w-2xl text-sm text-text-muted">
                 The output is an estimate, not an appraisal and not investment advice. Verify before
@@ -293,7 +294,8 @@ export function LandingPage() {
               <CardHeader>
                 <CardTitle>Sign In</CardTitle>
                 <CardDescription>
-                  Already have a workspace? Sign in with the API key you saved when it was created.
+                  Already have a workspace? Sign in with your email, or with the API key you saved
+                  when it was created.
                 </CardDescription>
               </CardHeader>
               <CardContent>
@@ -357,10 +359,10 @@ export function LandingPage() {
                 </h2>
                 <p className="mt-3 max-w-2xl text-text-secondary">
                   The mobile app is the installable web app, not a second product. Today gives you
-                  the decisions that need you; Appraise answers buy or pass; Holdings keeps the
-                  renewal clock; Alerts carries the verdicts; Account holds your devices and data
-                  rights. Every screen shows which evidence was available instead of hiding a gap
-                  behind a number.
+                  the decisions that need you; Renewals asks keep, drop or reprice; Holdings keeps
+                  the renewal clock; Alerts carries the verdicts; Account holds your devices and
+                  data rights. Every screen shows which evidence was available instead of hiding a
+                  gap behind a number.
                 </p>
                 <p className="mt-3 max-w-2xl text-sm text-text-muted">
                   The app is free and has no prices, checkout or upgrade button. It shows your plan

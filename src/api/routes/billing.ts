@@ -8,26 +8,32 @@ import type { Config } from '../../config.js';
 import type { SubscriptionPlan } from '../../types/subscription.js';
 import { isAllowedAppUrl } from '../route-utils.js';
 
-const checkoutSchema = z.object({
-  plan: z.enum(['pro', 'team', 'enterprise']),
-  interval: z.enum(['month', 'year']),
-  successUrl: z.string().url(),
-  cancelUrl: z.string().url(),
-  // Optional: custom price ID for enterprise custom pricing (admin use)
-  customPriceId: z.string().optional(),
-  // The acceptance of a specific version of the terms, recorded first-party.
-  contract: z
-    .object({
-      documentVersion: z.string().min(1).max(64),
-      documentHashes: z.record(z.string(), z.string().regex(/^[0-9a-f]{64}$/)),
-      immediatePerformance: z.boolean(),
-      businessCustomer: z.boolean().default(false),
-      art1341Approved: z.boolean().default(false),
-      dpaAccepted: z.boolean().default(false),
-      billingCode: z.string().max(64).optional(),
-    })
-    .optional(),
-});
+const checkoutSchema = z
+  .object({
+    plan: z.enum(['pro', 'team', 'enterprise']),
+    interval: z.enum(['month', 'year']),
+    successUrl: z.string().url(),
+    cancelUrl: z.string().url(),
+    // Optional: custom price ID for enterprise custom pricing (admin use)
+    customPriceId: z.string().optional(),
+    // The acceptance of a specific version of the terms, recorded first-party.
+    contract: z
+      .object({
+        documentVersion: z.string().min(1).max(64),
+        documentHashes: z.record(z.string(), z.string().regex(/^[0-9a-f]{64}$/)),
+        immediatePerformance: z.boolean(),
+        businessCustomer: z.boolean().default(false),
+        art1341Approved: z.boolean().default(false),
+        dpaAccepted: z.boolean().default(false),
+        billingCode: z.string().max(64).optional(),
+      })
+      .optional(),
+  })
+  .refine((v) => v.plan === 'pro' || v.customPriceId !== undefined, {
+    message:
+      'Only the Pro plan is sold self-service (ADR-0111); other plans need an operator-issued price',
+    path: ['plan'],
+  });
 
 /**
  * The subscription lifecycle: a plan change and a cancellation.
@@ -40,7 +46,7 @@ const checkoutSchema = z.object({
 const subscriptionSchema = z.discriminatedUnion('action', [
   z.object({
     action: z.literal('change'),
-    plan: z.enum(['pro', 'team', 'enterprise']),
+    plan: z.literal('pro'),
     interval: z.enum(['month', 'year']),
     contract: z
       .object({
@@ -54,6 +60,7 @@ const subscriptionSchema = z.discriminatedUnion('action', [
       })
       .optional(),
   }),
+  z.object({ action: z.literal('resume') }),
   z.object({
     action: z.literal('cancel'),
     mode: z.enum(['immediate', 'period_end']).default('period_end'),
@@ -79,20 +86,6 @@ export function createBillingRouter(config: Config, billingService: BillingServi
           name: 'Pro',
           monthlyPriceId: billingService.resolvePriceId('pro', 'month') ?? null,
           yearlyPriceId: billingService.resolvePriceId('pro', 'year') ?? null,
-          available: sellable,
-        },
-        {
-          id: 'team',
-          name: 'Team',
-          monthlyPriceId: billingService.resolvePriceId('team', 'month') ?? null,
-          yearlyPriceId: billingService.resolvePriceId('team', 'year') ?? null,
-          available: sellable,
-        },
-        {
-          id: 'enterprise',
-          name: 'Enterprise',
-          monthlyPriceId: billingService.resolvePriceId('enterprise', 'month') ?? null,
-          yearlyPriceId: billingService.resolvePriceId('enterprise', 'year') ?? null,
           available: sellable,
         },
       ];
@@ -381,6 +374,21 @@ export function createBillingRouter(config: Config, billingService: BillingServi
           return;
         }
         res.json(changed);
+        return;
+      }
+
+      if (parsed.data.action === 'resume') {
+        const resumed = await billingService.resumeSubscription(tenantId);
+        if (!resumed) {
+          res.status(404).json({
+            error: {
+              code: 'NOTHING_TO_RESUME',
+              message: 'This subscription is not scheduled to end.',
+            },
+          });
+          return;
+        }
+        res.json(resumed);
         return;
       }
 

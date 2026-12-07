@@ -10,6 +10,7 @@ vi.mock('@/hooks/useBilling', () => ({
   useCreatePortalSession: vi.fn(),
   useChangeSubscription: vi.fn(),
   useCancelSubscription: vi.fn(),
+  useResumeSubscription: vi.fn(),
 }));
 
 vi.mock('@/api/legal', () => ({
@@ -24,6 +25,7 @@ import {
   useCreatePortalSession,
   useChangeSubscription,
   useCancelSubscription,
+  useResumeSubscription,
 } from '@/hooks/useBilling';
 
 const plans = [
@@ -53,6 +55,10 @@ beforeEach(() => {
     isPending: false,
   } as never);
   vi.mocked(useCancelSubscription).mockReturnValue({
+    mutate: vi.fn(),
+    isPending: false,
+  } as never);
+  vi.mocked(useResumeSubscription).mockReturnValue({
     mutate: vi.fn(),
     isPending: false,
   } as never);
@@ -108,7 +114,7 @@ describe('BillingPage', () => {
     expect(screen.queryByText(/VAT for business/)).not.toBeInTheDocument();
   });
 
-  it('advertises the real hosted plan limits (50/50 free, 500/500 Pro)', async () => {
+  it('advertises the real hosted plan limits (50/15 free, 500/500 Pro)', async () => {
     vi.mocked(useSubscription).mockReturnValue({
       data: { subscription: null, isStripeConfigured: true, plans },
       isLoading: false,
@@ -119,7 +125,8 @@ describe('BillingPage', () => {
     await waitFor(() => expect(screen.getByText('500 domains tracked')).toBeInTheDocument());
     expect(screen.getByText('500 candidates scored per month')).toBeInTheDocument();
     expect(screen.getByText('50 candidates scored per month')).toBeInTheDocument();
-    expect(screen.getByText('50 domains tracked')).toBeInTheDocument();
+    expect(screen.getByText('15 domains tracked')).toBeInTheDocument();
+    expect(screen.queryByText('50 domains tracked')).not.toBeInTheDocument();
     expect(screen.queryByText('250 domains tracked')).not.toBeInTheDocument();
     expect(screen.queryByText('25 candidates scored per month')).not.toBeInTheDocument();
   });
@@ -144,6 +151,55 @@ describe('BillingPage', () => {
     await waitFor(() =>
       expect(screen.getByRole('button', { name: 'Cancel subscription' })).toBeInTheDocument(),
     );
+  });
+
+  it('asks for confirmation before cancelling, then offers to keep a scheduled cancellation', async () => {
+    const user = userEvent.setup();
+    const cancel = vi.fn();
+    vi.mocked(useCancelSubscription).mockReturnValue({ mutate: cancel, isPending: false } as never);
+    vi.mocked(useSubscription).mockReturnValue({
+      data: {
+        subscription: {
+          plan: 'pro',
+          status: 'active',
+          stripeCustomerId: 'cus_1',
+          stripeSubscriptionId: 'sub_1',
+          cancelAtPeriodEnd: false,
+        },
+        isStripeConfigured: true,
+        plans,
+      },
+      isLoading: false,
+    } as never);
+
+    render(<BillingPage />, { wrapper: createWrapper() });
+    await user.click(await screen.findByRole('button', { name: 'Cancel subscription' }));
+    expect(cancel).not.toHaveBeenCalled(); // one click is not a cancellation
+    await user.click(screen.getByRole('button', { name: 'Yes, cancel' }));
+    expect(cancel).toHaveBeenCalledWith('period_end', expect.anything());
+  });
+
+  it('shows the end date and a resume button once a cancellation is scheduled', async () => {
+    vi.mocked(useSubscription).mockReturnValue({
+      data: {
+        subscription: {
+          plan: 'pro',
+          status: 'active',
+          stripeCustomerId: 'cus_1',
+          stripeSubscriptionId: 'sub_1',
+          currentPeriodEnd: '2027-01-15T00:00:00.000Z',
+          cancelAtPeriodEnd: true,
+        },
+        isStripeConfigured: true,
+        plans,
+      },
+      isLoading: false,
+    } as never);
+
+    render(<BillingPage />, { wrapper: createWrapper() });
+    expect(await screen.findByRole('button', { name: 'Keep my subscription' })).toBeInTheDocument();
+    expect(screen.getByText(/Your subscription ends on/)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Cancel subscription' })).not.toBeInTheDocument();
   });
 
   it('changes the plan on the existing subscription instead of opening a checkout', async () => {
