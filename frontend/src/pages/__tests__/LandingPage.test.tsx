@@ -62,7 +62,9 @@ beforeEach(() => {
 describe('LandingPage', () => {
   it('says what the product does', () => {
     renderLanding();
-    expect(screen.getByText(/Buy or pass with evidence, not a guessed price/)).toBeInTheDocument();
+    expect(
+      screen.getByText(/Know which domains to keep before the renewal bill arrives/),
+    ).toBeInTheDocument();
   });
 
   it('names the five checks of the pipeline', () => {

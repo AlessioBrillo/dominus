@@ -24,7 +24,7 @@ test.describe('dashboard', () => {
     await expect(page.getByRole('heading', { name: 'Dashboard' })).toBeVisible();
     await expect(page.getByText('Portfolio Domains')).toBeVisible();
     await expect(page.getByText('Keep / Drop')).toBeVisible();
-    await expect(page.getByText('Portfolio Value')).toBeVisible();
+    await expect(page.getByText('Renewals in 60 days')).toBeVisible();
     await expect(page.getByText('Active Alerts')).toBeVisible();
     await expect(page.getByText('€1290')).toBeVisible();
   });

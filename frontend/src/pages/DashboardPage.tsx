@@ -2,7 +2,7 @@
 import { useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import { Play, RefreshCw, ArrowRight } from 'lucide-react';
+import { Clock, RefreshCw, ArrowRight } from 'lucide-react';
 import { BarChart, Bar, XAxis, ResponsiveContainer } from 'recharts';
 import { fetchToday } from '@/api/mobile';
 import { fetchRenewalSavings } from '@/api/portfolio';
@@ -10,7 +10,6 @@ import { queryKeys } from '@/hooks/query-keys';
 import { useDashboardStats } from '@/hooks/useDashboard';
 import { useAcknowledgeAlert, useAcknowledgeAllAlerts } from '@/hooks/useAlerts';
 import { getOnboardingState } from '@/api/onboarding';
-import { RunProgress } from '@/components/RunProgress';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -21,7 +20,6 @@ export function DashboardPage() {
   const { data: result, isLoading, error, refetch } = useDashboardStats();
   const ackAlert = useAcknowledgeAlert();
   const ackAll = useAcknowledgeAllAlerts();
-  const [runId, setRunId] = useState<string | null>(null);
   const [_onboardingCheckDone, setOnboardingCheckDone] = useState(false);
   const today = useQuery({
     queryKey: ['mobile', 'today'],
@@ -45,13 +43,6 @@ export function DashboardPage() {
         setOnboardingCheckDone(true);
       });
   }, [navigate]);
-
-  // A pipeline run needs input. The Candidates page owns the form; this
-  // dashboard button is only an on-ramp, not an empty POST.
-  const startPipeline = () => {
-    setRunId(null);
-    navigate('/candidates');
-  };
 
   if (error && !result) {
     return (
@@ -151,7 +142,8 @@ export function DashboardPage() {
           )}
           {today.data?.decisions.length === 0 && (
             <p className="text-sm text-text-muted">
-              Nothing needs a decision right now. Appraise a domain to get started.
+              Nothing needs a decision right now. Import your portfolio or score a domain to get
+              started.
             </p>
           )}
           {today.data?.decisions.slice(0, 5).map((decision) => (
@@ -207,13 +199,10 @@ export function DashboardPage() {
       <div className="flex items-center justify-between">
         <div>
           <h2 className="text-2xl font-bold text-text-primary">Dashboard</h2>
-          <p className="text-sm text-text-muted mt-1">
-            DOMINUS v{stats?.health?.version ?? '?'} — {stats?.health?.status ?? 'unknown'}
-          </p>
         </div>
         <div className="flex items-center gap-2">
-          <Button onClick={startPipeline}>
-            <Play className="h-4 w-4" /> Run Pipeline
+          <Button onClick={() => navigate('/renewal-review')}>
+            <Clock className="h-4 w-4" /> Review renewals
           </Button>
           <Button variant="outline" aria-label="Refresh dashboard" onClick={() => refetch()}>
             <RefreshCw className="h-4 w-4" aria-hidden="true" />
@@ -224,16 +213,14 @@ export function DashboardPage() {
       {partialFailure && (
         <div className="bg-warning/10 border border-warning/30 text-warning px-4 py-3 rounded-lg text-sm flex items-center justify-between">
           <span>
-            Some data sources unavailable: {failureReasons.map((r) => `/api/v1/${r}`).join(', ')}.
-            Displaying partial data.
+            Some data is unavailable right now ({failureReasons.join(', ')}). Showing what could be
+            loaded.
           </span>
           <Button variant="ghost" size="sm" onClick={() => refetch()}>
             Retry
           </Button>
         </div>
       )}
-
-      <RunProgress runId={runId} />
 
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
         <StatCard
@@ -247,9 +234,9 @@ export function DashboardPage() {
           accent="text-success"
         />
         <StatCard
-          label="Portfolio Value"
-          value={`€${(stats?.totalListValue ?? 0).toFixed(0)}`}
-          accent="text-accent"
+          label="Renewals in 60 days"
+          value={String(stats?.renewalsDueCount ?? 0)}
+          accent={(stats?.renewalsDueCount ?? 0) > 0 ? 'text-warning' : 'text-text-muted'}
         />
         <StatCard
           label="Active Alerts"
@@ -334,24 +321,6 @@ export function DashboardPage() {
             </div>
           </CardContent>
         </Card>
-
-        <Card>
-          <CardHeader>
-            <CardTitle>System Info</CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-3">
-            <InfoRow label="Version" value={stats?.health?.version ?? '—'} />
-            <InfoRow
-              label="Uptime"
-              value={
-                stats?.health?.uptime != null
-                  ? `${Math.floor(stats.health.uptime / 3600)}h ${Math.floor((stats.health.uptime % 3600) / 60)}m`
-                  : '—'
-              }
-            />
-            <InfoRow label="API Status" value={stats?.health?.status ?? 'unknown'} />
-          </CardContent>
-        </Card>
       </div>
     </div>
   );
@@ -367,14 +336,5 @@ function StatCard({ label, value, accent }: { label: string; value: string; acce
         <div className={`text-2xl font-bold font-mono ${accent}`}>{value}</div>
       </CardContent>
     </Card>
-  );
-}
-
-function InfoRow({ label, value }: { label: string; value: string }) {
-  return (
-    <div className="flex justify-between text-sm">
-      <span className="text-text-muted">{label}</span>
-      <span className="text-text-primary font-mono">{value}</span>
-    </div>
   );
 }
