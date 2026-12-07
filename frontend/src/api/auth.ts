@@ -24,6 +24,8 @@ export interface RegisterResponse {
 }
 
 export interface VerificationResponse {
+  /** True when the server already opened a browser session. */
+  session?: boolean;
   tenantId: string;
   key: string;
   prefix: string;

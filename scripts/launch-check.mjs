@@ -241,6 +241,14 @@ if (paidDeployment && mode !== 'cloud') {
     'legal identity',
     'a free validation instance does not publish a registered business identity — that belongs to the paid gate (--cloud --paid)',
   );
+  record(
+    'identity',
+    'info',
+    'free signup',
+    process.env.CLOUD_FREE_SIGNUP_ENABLED === 'true'
+      ? 'CLOUD_FREE_SIGNUP_ENABLED=true: design partners can sign up (the server enforces name, address and contact)'
+      : 'CLOUD_FREE_SIGNUP_ENABLED is not true here: a Cloud instance in that state only runs a waitlist',
+  );
 } else {
   record(
     'identity',

@@ -4,6 +4,11 @@ All notable changes to this project will be documented in this file. See [standa
 
 ### Unreleased
 
+- **free hosted instance:** `CLOUD_FREE_SIGNUP_ENABLED=true` opens free
+  workspaces while checkout stays closed, with matching legal documents; the
+  Pro price is shown as planned. The verification link opens a session and
+  goes to onboarding. A delivered renewal digest records `digest_sent`.
+  Billing is hidden in the community navigation.
 - **evidence (follow-up):** a partial trademark screen now also holds the
   pipeline candidate, refuses bids and listing publication, and strips the buy
   figure from anonymous scores, rescore output and the social image; the

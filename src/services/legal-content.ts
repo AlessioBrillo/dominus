@@ -56,7 +56,7 @@ export const DEFAULT_SOURCE_CODE_URL = 'https://github.com/AlessioBrillo/dominus
 export type LegalDocumentSlug = 'legal-notice' | 'terms' | 'privacy';
 
 /** What the deployment is, as far as the documents are concerned. */
-export type LegalServiceStatus = 'community' | 'cloud_waitlist' | 'cloud_paid';
+export type LegalServiceStatus = 'community' | 'cloud_free' | 'cloud_waitlist' | 'cloud_paid';
 
 export interface LegalSection {
   heading: string;
@@ -110,6 +110,8 @@ export interface LegalContentOptions {
    * deployment that is collecting a waitlist keeps this false.
    */
   paidService?: boolean;
+  /** Hosted instance that opens free workspaces while nothing is sold (ADR-0120). */
+  freeSignup?: boolean;
   /** Optional public waitlist destination. */
   waitlistUrl?: string;
   /** True when the deployment has a mailer able to send confirmations. */
@@ -840,6 +842,100 @@ function privacyPolicy(
 }
 
 /**
+ * The free hosted instance is the waitlist text with one fact changed:
+ * workspaces are open. Sections that deny that are replaced by number, so the
+ * rest (trademark gate, liability, jurisdiction) stays a single text.
+ */
+function asFreeHosted(document: LegalDocument): LegalDocument {
+  const replacements = FREE_HOSTED_SECTIONS[document.slug] ?? {};
+  return {
+    ...document,
+    ...(document.slug === 'terms'
+      ? {
+          scope:
+            'These terms govern this website and the free hosted workspaces while DOMINUS Cloud is not on sale. The paid subscription terms are not in force yet. This English text is the only binding version.',
+        }
+      : {}),
+    sections: document.sections.map((section) => {
+      const number = section.heading.split('.')[0] ?? '';
+      return replacements[number] ?? section;
+    }),
+  };
+}
+
+const FREE_HOSTED_STATUS =
+  'DOMINUS Cloud is open as a free evaluation service. You can create a workspace, import domains and read verdicts within the free limits shown on the website. No payment is collected, no checkout is active and no price shown is an offer.';
+
+const FREE_HOSTED_SECTIONS: Record<string, Record<string, LegalSection>> = {
+  'legal-notice': {
+    '2': {
+      heading: '2. Status of the hosted service',
+      paragraphs: [
+        FREE_HOSTED_STATUS,
+        'The self-hosted community edition is available under the GNU Affero General Public License v3 and runs on infrastructure you control.',
+      ],
+    },
+  },
+  terms: {
+    '1': {
+      heading: '1. Acceptance',
+      paragraphs: [
+        'By creating a workspace or using this website you accept these terms. If you do not accept them, do not use the service. These terms do not govern a paid subscription, because none is offered today.',
+      ],
+    },
+    '2': {
+      heading: '2. The free hosted service',
+      paragraphs: [
+        FREE_HOSTED_STATUS,
+        'The free service may change or end. If it ends, we give at least thirty days of notice by email and you can export your data. Support is provided on a best-effort basis, without an uptime commitment.',
+      ],
+    },
+    '6': {
+      heading: '6. Your workspace and personal data',
+      paragraphs: [
+        'You are responsible for your credentials and for the data you import. The processing of personal data is described in the Privacy Notice. You can export or delete your workspace at any time.',
+      ],
+    },
+    '8': {
+      heading: '8. Age',
+      paragraphs: [
+        'The service is intended for adults who can enter into a contract. You must be at least 18 years old to use it.',
+      ],
+    },
+    '9': {
+      heading: '9. Liability',
+      paragraphs: [
+        'Nothing in these terms excludes or limits liability that cannot be excluded or limited by law, including liability for death or personal injury caused by negligence, fraud, or gross negligence.',
+        'Subject to that, the service is provided free of charge and without a warranty of uninterrupted availability. The operator is not liable for indirect or consequential loss arising from its use.',
+      ],
+    },
+  },
+  privacy: {
+    '2': {
+      heading: '2. What we process and why',
+      paragraphs: [
+        'Account and team data: email address, name, role and seat membership, used to provide the service (art. 6(1)(b) GDPR).',
+        'Verification and authentication data: single-use verification and sign-in links (only their hash is stored), API key metadata and session tokens (art. 6(1)(b) GDPR).',
+        'Service data: the domains, scores, portfolio entries, decisions, outcomes and feedback you create, and the usage counts that enforce the free limits (art. 6(1)(b) GDPR).',
+        'Product events: sign-up, verification, first score, import and decision milestones, counted by us to judge whether the product works. No third-party analytics are used (art. 6(1)(f) GDPR).',
+        'Email: renewal alerts and the monthly renewal digest for your own portfolio (art. 6(1)(b) GDPR).',
+        'Server logs: IP address, request identifiers, user agent and error traces, used to operate and secure the service (art. 6(1)(f) GDPR).',
+      ],
+    },
+    '5': {
+      heading: '5. How long we keep it',
+      paragraphs: ['The retention periods are configurable and, by default:'],
+      bullets: [
+        'Account and service data: until you delete the workspace, plus 30 days for the deletion to propagate through backups.',
+        'Sessions and API tokens: until they expire or you revoke them.',
+        'Server logs: 30 days.',
+        'Backups: the configured rolling window, thirty days by default.',
+      ],
+    },
+  },
+};
+
+/**
  * Assemble the legal surface for this deployment.
  *
  * Pure: it takes the operator identity and the mode as input, so it can be
@@ -857,14 +953,17 @@ export function buildLegalContent(options: LegalContentOptions): LegalContent {
     ? 'community'
     : paidService
       ? 'cloud_paid'
-      : 'cloud_waitlist';
+      : options.freeSignup === true
+        ? 'cloud_free'
+        : 'cloud_waitlist';
   const updatedAt = options.updatedAt ?? LEGAL_DOCUMENTS_UPDATED_AT;
   const sourceCodeUrl = options.sourceCodeUrl ?? DEFAULT_SOURCE_CODE_URL;
-  const documents = [
+  const base = [
     legalNotice(identity, cloudMode, paidService, options.waitlistUrl, sourceCodeUrl),
     termsOfService(identity, cloudMode, paidService, sourceCodeUrl),
     privacyPolicy(identity, cloudMode, paidService, options.waitlistUrl, sourceCodeUrl),
   ];
+  const documents = status === 'cloud_free' ? base.map(asFreeHosted) : base;
   const contentHash = createHash('sha256').update(JSON.stringify(documents)).digest('hex');
   const documentHashes = Object.fromEntries(
     documents.map((d) => [d.slug, createHash('sha256').update(JSON.stringify(d)).digest('hex')]),

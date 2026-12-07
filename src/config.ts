@@ -2378,6 +2378,15 @@ const configSchema = z
       .default(false),
 
     /**
+     * Open free self-service workspaces on a hosted instance while nothing is
+     * sold (ADR-0120 validation instance). Checkout stays closed. Requires a
+     * published operator identity: the privacy notice must name a controller.
+     */
+    CLOUD_FREE_SIGNUP_ENABLED: z
+      .preprocess((v) => (typeof v === 'string' ? v === 'true' : Boolean(v)), z.boolean())
+      .default(false),
+
+    /**
      * Public waitlist destination shown while CLOUD_PAID_ENABLED is false.
      * It may be an external form (the form must name its provider and link
      * its privacy notice) or a project page. When unset, the landing page
@@ -2432,8 +2441,7 @@ const configSchema = z
     STRIPE_PRICE_ID_PRO_YEARLY: z.string().optional(),
 
     /**
-     * Stripe Price IDs for the team plan (€79/mo, 10 seats, 2,500 candidates
-     * scored/month). A pipeline run meters its candidate count (ADR-0038), so
+     * Stripe Price IDs for the legacy team plan (not sold self-service, ADR-0121). A pipeline run meters its candidate count (ADR-0038), so
      * run throughput is bounded by the monthly candidate budget — enforcement
      * is per calendar month, not per day.
      * Required to offer team checkout; when unset, team subscriptions are

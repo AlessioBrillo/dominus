@@ -1632,6 +1632,7 @@ export async function createDependencies(config: Config): Promise<DominusDepende
     portfolioManager,
     savings: renewalSavingsService,
     mailer,
+    events: new EventRepository(repos.provider),
     ownerEmail: async (tenantId: string): Promise<string | undefined> => {
       const seats = await repos.teamSeatsRepo.findByTenantId(tenantId);
       const byEmail = (seat: { userId: string }): boolean => seat.userId.includes('@');

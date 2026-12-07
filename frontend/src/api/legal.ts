@@ -2,7 +2,7 @@
 import { api } from './client';
 
 export type LegalDocumentSlug = 'legal-notice' | 'terms' | 'privacy';
-export type LegalServiceStatus = 'community' | 'cloud_waitlist' | 'cloud_paid';
+export type LegalServiceStatus = 'community' | 'cloud_free' | 'cloud_waitlist' | 'cloud_paid';
 
 export interface LegalSection {
   heading: string;

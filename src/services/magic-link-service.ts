@@ -97,6 +97,12 @@ export class MagicLinkService {
     }
   }
 
+  /** A session for a mailbox just proven by another single-use link. */
+  async openSession(email: string, tenantId: string): Promise<string | undefined> {
+    if (!this.enabled) return undefined;
+    return this.deps.mintSession({ sub: subjectFor(email), tenantId, role: 'owner', email });
+  }
+
   /** Returns undefined for every invalid token (expired, reused, unknown). */
   async confirm(tokenInput: string): Promise<MagicLinkConfirmation | undefined> {
     if (!this.enabled) return undefined;

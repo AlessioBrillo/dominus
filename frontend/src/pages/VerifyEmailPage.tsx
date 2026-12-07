@@ -31,6 +31,13 @@ export function VerifyEmailPage() {
     verifyEmail(token)
       .then((result) => {
         if (cancelled) return;
+        if (result.session) {
+          // Full load, so the app starts from the new session cookie.
+          const wantsPro = localStorage.getItem('dominus_plan_intent') === 'pro';
+          localStorage.removeItem('dominus_plan_intent');
+          window.location.assign(wantsPro ? '/billing' : '/onboarding');
+          return;
+        }
         setApiKey(result.key);
         setState('done');
       })

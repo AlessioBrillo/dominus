@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { registerTenant } from '@/api/auth';
 import { useLegalContent } from '@/hooks/useLegalContent';
@@ -12,11 +12,6 @@ const REPOSITORY_URL = 'https://github.com/AlessioBrillo/dominus';
 export function SignupPage() {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
-  // "Start Pro trial" carries the chosen plan through signup. Without this
-  // the CTA landed on the free signup and the intent was lost: the visitor
-  // who clicked a paid plan was never shown the checkout step.
-  const wantsPro = searchParams.get('plan') === 'pro';
-  const afterSignup = wantsPro ? '/billing' : '/';
   const { data: legal, isLoading, isError } = useLegalContent();
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
@@ -28,6 +23,13 @@ export function SignupPage() {
   const [verificationSent, setVerificationSent] = useState(false);
 
   const isWaitlist = legal?.status === 'cloud_waitlist';
+  // A paid plan chosen on the landing page survives the signup. localStorage
+  // and not state: the verification link opens in another tab.
+  const wantsPro = searchParams.get('plan') === 'pro' && legal?.status === 'cloud_paid';
+  const afterSignup = wantsPro ? '/billing' : '/';
+  useEffect(() => {
+    if (wantsPro) localStorage.setItem('dominus_plan_intent', 'pro');
+  }, [wantsPro]);
   const waitlistHref = legal?.waitlistUrl ?? REPOSITORY_URL;
 
   // A closed signup must not flicker into a workspace form while the legal

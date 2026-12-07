@@ -1,4 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+import { SESSION_COOKIE } from '../../providers/auth/session-jwt.js';
+import { sessionCookieOptions } from '../session-cookie.js';
 import { Router } from 'express';
 import type { Request, Response, NextFunction } from 'express';
 import { z } from 'zod';
@@ -97,6 +99,10 @@ export function createAuthRouter(
   recoveryEnabled = true,
   signupEnabled = true,
   eventRepo?: EventRepository,
+  session?: {
+    open: (email: string, tenantId: string) => Promise<string | undefined>;
+    ttlMs: number;
+  },
 ): Router {
   const router = Router();
 
@@ -140,7 +146,7 @@ export function createAuthRouter(
             error: {
               code: 'SIGNUP_CLOSED',
               message:
-                'DOMINUS Cloud is not open for paid subscriptions yet. Join the waitlist from the landing page.',
+                'Sign-up is not open on this instance yet. Join the waitlist from the landing page.',
             },
           });
           return;
@@ -337,7 +343,13 @@ export function createAuthRouter(
             }),
           );
         }
+        // The link already proved the mailbox: do not send a second one.
+        const token = await session?.open(verified.email, verified.tenantId);
+        if (token !== undefined && session) {
+          res.cookie(SESSION_COOKIE, token, sessionCookieOptions(session.ttlMs));
+        }
         res.json({
+          session: token !== undefined,
           tenantId: verified.tenantId,
           key: verified.key.fullKey,
           prefix: verified.key.prefix,

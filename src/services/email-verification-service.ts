@@ -59,6 +59,7 @@ export interface IssuedVerification {
 
 export interface VerifiedWorkspace {
   tenantId: string;
+  email: string;
   key: GeneratedKeyResult;
 }
 
@@ -167,7 +168,7 @@ export class EmailVerificationService {
     }
 
     const key = await this.#mintKey(verification.tenantId, 'DOMINUS workspace');
-    return { tenantId: verification.tenantId, key };
+    return { tenantId: verification.tenantId, email: verification.email, key };
   }
 
   /**
@@ -250,7 +251,7 @@ export class EmailVerificationService {
   async confirmRecovery(token: string): Promise<VerifiedWorkspace> {
     const verification = await this.#consume(token, 'recovery');
     const key = await this.#mintKey(verification.tenantId, 'DOMINUS workspace (recovered)');
-    return { tenantId: verification.tenantId, key };
+    return { tenantId: verification.tenantId, email: verification.email, key };
   }
 
   async #consume(

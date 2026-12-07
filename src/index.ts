@@ -135,6 +135,7 @@ async function main(): Promise<void> {
     identity: identityFromConfig(config),
     cloudMode: config.IS_CLOUD_MODE,
     paidService: config.CLOUD_PAID_ENABLED,
+    freeSignup: config.CLOUD_FREE_SIGNUP_ENABLED,
     securityContactAvailable: securityContact !== undefined,
     sourceCodeUrl: config.SOURCE_CODE_URL,
     ...(config.CLOUD_WAITLIST_URL ? { waitlistUrl: config.CLOUD_WAITLIST_URL } : {}),
@@ -184,6 +185,18 @@ async function main(): Promise<void> {
     if (deps.magicLinkService === undefined || !deps.magicLinkService.enabled) {
       logger.fatal(
         'FATAL: MAGIC_LINK_ENABLED=true requires SMTP_URL (a sign-in link must be deliverable).',
+      );
+      process.exit(1);
+    }
+  }
+
+  if (config.CLOUD_FREE_SIGNUP_ENABLED && config.IS_CLOUD_MODE && !config.CLOUD_PAID_ENABLED) {
+    const missing = missingIdentityFields(legalContent.identity);
+    if (missing.length > 0) {
+      logger.fatal(
+        { missing },
+        'FATAL: CLOUD_FREE_SIGNUP_ENABLED=true opens accounts, so the operator identity (LEGAL_*) ' +
+          'must be complete: the privacy notice has to name the controller.',
       );
       process.exit(1);
     }
@@ -451,8 +464,15 @@ async function main(): Promise<void> {
       deps.verificationService,
       config.SIGNUP_EMAIL_VERIFICATION,
       config.AUTH_RECOVERY_ENABLED,
-      !config.IS_CLOUD_MODE || config.CLOUD_PAID_ENABLED,
+      !config.IS_CLOUD_MODE || config.CLOUD_PAID_ENABLED || config.CLOUD_FREE_SIGNUP_ENABLED,
       deps.eventRepo,
+      deps.magicLinkService
+        ? {
+            open: (email: string, tenantId: string): Promise<string | undefined> =>
+              deps.magicLinkService!.openSession(email, tenantId),
+            ttlMs: config.AUTH0_SESSION_TTL_HOURS * 60 * 60 * 1000,
+          }
+        : undefined,
     ),
   );
 

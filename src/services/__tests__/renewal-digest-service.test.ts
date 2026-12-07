@@ -90,4 +90,21 @@ describe('RenewalDigestService', () => {
     expect(result.renewingSoon).toBe(1);
     expect(result.realisedAvoidedRenewalEur).toBe(18);
   });
+
+  it('records digest_sent only for a delivered digest', async () => {
+    const record = vi.fn();
+    const service = new RenewalDigestService({
+      portfolioManager: { list: vi.fn().mockResolvedValue([]) } as unknown as PortfolioManager,
+      savings: {
+        getRealised: vi.fn().mockResolvedValue({ realisedAvoidedRenewalEur: 0, count: 0 }),
+      },
+      mailer: { configured: true, send: vi.fn() } as unknown as Mailer,
+      ownerEmail: vi.fn().mockResolvedValue('owner@example.com'),
+      events: { record },
+    });
+
+    await service.sendForTenant('t1');
+
+    expect(record).toHaveBeenCalledWith({ tenantId: 't1', type: 'digest_sent' });
+  });
 });

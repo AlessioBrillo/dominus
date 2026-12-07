@@ -113,7 +113,7 @@ const PLANS = [
       '500 domains tracked',
       '3 people, 5 machine keys',
       '€29/month, or €290/year (two months free)',
-      'Email support answered within one business day',
+      'Email support answered within two business days',
     ],
     cta: 'Get Pro',
     href: '/signup?plan=pro',
@@ -148,6 +148,9 @@ export function LandingPage() {
   // A store build never shows a price or a purchase path (ADR-0114).
   const isPaid = status === 'cloud_paid' && !IS_STORE_BUILD;
   const isWaitlist = status === 'cloud_waitlist';
+  // Free hosted instance: the price is announced, nothing can be bought.
+  const isFree = status === 'cloud_free' && !IS_STORE_BUILD;
+  const showPricing = isPaid || isFree;
   // A community deployment has no tenant provisioning: sending a first-time
   // self-hoster to /signup produces a form that cannot succeed.
   const isCommunity = status === 'community';
@@ -183,7 +186,7 @@ export function LandingPage() {
             <a href="#mobile" className="text-sm text-text-secondary hover:text-text-primary">
               Mobile
             </a>
-            {isPaid && (
+            {showPricing && (
               <a href="#pricing" className="text-sm text-text-secondary hover:text-text-primary">
                 Pricing
               </a>
@@ -444,13 +447,16 @@ export function LandingPage() {
             </div>
           </section>
         ) : (
-          isPaid && (
+          showPricing && (
             <section id="pricing" className="border-t border-border bg-bg-secondary">
               <div className="mx-auto max-w-6xl px-4 py-16">
                 <h2 className="text-2xl font-bold text-text-primary">Pricing</h2>
                 <p className="mt-2 max-w-2xl text-text-secondary">
                   Every plan runs the same engine. The limits are the work you ask the platform to
-                  do. {vatExplainer(vatRegime)}
+                  do.{' '}
+                  {isFree
+                    ? 'The hosted service is free today. The Pro price is the planned one: it is not on sale and may change.'
+                    : vatExplainer(vatRegime)}
                 </p>
                 <div className="mt-8 grid gap-6 md:grid-cols-3">
                   {PLANS.map((plan) => (
@@ -469,7 +475,9 @@ export function LandingPage() {
                           <span className="text-sm text-text-muted">{plan.unit}</span>
                         </p>
                         {plan.net > 0 && (
-                          <p className="mt-1 text-xs text-text-muted">{priceNote()}</p>
+                          <p className="mt-1 text-xs text-text-muted">
+                            {isFree ? 'Planned price, not on sale yet' : priceNote()}
+                          </p>
                         )}
                         <ul className="mt-4 space-y-2">
                           {plan.features.map((item) => (
@@ -484,7 +492,7 @@ export function LandingPage() {
                             </li>
                           ))}
                         </ul>
-                        {plan.href.startsWith('http') ? (
+                        {isFree && plan.net > 0 ? null : plan.href.startsWith('http') ? (
                           <a
                             href={plan.href}
                             rel="noreferrer"
@@ -508,14 +516,17 @@ export function LandingPage() {
                     </Card>
                   ))}
                 </div>
-                <p className="mt-6 text-xs text-text-muted">
-                  Annual billing is €290 (ten monthly payments). Dedicated infrastructure with a
-                  custom SLA and SSO is arranged by agreement —{' '}
-                  <a className="underline" href={dedicatedHref}>
-                    contact us
-                  </a>
-                  . The consumer may withdraw within 14 days and pays only for the service supplied.
-                </p>
+                {isPaid && (
+                  <p className="mt-6 text-xs text-text-muted">
+                    Annual billing is €290 (ten monthly payments). Dedicated infrastructure with a
+                    custom SLA and SSO is arranged by agreement —{' '}
+                    <a className="underline" href={dedicatedHref}>
+                      contact us
+                    </a>
+                    . The consumer may withdraw within 14 days and pays only for the service
+                    supplied.
+                  </p>
+                )}
               </div>
             </section>
           )

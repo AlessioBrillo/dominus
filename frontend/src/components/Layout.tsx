@@ -38,6 +38,7 @@ import { LandingPage } from '@/pages/LandingPage';
 import { Button } from '@/components/ui/button';
 import { LegalFooter } from '@/components/LegalFooter';
 import { cn } from '@/lib/utils';
+import { useLegalContent } from '@/hooks/useLegalContent';
 import { inviteTokenFromPath, rememberInvite, takeInvite } from '@/lib/pending-invite';
 
 /** The decision-first destinations: one question per candidate or holding. */
@@ -104,7 +105,11 @@ export function Layout() {
   // outlive the request that proved the API is reachable.
   const healthLabel = healthFailed ? 'Disconnected' : healthy ? 'Connected' : 'Connecting';
   const healthDot = healthFailed ? 'bg-red-500' : healthy ? 'bg-green-500' : 'bg-amber-500';
-  const allNavItems = [...primaryNavItems, ...advancedNavItems];
+  // A self-hosted deployment has nothing to bill (ADR-0026).
+  const { data: legal } = useLegalContent();
+  const allNavItems = [...primaryNavItems, ...advancedNavItems].filter(
+    (item) => item.to !== '/billing' || legal?.status !== 'community',
+  );
   const visibleNav = isOperator ? [...allNavItems, ...operatorNavItems] : allNavItems;
   const navigate = useNavigate();
   const { pathname } = useLocation();

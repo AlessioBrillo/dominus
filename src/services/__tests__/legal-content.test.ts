@@ -98,6 +98,17 @@ describe('buildLegalContent', () => {
     expect(text).toContain(IDENTITY.supervisoryAuthority);
   });
 
+  it('describes a free hosted instance as open for workspaces, with nothing on sale', () => {
+    const content = buildLegalContent({ identity: IDENTITY, cloudMode: true, freeSignup: true });
+    expect(content.status).toBe('cloud_free');
+    const text = JSON.stringify(content.documents);
+    expect(text).not.toContain('no workspace is created');
+    expect(text).not.toContain('Signup for new workspaces is closed');
+    expect(text).toContain('Account and team data');
+    expect(text).not.toContain('Billing data:');
+    expect(text).toContain('No payment is collected');
+  });
+
   it('names the waitlist provider when one is configured', () => {
     const content = buildLegalContent({
       identity: IDENTITY,

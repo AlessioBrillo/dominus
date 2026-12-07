@@ -56,6 +56,7 @@ function buildApp(
   recoveryEnabled = true,
   signupEnabled = true,
   eventRepo?: EventRepository,
+  session?: Parameters<typeof createAuthRouter>[7],
 ): Application {
   const app = express();
   app.use(express.json());
@@ -69,6 +70,7 @@ function buildApp(
       recoveryEnabled,
       signupEnabled,
       eventRepo,
+      session,
     ),
   );
   app.use(errorHandler);
@@ -179,6 +181,27 @@ describe('API: /api/v1/auth/verify-email', () => {
     expect(verification.verifySignup).toHaveBeenCalledWith(
       'a-verification-token-with-enough-entropy',
     );
+  });
+
+  it('opens a browser session when passwordless sign-in is available', async () => {
+    const open = vi.fn().mockResolvedValue('session-jwt');
+    const app = buildApp(
+      makeProvisioningService(),
+      makeVerificationService(true),
+      'required',
+      true,
+      true,
+      undefined,
+      { open, ttlMs: 60_000 },
+    );
+
+    const res = await request(app)
+      .post('/api/v1/auth/verify-email')
+      .send({ token: 'a-verification-token-with-enough-entropy' });
+
+    expect(res.body.session).toBe(true);
+    expect(res.headers['set-cookie']?.[0]).toContain('session-jwt');
+    expect(open).toHaveBeenCalled();
   });
 
   it('still returns the key when the funnel event store is down', async () => {

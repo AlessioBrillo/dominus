@@ -653,6 +653,7 @@ describe('Dependency Injection ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â compositio
       DROP_EXECUTION_DRY_RUN: true,
       DROP_EXECUTION_COOLDOWN_DAYS: 30,
       DROP_EXECUTION_HARD_DELETE: false,
+      CLOUD_FREE_SIGNUP_ENABLED: false,
     } as const;
 
     const notifiers = buildNotifiers(config as Parameters<typeof buildNotifiers>[0]);

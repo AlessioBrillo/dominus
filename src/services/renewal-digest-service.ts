@@ -18,6 +18,8 @@ interface RenewalDigestDeps {
     getRealised(): Promise<{ realisedAvoidedRenewalEur: number; count: number }>;
   };
   mailer: Mailer | undefined;
+  /** Product-event sink for the validation evidence (ADR-0120). */
+  events?: { record(event: { tenantId: string; type: string }): Promise<void> };
   ownerEmail: (tenantId: string) => Promise<string | undefined>;
   /** Look-ahead window in days. Default 60. */
   horizonDays?: number;
@@ -86,6 +88,7 @@ export class RenewalDigestService {
         text: `${lines.join('\n')}\n`,
       });
       summary.sent = true;
+      await this.deps.events?.record({ tenantId, type: 'digest_sent' });
     } catch (error) {
       logger.warn({ error, tenantId }, 'Renewal digest could not be delivered');
     }
