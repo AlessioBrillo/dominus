@@ -224,13 +224,18 @@ Imported ${String(imported)} of ${String(result.rows.length)} domains.
       process.stdout.write(`Re-scoring ${portfolioEntries.length} portfolio domain(s)…\n`);
 
       const summary = await manager.rescoreAll();
-      let ok = 0;
-      let blocked = 0;
-      let errored = 0;
+      const results = summary.results;
+      const errored = results.filter((r) => r.error !== undefined).length;
+      const blocked = results.filter(
+        (r) => r.error === undefined && r.trademarkVerdict === GateVerdict.Blocked,
+      ).length;
+      const ok = results.filter((r) => r.error === undefined && r.trademarkClear).length;
+      // Partial or unanswered screens are neither cleared nor blocked: they need a retry.
+      const pending = results.length - errored - blocked - ok;
 
       if (!options.quiet) {
         process.stdout.write('\n');
-        for (const r of summary.results) {
+        for (const r of results) {
           const price = r.suggestedListPrice > 0 ? `€${r.suggestedListPrice.toFixed(0)}` : 'n/a';
           const tm = r.trademarkClear
             ? 'TM:clear'
@@ -239,30 +244,16 @@ Imported ${String(imported)} of ${String(result.rows.length)} domains.
               : r.trademarkVerdict === GateVerdict.Blocked
                 ? `TM:blocked(${r.matchedMark ?? '?'})`
                 : 'TM:unverified';
-
-          if (r.error !== undefined) {
-            errored++;
-            process.stdout.write(`  ${r.domain.padEnd(30)} ERROR  ${r.error}\n`);
-          } else if (!r.trademarkClear && r.trademarkVerdict === GateVerdict.Blocked) {
-            blocked++;
-            process.stdout.write(
-              `  ${r.domain.padEnd(30)} score: ${String(r.calibratedScore).padStart(3)}  list: ${price.padStart(6)}  ${tm}\n`,
-            );
-          } else {
-            ok++;
-            process.stdout.write(
-              `  ${r.domain.padEnd(30)} score: ${String(r.calibratedScore).padStart(3)}  list: ${price.padStart(6)}  ${tm}\n`,
-            );
-          }
+          process.stdout.write(
+            r.error !== undefined
+              ? `  ${r.domain.padEnd(30)} ERROR  ${r.error}\n`
+              : `  ${r.domain.padEnd(30)} score: ${String(r.calibratedScore).padStart(3)}  list: ${price.padStart(6)}  ${tm}\n`,
+          );
         }
-      } else {
-        ok = summary.results.filter((r) => r.error === undefined && r.trademarkClear).length;
-        blocked = summary.results.filter((r) => r.trademarkVerdict === GateVerdict.Blocked).length;
-        errored = summary.results.filter((r) => r.error !== undefined).length;
       }
 
       process.stdout.write(
-        `\nRescore complete in ${summary.totalDurationMs}ms — ${ok} cleared, ${blocked} TM-blocked, ${errored} errored. Verdicts refreshed.\n`,
+        `\nRescore complete in ${summary.totalDurationMs}ms — ${ok} cleared, ${pending} TM-pending, ${blocked} TM-blocked, ${errored} errored. Verdicts refreshed.\n`,
       );
     });
 

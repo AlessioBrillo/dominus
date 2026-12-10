@@ -11,6 +11,7 @@ import { scoreDatasetJsonLd, breadcrumbJsonLd, organizationJsonLd, metaTags } fr
 import type { JsonLdScoreData } from './jsonld.js';
 import {
   hasValueRangeEvidence,
+  FAVOURABLE_WEIGHTED_SCORE,
   formatValueRangeEvidence,
 } from '../../scoring/decision-contract.js';
 import type { ValueRange } from '../../types/score.js';
@@ -100,13 +101,13 @@ export function renderDomainPage(
     ? [
         `<div class="stat"><div class="stat-label">Evidence-backed range</div><div class="stat-value">${escapeHtml(formatValueRangeEvidence(score.valueRange))}</div></div>`,
         `<div class="stat"><div class="stat-label">Confidence</div><div class="stat-value">${(score.confidence * 100).toFixed(0)}%</div></div>`,
-        `<div class="stat"><div class="stat-label">Weighted Score</div><div class="stat-value ${score.weightedScore >= 50 ? 'positive' : 'negative'}">${score.weightedScore.toFixed(2)}</div></div>`,
+        `<div class="stat"><div class="stat-label">Weighted Score</div><div class="stat-value ${score.weightedScore >= FAVOURABLE_WEIGHTED_SCORE ? 'positive' : 'negative'}">${score.weightedScore.toFixed(2)}</div></div>`,
         `<div class="stat"><div class="stat-label">Verdict</div><div class="stat-value ${score.recommended ? 'positive' : 'negative'}">${verdict}</div></div>`,
       ].join('\n')
     : [
         '<div class="stat"><div class="stat-label">Range</div><div class="stat-value">not calculable (fewer than 3 comparable sales)</div></div>',
         `<div class="stat"><div class="stat-label">Confidence</div><div class="stat-value">${(score.confidence * 100).toFixed(0)}%</div></div>`,
-        `<div class="stat"><div class="stat-label">Weighted Score</div><div class="stat-value ${score.weightedScore >= 50 ? 'positive' : 'negative'}">${score.weightedScore.toFixed(2)}</div></div>`,
+        `<div class="stat"><div class="stat-label">Weighted Score</div><div class="stat-value ${score.weightedScore >= FAVOURABLE_WEIGHTED_SCORE ? 'positive' : 'negative'}">${score.weightedScore.toFixed(2)}</div></div>`,
         '<div class="stat"><div class="stat-label">Verdict</div><div class="stat-value negative">PASS</div></div>',
       ].join('\n');
 

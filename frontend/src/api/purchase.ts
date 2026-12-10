@@ -11,6 +11,7 @@ export interface PurchaseCheckResponse {
     confidence: number | null;
     suggestedBuyMax: number | null;
     trademarkClear: boolean;
+    trademarkVerdict?: string;
     operatorApprovalRequired: boolean;
   };
 }

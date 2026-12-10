@@ -276,9 +276,11 @@ export class MetricsCollector {
     euipoOk: boolean;
   }): void {
     this.#tmGateObserved = true;
-    if (stats.verdict === 'clear') {
+    // A partial screen is not clear: it is counted only under partial.
+    if (stats.verdict === 'clear' && stats.partial) {
+      this.#tmGatePartial++;
+    } else if (stats.verdict === 'clear') {
       this.#tmGateClear++;
-      if (stats.partial) this.#tmGatePartial++;
     } else if (stats.verdict === 'blocked') {
       this.#tmGateBlocked++;
     } else {

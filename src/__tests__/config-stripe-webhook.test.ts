@@ -15,3 +15,17 @@ describe('Stripe webhook secret', () => {
     expect(() => loadConfig()).toThrow(/STRIPE_WEBHOOK_SECRET/);
   });
 });
+
+describe('Free hosted signup', () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    resetConfig();
+  });
+
+  it('needs sign-in links: without them a verified user has no way in', () => {
+    vi.stubEnv('CLOUD_FREE_SIGNUP_ENABLED', 'true');
+    vi.stubEnv('MAGIC_LINK_ENABLED', 'false');
+    resetConfig();
+    expect(() => loadConfig()).toThrow(/MAGIC_LINK_ENABLED/);
+  });
+});

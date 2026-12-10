@@ -4,6 +4,20 @@ All notable changes to this project will be documented in this file. See [standa
 
 ### Unreleased
 
+- **true numbers:** the portfolio score is no longer multiplied by 100 twice
+  (85, not 8500); public pages colour a score favourable at 0.5 on its 0–1
+  scale (every domain read red); the acquisition funnel allocates no budget
+  and prints no money for a candidate without comparable sales; the
+  onboarding sample serves no money without comps and is no longer counted
+  as the first score; a partial trademark screen is counted only as partial
+  in the metrics and as pending in `portfolio rescore`; the buy page says
+  "not verified" instead of "matches a registered trademark" when a source
+  did not answer; the usage page says "limit reached" at the limit and "over"
+  only above it; the anonymous renewal check has its own rate limit (3 per
+  minute per IP); `CLOUD_FREE_SIGNUP_ENABLED` without `MAGIC_LINK_ENABLED` is
+  a start-up error; the legal text says comparable-sales ranges, not
+  valuations, and the for-sale page no longer claims to keep offers it never
+  receives.
 - **candidates:** a stored score keeps its comparable-sales range (migration 0082) and the candidate list returns it: range, estimates and the Buy button
   were never shown after a run. Scores stored before show no money until the
   candidate is scored again.

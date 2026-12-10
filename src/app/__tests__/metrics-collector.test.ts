@@ -113,7 +113,7 @@ describe('MetricsCollector trademark gate', () => {
     expect(tm.euipoFailuresTotal).toBe(1);
   });
 
-  it('counts partial clear verdicts separately', () => {
+  it('counts a partial screen only as partial, never as clear', () => {
     const collector = new MetricsCollector();
     collector.recordTrademarkGate({
       verdict: 'clear',
@@ -124,7 +124,7 @@ describe('MetricsCollector trademark gate', () => {
     collector.recordTrademarkGate({ verdict: 'clear', usptoOk: true, euipoOk: true });
 
     const tm = collector.snapshot().pipeline.trademarkGate!;
-    expect(tm.clearTotal).toBe(2);
+    expect(tm.clearTotal).toBe(1);
     expect(tm.partialTotal).toBe(1);
     expect(tm.euipoFailuresTotal).toBe(1);
   });

@@ -4,7 +4,7 @@ import type { Request, Response, NextFunction } from 'express';
 import { z } from 'zod';
 import type { DatabaseProvider } from '../../db/provider/interface.js';
 import type { ScoringEngine } from '../../scoring/scoring-engine.js';
-import { buildDecisionView } from '../../scoring/decision-contract.js';
+import { buildDecisionView, sanitizeScoreForDecision } from '../../scoring/decision-contract.js';
 import { GateVerdict, type TrademarkGate } from '../../trademark/trademark-gate.js';
 import type { PortfolioManager } from '../../portfolio/portfolio-manager.js';
 import { parseDomain, isValidDomain } from '../../utils/domain.js';
@@ -110,7 +110,11 @@ export function createOnboardingRouter(
               waybackSnapshots: d.wayback,
             });
 
-            let trademark: Record<string, unknown> | null = null;
+            let trademark: {
+              verdict: string;
+              verifiedSources: unknown;
+              partial?: boolean | undefined;
+            } | null = null;
             if (trademarkGate) {
               try {
                 const gateResult = await trademarkGate.check(d.domain);
@@ -124,7 +128,11 @@ export function createOnboardingRouter(
               }
             }
 
-            return { domain: d.domain, score, trademark };
+            return {
+              domain: d.domain,
+              score: sanitizeScoreForDecision(score, trademark ?? undefined),
+              trademark,
+            };
           }),
         );
 
@@ -133,7 +141,7 @@ export function createOnboardingRouter(
           'sample_run_viewed',
           JSON.stringify({ sampleCount: SAMPLE_DOMAINS.length }),
         ]);
-        await recordMilestone(eventRepo, tid, 'first_score', { source: 'sample' });
+        // A canned sample is not the user's first score: the ADR-0120 funnel counts real work only.
 
         res.json({ results, sampleCount: SAMPLE_DOMAINS.length });
       } catch (err: unknown) {
