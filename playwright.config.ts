@@ -70,6 +70,12 @@ export default defineConfig({
       // Backups stay inside the wiped E2E directory: ./data may be root-owned
       // after a Docker step in CI, which made the pre-migration backup fail.
       BACKUP_DIR: './.e2e/backup',
+      // One IP runs the whole suite: the production per-IP limits would turn
+      // /public/legal into a 429 halfway through and the pages would render
+      // without their deployment facts.
+      PUBLIC_RATE_LIMIT_MAX: '10000',
+      POST_RATE_LIMIT_MAX: '10000',
+      PER_DOMAIN_RATE_LIMIT_MAX: '10000',
       API_KEYS: 'admin=sk-e2e-test-key',
       WORKER_ENABLED: 'false',
       SCHEDULER_ENABLED: 'false',

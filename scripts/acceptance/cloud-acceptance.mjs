@@ -48,12 +48,7 @@ const BASE_URL = `http://127.0.0.1:${PORT}`;
 const KEEP = process.env.KEEP_ACCEPTANCE === '1';
 const SKIP_BUILD = process.env.ACCEPTANCE_SKIP_BUILD === '1';
 
-const COMPOSE_FILES = [
-  '-f',
-  'docker-compose.acceptance.yml',
-  '-f',
-  'docker-compose.unbound.yml',
-];
+const COMPOSE_FILES = ['-f', 'docker-compose.acceptance.yml', '-f', 'docker-compose.unbound.yml'];
 
 // The two database roles, exactly as the production split has them:
 // migrations run as the owner, the application connects as the scoped
@@ -118,7 +113,11 @@ function sh(args, { env = COMPOSE_ENV, allowFailure = false, timeout = 180_000 }
     }).toString();
   } catch (err) {
     if (allowFailure) {
-      return { error: err, stdout: err.stdout?.toString() ?? '', stderr: err.stderr?.toString() ?? '' };
+      return {
+        error: err,
+        stdout: err.stdout?.toString() ?? '',
+        stderr: err.stderr?.toString() ?? '',
+      };
     }
     throw new Error(
       `docker ${args.join(' ')} failed: ${(err.stderr?.toString() ?? err.message)
@@ -143,15 +142,7 @@ function composeExec(service, command, { env = {}, as = null } = {}) {
 
 /** Run SQL as the database owner (bypasses RLS — that is the point). */
 function sqlOwner(query) {
-  return composeExec('postgres', [
-    'psql',
-    '-U',
-    'dominus',
-    '-d',
-    'dominus',
-    '-tAc',
-    query,
-  ]).trim();
+  return composeExec('postgres', ['psql', '-U', 'dominus', '-d', 'dominus', '-tAc', query]).trim();
 }
 
 /** Run SQL as the application role (subject to RLS — that is the point). */
@@ -164,17 +155,7 @@ function sqlAppRole(query, { tenant = null } = {}) {
   if (tenant) env.PGOPTIONS = `-c app.tenant_id=${tenant}`;
   return composeExec(
     'postgres',
-    [
-      'psql',
-      '-h',
-      '127.0.0.1',
-      '-U',
-      APP_ROLE,
-      '-d',
-      'dominus',
-      '-tAc',
-      query,
-    ],
+    ['psql', '-h', '127.0.0.1', '-U', APP_ROLE, '-d', 'dominus', '-tAc', query],
     { env },
   ).trim();
 }
@@ -315,7 +296,11 @@ async function waitForApi(timeoutMs = 180_000) {
     }
     await sleep(2000);
   }
-  throw new Error(`the API did not become healthy in ${timeoutMs}ms (${last})`);
+  // The reason a container never answered is in its own log, not in "fetch failed".
+  const logs = compose(['logs', '--tail', '40', 'api'], { allowFailure: true });
+  throw new Error(
+    `the API did not become healthy in ${timeoutMs}ms (${last})\n--- api logs ---\n${logs}`,
+  );
 }
 
 /** `docker compose up -d` restituisce appena i container sono creati, non quando
@@ -328,13 +313,7 @@ async function waitForPostgres(timeoutMs = 120_000) {
   let last = 'no attempt';
   while (Date.now() < deadline) {
     try {
-      const out = composeExec('postgres', [
-        'pg_isready',
-        '-U',
-        'dominus',
-        '-d',
-        'dominus',
-      ]);
+      const out = composeExec('postgres', ['pg_isready', '-U', 'dominus', '-d', 'dominus']);
       if (String(out).includes('accepting connections')) return;
       last = out.trim().slice(0, 200);
     } catch (err) {
@@ -369,14 +348,7 @@ async function stackUp() {
   // image entrypoint is `node`, so this is `node dist/db/migrate-cli.js`.
   // The owner role applies the schema (the app role only gets DML on it),
   // which is the production split.
-  compose([
-    'run',
-    '--rm',
-    '-e',
-    `DATABASE_URL=${OWNER_URL}`,
-    'api',
-    'dist/db/migrate-cli.js',
-  ]);
+  compose(['run', '--rm', '-e', `DATABASE_URL=${OWNER_URL}`, 'api', 'dist/db/migrate-cli.js']);
   process.stdout.write('Starting the api, the worker and the scheduler…\n');
   compose(['up', '-d', 'api', 'worker', 'scheduler']);
   await waitForApi();
@@ -394,11 +366,13 @@ function stackDown() {
 /** The compose state and health of one service ('running healthy', …). */
 function composeServiceStatus(service) {
   const out = compose(['ps', '--format', '{{.State}} {{.Health}}', service]);
-  return String(out)
-    .split('\n')
-    .map((l) => l.trim())
-    .filter((l) => l.length > 0)
-    .at(-1) ?? 'unknown';
+  return (
+    String(out)
+      .split('\n')
+      .map((l) => l.trim())
+      .filter((l) => l.length > 0)
+      .at(-1) ?? 'unknown'
+  );
 }
 
 /**
@@ -441,38 +415,46 @@ async function main() {
   });
 
   await check('an operator can mint the first API key (no admin deadlock)', async () => {
-    const out = composeExec('api', [
-      'node',
-      'dist/cli.js',
-      'keys',
-      'create',
-      '--tenant',
-      TENANT_A,
-      '--name',
-      'acceptance',
-      '--role',
-      'admin',
-      '--json',
-    ], { env: { LOG_LEVEL: 'error' } });
+    const out = composeExec(
+      'api',
+      [
+        'node',
+        'dist/cli.js',
+        'keys',
+        'create',
+        '--tenant',
+        TENANT_A,
+        '--name',
+        'acceptance',
+        '--role',
+        'admin',
+        '--json',
+      ],
+      { env: { LOG_LEVEL: 'error' } },
+    );
     const parsed = parseLastJson(out);
     assert(typeof parsed.key === 'string' && parsed.key.length > 16, 'no key in the CLI output');
     keys[TENANT_A] = parsed.key;
   });
 
   await check('the second tenant gets its own key', async () => {
-    const out = composeExec('api', [
-      'node',
-      'dist/cli.js',
-      'keys',
-      'create',
-      '--tenant',
-      TENANT_B,
-      '--name',
-      'acceptance',
-      '--role',
-      'admin',
-      '--json',
-    ], { env: { LOG_LEVEL: 'error' } });
+    const out = composeExec(
+      'api',
+      [
+        'node',
+        'dist/cli.js',
+        'keys',
+        'create',
+        '--tenant',
+        TENANT_B,
+        '--name',
+        'acceptance',
+        '--role',
+        'admin',
+        '--json',
+      ],
+      { env: { LOG_LEVEL: 'error' } },
+    );
     const parsed = parseLastJson(out);
     assert(typeof parsed.key === 'string' && parsed.key.length > 16, 'no key in the CLI output');
     keys[TENANT_B] = parsed.key;
@@ -543,15 +525,16 @@ async function main() {
     assert(bDomains[0] === DOMAIN_B, `expected ${DOMAIN_B}, got ${bDomains[0]}`);
   });
 
-  await check('a tenant cannot touch another tenant\'s row', async () => {
+  await check("a tenant cannot touch another tenant's row", async () => {
     const res = await api(keys[TENANT_A], `/api/v1/portfolio/${DOMAIN_B}/verdict`, {
       method: 'PATCH',
       body: { verdict: 'drop' },
     });
     assert(res.status === 404, `expected 404, got ${res.status}: ${res.text.slice(0, 200)}`);
     const still = await api(keys[TENANT_B], '/api/v1/portfolio');
-    const verdict = (still.json?.portfolio ?? [])[0]?.entry?.verdict ?? (still.json?.portfolio ?? [])[0]?.verdict;
-    assert(verdict !== 'drop', "the cross-tenant write went through");
+    const verdict =
+      (still.json?.portfolio ?? [])[0]?.entry?.verdict ?? (still.json?.portfolio ?? [])[0]?.verdict;
+    assert(verdict !== 'drop', 'the cross-tenant write went through');
   });
 
   process.stdout.write('\nTenant isolation (row-level security, at the database)\n');
@@ -568,7 +551,7 @@ async function main() {
     assert(out === '0', `expected 0 rows, got ${out}`);
   });
 
-  await check('the application role sees only its own tenant\'s rows', async () => {
+  await check("the application role sees only its own tenant's rows", async () => {
     const a = sqlAppRole('SELECT count(*) FROM portfolio_entries', { tenant: TENANT_A });
     const b = sqlAppRole('SELECT count(*) FROM portfolio_entries', { tenant: TENANT_B });
     assert(a === '1', `expected 1 row for ${TENANT_A}, got ${a}`);
@@ -582,9 +565,9 @@ async function main() {
 
   await check('the RLS policies are enabled and forced', async () => {
     const out = sqlOwner(
-      "SELECT count(*) FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace " +
+      'SELECT count(*) FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace ' +
         "WHERE n.nspname = 'public' AND c.relname IN ('portfolio_entries','candidates') " +
-        "AND c.relrowsecurity AND c.relforcerowsecurity",
+        'AND c.relrowsecurity AND c.relforcerowsecurity',
     );
     assert(out === '2', `expected 2 forced-RLS tables, got ${out}`);
   });
@@ -610,7 +593,9 @@ async function main() {
         // depend on the network (and on a real Stripe account).
         line_items: {
           object: 'list',
-          data: [{ object: 'item', price: { id: PRICE_PRO_MONTHLY, object: 'price' }, quantity: 1 }],
+          data: [
+            { object: 'item', price: { id: PRICE_PRO_MONTHLY, object: 'price' }, quantity: 1 },
+          ],
         },
         metadata: { tenantId: TENANT_A },
       },
@@ -702,19 +687,23 @@ async function main() {
   process.stdout.write('\nGDPR (art. 15 and art. 17)\n');
 
   await check('a tenant can be created for the erasure test', async () => {
-    const out = composeExec('api', [
-      'node',
-      'dist/cli.js',
-      'keys',
-      'create',
-      '--tenant',
-      TENANT_C,
-      '--name',
-      'acceptance',
-      '--role',
-      'admin',
-      '--json',
-    ], { env: { LOG_LEVEL: 'error' } });
+    const out = composeExec(
+      'api',
+      [
+        'node',
+        'dist/cli.js',
+        'keys',
+        'create',
+        '--tenant',
+        TENANT_C,
+        '--name',
+        'acceptance',
+        '--role',
+        'admin',
+        '--json',
+      ],
+      { env: { LOG_LEVEL: 'error' } },
+    );
     keys[TENANT_C] = parseLastJson(out).key;
     const res = await api(keys[TENANT_C], '/api/v1/portfolio', {
       method: 'POST',
@@ -769,19 +758,23 @@ async function main() {
     // The queue is global, but the rows of a tenant are its own: the
     // payloads carry its domains and must not survive the erasure.
     const tenantId = 'acceptance-tenant-queue';
-    const out = composeExec('api', [
-      'node',
-      'dist/cli.js',
-      'keys',
-      'create',
-      '--tenant',
-      tenantId,
-      '--name',
-      'acceptance',
-      '--role',
-      'admin',
-      '--json',
-    ], { env: { LOG_LEVEL: 'error' } });
+    const out = composeExec(
+      'api',
+      [
+        'node',
+        'dist/cli.js',
+        'keys',
+        'create',
+        '--tenant',
+        tenantId,
+        '--name',
+        'acceptance',
+        '--role',
+        'admin',
+        '--json',
+      ],
+      { env: { LOG_LEVEL: 'error' } },
+    );
     const key = parseLastJson(out).key;
 
     // A pipeline run is enqueued: the job carries the tenant, and its
@@ -831,7 +824,9 @@ async function main() {
     // all, so the surface is absent (404). Where it IS mounted (a single
     // process install), it is behind the operator role (403). Either way a
     // tenant cannot fire a platform-wide job.
-    const res = await api(keys[TENANT_A], '/api/v1/scheduler/run/renewal-check', { method: 'POST' });
+    const res = await api(keys[TENANT_A], '/api/v1/scheduler/run/renewal-check', {
+      method: 'POST',
+    });
     assert(
       res.status === 403 || res.status === 404,
       `expected 403 or 404, got ${res.status}: ${res.text.slice(0, 200)}`,
@@ -881,7 +876,10 @@ async function main() {
     // The key is NOT issued before the address is proven (ADR-0107): the
     // workspace is inert until the link of the email is opened.
     assert(res.json?.key === undefined, 'the registration returned a key before the verification');
-    assert(res.json?.verificationRequired === true, 'the registration did not ask for a verification');
+    assert(
+      res.json?.verificationRequired === true,
+      'the registration did not ask for a verification',
+    );
     assert(typeof res.json?.tenantId === 'string', 'the registration did not return a tenant id');
     registeredTenantId = res.json.tenantId;
 
@@ -997,13 +995,9 @@ async function main() {
     const before = Number(sqlOwner("SELECT count(*) FROM job_queue WHERE job_type = 'PRUNE'"));
     let out = '';
     try {
-      out = composeExec('scheduler', [
-        'node',
-        'dist/cli.js',
-        'scheduler',
-        'run',
-        'data-prune',
-      ], { env: { LOG_LEVEL: 'error' } });
+      out = composeExec('scheduler', ['node', 'dist/cli.js', 'scheduler', 'run', 'data-prune'], {
+        env: { LOG_LEVEL: 'error' },
+      });
     } catch (err) {
       // The message of the failing command is not enough: the reason the
       // scheduler was not there is in its own logs.
@@ -1016,7 +1010,9 @@ async function main() {
     let completed = 0;
     while (Date.now() < deadline) {
       completed = Number(
-        sqlOwner("SELECT count(*) FROM job_queue WHERE job_type = 'PRUNE' AND status = 'completed'"),
+        sqlOwner(
+          "SELECT count(*) FROM job_queue WHERE job_type = 'PRUNE' AND status = 'completed'",
+        ),
       );
       if (completed > before) break;
       await sleep(1000);
