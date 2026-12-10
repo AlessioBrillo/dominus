@@ -61,6 +61,9 @@ export default defineConfig({
       PORT: String(PORT),
       HOST: '127.0.0.1',
       DATABASE_PATH: './.e2e/dominus-e2e.db',
+      // Backups stay inside the wiped E2E directory: ./data may be root-owned
+      // after a Docker step in CI, which made the pre-migration backup fail.
+      BACKUP_DIR: './.e2e/backup',
       API_KEYS: 'admin=sk-e2e-test-key',
       WORKER_ENABLED: 'false',
       SCHEDULER_ENABLED: 'false',

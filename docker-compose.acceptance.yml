@@ -117,6 +117,10 @@ services:
       - SMTP_URL=smtp://mailpit:1025
       - PUBLIC_APP_URL=http://127.0.0.1:${ACCEPTANCE_PORT:-3210}
       - USAGE_ENFORCEMENT_ENABLED=true
+      # The launch state of the hosted service: free signup open, checkout
+      # closed (cloud_free). Without it a Cloud instance only runs a waitlist.
+      - CLOUD_FREE_SIGNUP_ENABLED=true
+      - MAGIC_LINK_ENABLED=true
       - METRICS_TOKEN=acceptance-metrics-token
       # Stripe is configured with test-shaped values: the webhook route is
       # only mounted when billing is configured, and the suite signs its
@@ -188,6 +192,10 @@ services:
       - AUTH_PROVIDER=db
       - AUTO_PROVISION_TENANTS=true
       - USAGE_ENFORCEMENT_ENABLED=true
+      # The launch state of the hosted service: free signup open, checkout
+      # closed (cloud_free). Without it a Cloud instance only runs a waitlist.
+      - CLOUD_FREE_SIGNUP_ENABLED=true
+      - MAGIC_LINK_ENABLED=true
       - WORKER_ENABLED=true
       - SCHEDULER_ENABLED=false
       - WORKER_CONCURRENCY=2
@@ -221,6 +229,10 @@ services:
       - AUTH_PROVIDER=db
       - AUTO_PROVISION_TENANTS=true
       - USAGE_ENFORCEMENT_ENABLED=true
+      # The launch state of the hosted service: free signup open, checkout
+      # closed (cloud_free). Without it a Cloud instance only runs a waitlist.
+      - CLOUD_FREE_SIGNUP_ENABLED=true
+      - MAGIC_LINK_ENABLED=true
       - WORKER_ENABLED=false
       - SCHEDULER_ENABLED=true
       - BACKUP_DIR=/backups
