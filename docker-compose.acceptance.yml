@@ -146,6 +146,9 @@ services:
       - LEGAL_REGISTERED_ADDRESS=Acceptance Lab, Via Test 1, 00100 Roma
       - LEGAL_VAT_ID=IT00000000000
       - LEGAL_REA_NUMBER=PR-000000
+      - LEGAL_LEGAL_FORM=S.r.l.
+      - LEGAL_REGISTRO_IMPRESE=Acceptance Register
+      - LEGAL_SHARE_CAPITAL=EUR 10000
       - LEGAL_PEC=acceptance@example.invalid
       - LEGAL_CONTACT_EMAIL=acceptance@example.invalid
       - LEGAL_PRIVACY_EMAIL=privacy@example.invalid
