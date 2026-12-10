@@ -2561,6 +2561,17 @@ const configSchema = z
       .url()
       .refine((value) => /^https:\/\//i.test(value), 'must be an https URL')
       .default('https://github.com/AlessioBrillo/dominus'),
+
+    /**
+     * Public status page of a hosted deployment (incidents, maintenance).
+     * Linked from every footer when set; launch:check warns when a Cloud
+     * deployment has none.
+     */
+    STATUS_PAGE_URL: z
+      .string()
+      .url()
+      .refine((value) => /^https:\/\//i.test(value), 'must be an https URL')
+      .optional(),
   })
   .refine(
     (data) => {

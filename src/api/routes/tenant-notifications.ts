@@ -16,6 +16,8 @@ const settingsSchema = z.object({
   webhookUrl: z.string().url().max(2000).nullable().optional(),
   telegramChatId: z.string().min(1).max(100).nullable().optional(),
   enabled: z.boolean().optional(),
+  digestEmailEnabled: z.boolean().optional(),
+  alertEmailEnabled: z.boolean().optional(),
 });
 
 /**

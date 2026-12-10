@@ -46,7 +46,7 @@ describe('contract acceptance ledger', () => {
   });
 
   it('hashes each named document so an accepted text can be proved', () => {
-    expect(ref.version).toBe('2026-11-24');
+    expect(ref.version).toBe('2026-12-10');
     expect(ref.documentHashes.terms).toMatch(/^[0-9a-f]{64}$/);
     expect(ref.documentHashes.privacy).toMatch(/^[0-9a-f]{64}$/);
     expect(ref.documentHashes.terms).not.toBe(ref.documentHashes.privacy);

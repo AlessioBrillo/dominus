@@ -7,6 +7,9 @@ export interface EmailNotifierConfig {
   mailer: Mailer;
   /** Recipients of every alert on this channel. */
   to: string[];
+  /** One-click unsubscribe link, printed in the body and sent as headers. */
+  unsubscribeUrl?: string | undefined;
+  headers?: Record<string, string> | undefined;
 }
 
 export class EmailNotifier implements Notifier {
@@ -19,9 +22,17 @@ export class EmailNotifier implements Notifier {
       await this.config.mailer.send({
         to: this.config.to,
         subject: `[DOMINUS ${alert.severity}] ${alert.domain}: ${alert.alertType}`,
-        text: [alert.message, alert.details ?? '', `Time: ${alert.createdAt ?? ''}`]
+        text: [
+          alert.message,
+          alert.details ?? '',
+          `Time: ${alert.createdAt ?? ''}`,
+          this.config.unsubscribeUrl
+            ? `Stop renewal alerts by email: ${this.config.unsubscribeUrl}`
+            : '',
+        ]
           .filter((line) => line !== '')
           .join('\n\n'),
+        ...(this.config.headers ? { headers: this.config.headers } : {}),
       });
     } catch (err) {
       // Like the other notifiers: a delivery failure must never break the run.

@@ -2,6 +2,7 @@
 import type { Mailer } from '../providers/email/mailer.js';
 import { getLogger } from '../logger.js';
 import type { PortfolioManager } from '../portfolio/portfolio-manager.js';
+import type { EmailRecipient } from './tenant-notification-service.js';
 
 const logger = getLogger();
 
@@ -20,7 +21,12 @@ interface RenewalDigestDeps {
   mailer: Mailer | undefined;
   /** Product-event sink for the validation evidence (ADR-0120). */
   events?: { record(event: { tenantId: string; type: string }): Promise<void> };
-  ownerEmail: (tenantId: string) => Promise<string | undefined>;
+  /** Where the digest goes, or undefined when the tenant turned it off. */
+  recipient: (tenantId: string) => Promise<EmailRecipient | undefined>;
+  /** Public origin of the app, for the link back to the renewal review. */
+  appUrl?: string | undefined;
+  /** Who sends the email (the operator named in the legal notice). */
+  sender?: string | undefined;
   /** Look-ahead window in days. Default 60. */
   horizonDays?: number;
 }
@@ -57,16 +63,17 @@ export class RenewalDigestService {
       realisedAvoidedRenewalEur: savings.realisedAvoidedRenewalEur,
     };
 
-    if (!this.deps.mailer?.configured) return summary;
+    // An empty workspace has nothing to review: a digest saying so is noise.
+    if (!this.deps.mailer?.configured || entries.length === 0) return summary;
 
-    let email: string | undefined;
+    let recipient: EmailRecipient | undefined;
     try {
-      email = await this.deps.ownerEmail(tenantId);
+      recipient = await this.deps.recipient(tenantId);
     } catch (error) {
       logger.warn({ error, tenantId }, 'Could not resolve the renewal digest recipient');
       return summary;
     }
-    if (!email) return summary;
+    if (!recipient) return summary;
 
     const lines = [
       `You track ${String(entries.length)} domain(s). ${String(soon.length)} renew within ${String(horizon)} days.`,
@@ -79,13 +86,23 @@ export class RenewalDigestService {
       '',
       `Renewal money already saved: €${savings.realisedAvoidedRenewalEur.toFixed(2)} (${String(savings.count)} recorded drop(s)).`,
       'This is realised money, not a projection.',
+      ...(this.deps.appUrl
+        ? ['', `Review and decide: ${this.deps.appUrl.replace(/\/$/, '')}/renewal-review`]
+        : []),
+      '',
+      '--',
+      `You receive this because you track domains in DOMINUS${this.deps.sender ? ` (sent by ${this.deps.sender})` : ''}.`,
+      ...(recipient.unsubscribeUrl
+        ? [`Stop this digest: ${recipient.unsubscribeUrl}`]
+        : ['Turn this digest off in Settings → Notifications.']),
     ];
 
     try {
       await this.deps.mailer.send({
-        to: email,
+        to: recipient.to,
         subject: 'Your DOMINUS renewal review',
         text: `${lines.join('\n')}\n`,
+        ...(recipient.headers ? { headers: recipient.headers } : {}),
       });
       summary.sent = true;
       await this.deps.events?.record({ tenantId, type: 'digest_sent' });

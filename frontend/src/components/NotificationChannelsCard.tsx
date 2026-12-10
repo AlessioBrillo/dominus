@@ -14,6 +14,8 @@ interface NotificationSettings {
   hasWebhook: boolean;
   telegramChatId: string | null;
   enabled: boolean;
+  digestEmailEnabled: boolean;
+  alertEmailEnabled: boolean;
 }
 
 /**
@@ -37,13 +39,24 @@ export function NotificationChannelsCard() {
   const save = useMutation({
     mutationFn: () =>
       api.put<NotificationSettings>('/tenant/notifications', {
-        email: email.trim() || null,
-        webhookUrl: webhookUrl.trim() || null,
-        telegramChatId: telegramChatId.trim() || null,
+        // An empty field keeps what is stored: it is a placeholder, not a delete.
+        ...(email.trim() ? { email: email.trim() } : {}),
+        ...(webhookUrl.trim() ? { webhookUrl: webhookUrl.trim() } : {}),
+        ...(telegramChatId.trim() ? { telegramChatId: telegramChatId.trim() } : {}),
       }),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ['tenant', 'notifications'] });
       toast.success('Notification channels saved');
+    },
+    onError: (err: Error) => toast.error(err.message),
+  });
+
+  const toggle = useMutation({
+    mutationFn: (
+      change: Partial<Pick<NotificationSettings, 'digestEmailEnabled' | 'alertEmailEnabled'>>,
+    ) => api.put<NotificationSettings>('/tenant/notifications', change),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ['tenant', 'notifications'] });
     },
     onError: (err: Error) => toast.error(err.message),
   });
@@ -86,7 +99,32 @@ export function NotificationChannelsCard() {
             value={email}
             onChange={(e) => setEmail(e.target.value)}
           />
+          <p className="text-[11px] text-text-muted">
+            Leave empty to use the email of your account.
+          </p>
         </div>
+
+        <fieldset className="space-y-2">
+          <legend className="text-xs font-medium text-text-muted">Email me</legend>
+          <label className="flex items-center gap-2 text-sm text-text-primary">
+            <input
+              type="checkbox"
+              checked={data?.alertEmailEnabled ?? true}
+              disabled={toggle.isPending}
+              onChange={(e) => toggle.mutate({ alertEmailEnabled: e.target.checked })}
+            />
+            Renewal alerts
+          </label>
+          <label className="flex items-center gap-2 text-sm text-text-primary">
+            <input
+              type="checkbox"
+              checked={data?.digestEmailEnabled ?? true}
+              disabled={toggle.isPending}
+              onChange={(e) => toggle.mutate({ digestEmailEnabled: e.target.checked })}
+            />
+            Renewal digest
+          </label>
+        </fieldset>
 
         <div className="space-y-1.5">
           <label htmlFor="notifications-webhook" className="text-xs font-medium text-text-muted">

@@ -38,10 +38,10 @@ import { createHash } from 'node:crypto';
 import type { LegalIdentity } from './legal-identity.js';
 
 /** Version of the documents below. Bumped with every substantive edit. */
-export const LEGAL_DOCUMENTS_VERSION = '2026-11-24';
+export const LEGAL_DOCUMENTS_VERSION = '2026-12-10';
 
 /** Date of the last substantive edit of the documents below. */
-export const LEGAL_DOCUMENTS_UPDATED_AT = '2026-11-24';
+export const LEGAL_DOCUMENTS_UPDATED_AT = '2026-12-10';
 
 /**
  * Where the corresponding source of the running version is published.
@@ -96,6 +96,8 @@ export interface LegalContent {
   securityContactAvailable: boolean;
   /** Where the corresponding source of the running version is published (AGPL §13). */
   sourceCodeUrl: string;
+  /** Public status page of a hosted deployment, when the operator has one. */
+  statusPageUrl?: string;
   /** True when the deployment has published enough identity to name a controller. */
   identityPublished: boolean;
   identity: LegalIdentity;
@@ -120,6 +122,7 @@ export interface LegalContentOptions {
   securityContactAvailable?: boolean;
   /** Overrides DEFAULT_SOURCE_CODE_URL; the Cloud may publish a build-specific URL. */
   sourceCodeUrl?: string;
+  statusPageUrl?: string;
   /** Overrides LEGAL_DOCUMENTS_UPDATED_AT; used by the launch gate. */
   updatedAt?: string;
 }
@@ -705,7 +708,9 @@ function privacyPolicy(
         'dominus_api_key (sessionStorage) - the API key of the signed-in session. It is removed when the tab is closed or you sign out.',
         'dominus_theme (localStorage) - your light or dark theme preference. It contains no identifier and no personal data.',
         'dominus_pending_invite (sessionStorage) - an invitation token kept only while an invitation link survives the sign-in round trip. It is removed when it is used.',
-        'A strictly necessary, short-lived session cookie is used by the single sign-on flow when SSO is enabled. It is not used for advertising or analytics.',
+        'dominus_device_token (localStorage) - the sign-in of an installed app or device you chose to keep signed in. It is removed when you sign out or revoke the device under Account.',
+        'dominus_plan_intent (localStorage) - remembers that you chose the Pro plan at signup until your email is verified, so you land on the billing page. It is removed right after.',
+        'dominus_session (cookie) - a strictly necessary session cookie set when you sign in with an email link or with single sign-on. It is not used for advertising or analytics.',
       ],
     });
     sections.push({
@@ -795,7 +800,7 @@ function privacyPolicy(
     sections.push({
       heading: '3. Cookies and similar technologies',
       paragraphs: [
-        'DOMINUS does not use advertising cookies, tracking pixels or third-party analytics. The web interface stores the API key in sessionStorage, your theme preference in localStorage, and a pending invitation token in sessionStorage. The single sign-on flow uses a strictly necessary, short-lived session cookie when it is enabled.',
+        'DOMINUS does not use advertising cookies, tracking pixels or third-party analytics. The web interface stores the API key and a pending invitation token in sessionStorage, and your theme preference, a kept device sign-in and the plan chosen at signup in localStorage. Signing in with an email link or with single sign-on sets a strictly necessary session cookie.',
       ],
     });
     sections.push({
@@ -980,6 +985,7 @@ export function buildLegalContent(options: LegalContentOptions): LegalContent {
     waitlistAvailable: options.waitlistAvailable === true,
     securityContactAvailable: options.securityContactAvailable === true,
     sourceCodeUrl,
+    ...(options.statusPageUrl ? { statusPageUrl: options.statusPageUrl } : {}),
     identityPublished: cloudMode ? hasCloudIdentity(identity) : hasPublishedIdentity(identity),
     identity,
     documents,

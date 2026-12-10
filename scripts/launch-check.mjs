@@ -65,9 +65,7 @@ const baseUrl =
     : undefined;
 const evidenceIndex = args.indexOf('--evidence');
 const evidenceDir =
-  evidenceIndex >= 0 && args[evidenceIndex + 1] !== undefined
-    ? args[evidenceIndex + 1]
-    : undefined;
+  evidenceIndex >= 0 && args[evidenceIndex + 1] !== undefined ? args[evidenceIndex + 1] : undefined;
 const requirePaid = args.includes('--paid');
 const requireValidation = args.includes('--validation');
 const skipTrademark = args.includes('--skip-trademark');
@@ -224,7 +222,9 @@ if (paidDeployment && mode !== 'cloud') {
       'identity',
       'pass',
       'legal identity',
-      paidDeployment ? 'the registered business identity is complete' : 'the project identity is complete',
+      paidDeployment
+        ? 'the registered business identity is complete'
+        : 'the project identity is complete',
     );
   } else {
     record(
@@ -328,9 +328,19 @@ if (mode === 'cloud') {
       'STRIPE_PRICE_ID_TEAM_YEARLY',
     ].filter((name) => isPlaceholder(process.env[name]));
     if (missingPrices.length === 0) {
-      record('billing', 'pass', 'billing configuration', 'Stripe is configured with the published plans');
+      record(
+        'billing',
+        'pass',
+        'billing configuration',
+        'Stripe is configured with the published plans',
+      );
     } else {
-      record('billing', 'fail', 'billing configuration', `missing price ids: ${missingPrices.join(', ')}`);
+      record(
+        'billing',
+        'fail',
+        'billing configuration',
+        `missing price ids: ${missingPrices.join(', ')}`,
+      );
     }
     if (isPlaceholder(process.env.STRIPE_WEBHOOK_SECRET)) {
       record(
@@ -381,9 +391,19 @@ if (process.env.BACKUP_DIR && !isPlaceholder(process.env.BACKUP_DIR)) {
   if (retention > 0) {
     record('operations', 'pass', 'backups', `BACKUP_DIR is set, retention ${retention} days`);
   } else if (requirePaid) {
-    record('operations', 'fail', 'backups', 'BACKUP_RETENTION_DAYS is zero — nothing would be retained');
+    record(
+      'operations',
+      'fail',
+      'backups',
+      'BACKUP_RETENTION_DAYS is zero — nothing would be retained',
+    );
   } else {
-    record('operations', 'warn', 'backups', 'BACKUP_RETENTION_DAYS is zero — nothing would be retained');
+    record(
+      'operations',
+      'warn',
+      'backups',
+      'BACKUP_RETENTION_DAYS is zero — nothing would be retained',
+    );
   }
 } else if (mode === 'validation') {
   record(
@@ -395,16 +415,31 @@ if (process.env.BACKUP_DIR && !isPlaceholder(process.env.BACKUP_DIR)) {
 } else if (mode === 'cloud' || requirePaid) {
   record('operations', 'fail', 'backups', 'BACKUP_DIR is not set');
 } else {
-  record('operations', 'warn', 'backups', 'BACKUP_DIR is not set — back up the SQLite file yourself');
+  record(
+    'operations',
+    'warn',
+    'backups',
+    'BACKUP_DIR is not set — back up the SQLite file yourself',
+  );
 }
 
 const notifierWebhook = process.env.NOTIFIER_WEBHOOK_URL;
 if (notifierWebhook && !isPlaceholder(notifierWebhook)) {
   record('operations', 'pass', 'job notifications', 'the dead-letter notification webhook is set');
 } else if (requirePaid) {
-  record('operations', 'fail', 'job notifications', 'NOTIFIER_WEBHOOK_URL is not set — dead-letter jobs alert nobody');
+  record(
+    'operations',
+    'fail',
+    'job notifications',
+    'NOTIFIER_WEBHOOK_URL is not set — dead-letter jobs alert nobody',
+  );
 } else {
-  record('operations', 'warn', 'job notifications', 'NOTIFIER_WEBHOOK_URL is not set — dead-letter jobs alert nobody');
+  record(
+    'operations',
+    'warn',
+    'job notifications',
+    'NOTIFIER_WEBHOOK_URL is not set — dead-letter jobs alert nobody',
+  );
 }
 
 const alertmanagerPath = join(root, 'deploy', 'prometheus', 'alertmanager.yml');
@@ -456,7 +491,12 @@ if (externalProbe && !isPlaceholder(externalProbe)) {
     'the free validation instance has no availability SLA — an external probe is a paid-launch check',
   );
 } else {
-  record('operations', 'info', 'external monitoring', 'the community edition has no availability SLA');
+  record(
+    'operations',
+    'info',
+    'external monitoring',
+    'the community edition has no availability SLA',
+  );
 }
 
 /* ------------------------------------------------------------------ *
@@ -468,7 +508,12 @@ const auditFiles = existsSync(securityDir)
   : [];
 const externalAudit = auditFiles.find((f) => /external|third-party/i.test(f));
 if (externalAudit) {
-  record('security', 'pass', 'security audit', `the third-party review is on file (${externalAudit})`);
+  record(
+    'security',
+    'pass',
+    'security audit',
+    `the third-party review is on file (${externalAudit})`,
+  );
 } else if (requirePaid) {
   record(
     'security',
@@ -486,7 +531,12 @@ if (externalAudit) {
     'the free validation instance is not covered by the paid-launch audit decision (ADR-0120)',
   );
 } else {
-  record('security', 'info', 'security audit', 'the community edition is not covered by the paid-launch decision');
+  record(
+    'security',
+    'info',
+    'security audit',
+    'the community edition is not covered by the paid-launch decision',
+  );
 }
 
 /* ------------------------------------------------------------------ *
@@ -499,7 +549,12 @@ if (existsSync(legalContentPath)) {
   if (updatedAt) {
     const ageDays = Math.floor((Date.now() - Date.parse(updatedAt[1])) / 86_400_000);
     if (ageDays > 365) {
-      record('legal', 'warn', 'legal text', `the legal documents were last updated ${ageDays} days ago`);
+      record(
+        'legal',
+        'warn',
+        'legal text',
+        `the legal documents were last updated ${ageDays} days ago`,
+      );
     } else {
       record('legal', 'pass', 'legal text', `last updated ${updatedAt[1]}`);
     }
@@ -546,7 +601,12 @@ if (publicAppUrl && !isPlaceholder(publicAppUrl)) {
     'PUBLIC_APP_URL is not set on a public deployment — canonical URLs, Open Graph metadata and the sitemap would point at dominus.app',
   );
 } else if (expectedHost) {
-  record('public', 'pass', 'canonical origin', 'loopback deployment: the request origin is the canonical origin');
+  record(
+    'public',
+    'pass',
+    'canonical origin',
+    'loopback deployment: the request origin is the canonical origin',
+  );
 } else {
   record('public', 'warn', 'canonical origin', 'PUBLIC_APP_URL is not set');
 }
@@ -645,7 +705,10 @@ if (baseUrl) {
 
     await check('public', 'HTTP to HTTPS redirect', async () => {
       const httpUrl = `http://${parsed.host}${parsed.pathname === '/' ? '' : parsed.pathname}/api/health`;
-      const response = await fetch(httpUrl, { redirect: 'manual', signal: AbortSignal.timeout(10_000) });
+      const response = await fetch(httpUrl, {
+        redirect: 'manual',
+        signal: AbortSignal.timeout(10_000),
+      });
       assert(
         [301, 302, 307, 308].includes(response.status),
         `expected a redirect, got ${response.status}`,
@@ -676,7 +739,10 @@ if (baseUrl) {
     const response = await probe('/public/legal');
     assert(response.status === 200, `GET /public/legal answered ${response.status}`);
     const documents = response.json?.documents ?? [];
-    assert(Array.isArray(documents) && documents.length === 3, `expected 3 documents, got ${documents.length}`);
+    assert(
+      Array.isArray(documents) && documents.length === 3,
+      `expected 3 documents, got ${documents.length}`,
+    );
     const slugs = documents.map((d) => d.slug).sort();
     assert(
       slugs.join(',') === 'legal-notice,privacy,terms',
@@ -701,6 +767,14 @@ if (baseUrl) {
       assert(
         publishedMode === mode,
         `the deployment publishes the ${publishedMode} documents but this gate is judging ${mode}`,
+      );
+    }
+    if (publishedMode === 'cloud' && !response.json?.statusPageUrl) {
+      record(
+        'live',
+        'warn',
+        'status page',
+        'STATUS_PAGE_URL is not set: customers have no place to check an incident',
       );
     }
     return `${slugs.join(', ')} (${mode === 'validation' ? `published ${publishedMode}` : mode})`;
@@ -753,7 +827,10 @@ if (baseUrl) {
     const robots = await probe('/public/robots.txt', { accept: 'text/plain' });
     assert(robots.status === 200, `GET /public/robots.txt answered ${robots.status}`);
     const sitemapUrl = `${siteOrigin ?? parsed.origin}/public/sitemap.xml`;
-    assert(robots.text.includes(`Sitemap: ${sitemapUrl}`), `robots.txt does not point at ${sitemapUrl}`);
+    assert(
+      robots.text.includes(`Sitemap: ${sitemapUrl}`),
+      `robots.txt does not point at ${sitemapUrl}`,
+    );
     const sitemap = await probe('/public/sitemap.xml', { accept: 'application/xml' });
     assert(sitemap.status === 200, `GET /public/sitemap.xml answered ${sitemap.status}`);
     assert(sitemap.text.includes('<urlset'), 'the sitemap is not a urlset');
@@ -784,7 +861,9 @@ if (baseUrl) {
       header(response.headers, 'content-security-policy') !== '',
       'Content-Security-Policy is missing',
     );
-    const rateLimited = [...response.headers.keys()].some((k) => k.toLowerCase().startsWith('ratelimit'));
+    const rateLimited = [...response.headers.keys()].some((k) =>
+      k.toLowerCase().startsWith('ratelimit'),
+    );
     assert(rateLimited, 'the public response carries no rate-limit header');
     return 'nosniff, CSP and rate-limit headers are present';
   });
@@ -794,7 +873,10 @@ if (baseUrl) {
       method: 'POST',
       body: { domain: 'not a domain' },
     });
-    assert(response.status === 400, `POST /public/scores with an invalid domain answered ${response.status}`);
+    assert(
+      response.status === 400,
+      `POST /public/scores with an invalid domain answered ${response.status}`,
+    );
     assert(response.json?.error?.code === 'INVALID_DOMAIN', 'the error code is not INVALID_DOMAIN');
     return 'an invalid domain is refused without being scored';
   });
@@ -849,13 +931,27 @@ if (baseUrl) {
     record('live', 'info', 'trademark gate (live canary)', 'skipped with --skip-trademark');
   }
 } else {
-  record('live', 'info', 'deployment', 'not probed — pass --url https://… to check a live deployment');
+  record(
+    'live',
+    'info',
+    'deployment',
+    'not probed — pass --url https://… to check a live deployment',
+  );
 }
 
 /* ------------------------------------------------------------------ *
  * Report
  * ------------------------------------------------------------------ */
-const groupOrder = ['identity', 'boot', 'billing', 'operations', 'security', 'legal', 'public', 'live'];
+const groupOrder = [
+  'identity',
+  'boot',
+  'billing',
+  'operations',
+  'security',
+  'legal',
+  'public',
+  'live',
+];
 const statusOrder = { fail: 0, warn: 1, pass: 2, info: 3 };
 results.sort(
   (a, b) =>

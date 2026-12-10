@@ -875,18 +875,21 @@ export async function createDependencies(config: Config): Promise<DominusDepende
     config.OIDC_AUTO_PROVISION_TENANTS,
   );
 
+  // The workspace owner's address: the admin seat that signed up with an
+  // email, else any seat with one. Billing, alerts and the digest share it.
+  const ownerEmailOf = async (tenantId: string): Promise<string | undefined> => {
+    const seats = await repos.teamSeatsRepo.findByTenantId(tenantId);
+    const byEmail = (seat: { userId: string }): boolean => seat.userId.includes('@');
+    const owner =
+      seats.find((seat) => byEmail(seat) && seat.role === 'admin') ?? seats.find(byEmail);
+    return owner?.userId;
+  };
   const mailer = createMailer(config);
   // Billing state changes are invisible to the customer unless someone tells
   // them: a past_due row is a silent loss of paid capacity (ADR-0053).
   const lifecycleMailer = new LifecycleMailer({
     mailer,
-    ownerEmail: async (tenantId: string): Promise<string | undefined> => {
-      const seats = await repos.teamSeatsRepo.findByTenantId(tenantId);
-      const byEmail = (seat: { userId: string }): boolean => seat.userId.includes('@');
-      const owner =
-        seats.find((seat) => byEmail(seat) && seat.role === 'admin') ?? seats.find(byEmail);
-      return owner?.userId;
-    },
+    ownerEmail: ownerEmailOf,
   });
   const billingService = new BillingService(
     config,
@@ -966,6 +969,8 @@ export async function createDependencies(config: Config): Promise<DominusDepende
     mailer,
     telegramBotToken: config.NOTIFIER_TELEGRAM_BOT_TOKEN,
     pushNotifier,
+    ownerEmail: ownerEmailOf,
+    publicUrl: config.PUBLIC_APP_URL,
   });
 
   // Email verification of the self-serve signup (ADR-0107): no API key is
@@ -1633,13 +1638,10 @@ export async function createDependencies(config: Config): Promise<DominusDepende
     savings: renewalSavingsService,
     mailer,
     events: new EventRepository(repos.provider),
-    ownerEmail: async (tenantId: string): Promise<string | undefined> => {
-      const seats = await repos.teamSeatsRepo.findByTenantId(tenantId);
-      const byEmail = (seat: { userId: string }): boolean => seat.userId.includes('@');
-      const owner =
-        seats.find((seat) => byEmail(seat) && seat.role === 'admin') ?? seats.find(byEmail);
-      return owner?.userId;
-    },
+    recipient: (tenantId: string): ReturnType<TenantNotificationService['emailRecipient']> =>
+      tenantNotificationService.emailRecipient(tenantId, 'digest'),
+    appUrl: config.PUBLIC_APP_URL,
+    sender: config.LEGAL_ENTITY_NAME,
   });
 
   portfolioManager.setRescoreService(

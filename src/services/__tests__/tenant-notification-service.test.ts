@@ -51,6 +51,53 @@ describe('TenantNotificationService', () => {
     });
   }
 
+  function withOwner(): TenantNotificationService {
+    return new TenantNotificationService({
+      repo,
+      mailer,
+      ownerEmail: () => Promise.resolve('owner@example.com'),
+      publicUrl: 'https://app.example.com',
+    });
+  }
+
+  it('sends renewal alerts to the owner when the tenant set no address', async () => {
+    const used = await withOwner().sendToTenant('tenant-a', alert);
+    expect(used).toContain('email');
+    expect(mailer.sent[0]?.to).toEqual(['owner@example.com']);
+    expect(mailer.sent[0]?.headers?.['List-Unsubscribe-Post']).toBe('List-Unsubscribe=One-Click');
+    expect(mailer.sent[0]?.text).toContain('https://app.example.com/public/unsubscribe?t=');
+  });
+
+  it('prefers the address the tenant chose over the owner', async () => {
+    const svc = withOwner();
+    await svc.save('tenant-a', { email: 'ops@example.com' });
+    expect((await svc.emailRecipient('tenant-a', 'digest'))?.to).toBe('ops@example.com');
+  });
+
+  it('a one-click unsubscribe stops only that kind of email', async () => {
+    const svc = withOwner();
+    const recipient = await svc.emailRecipient('tenant-a', 'digest');
+    const token = new URL(recipient!.unsubscribeUrl!).searchParams.get('t')!;
+
+    expect(await svc.unsubscribe(token, 'digest')).toBe(true);
+    expect(await svc.emailRecipient('tenant-a', 'digest')).toBeUndefined();
+    expect((await svc.emailRecipient('tenant-a', 'alerts'))?.to).toBe('owner@example.com');
+    expect(await svc.unsubscribe('not-a-real-token-at-all', 'alerts')).toBe(false);
+  });
+
+  it('a later save keeps the email preferences and the unsubscribe token', async () => {
+    const svc = withOwner();
+    const before = await svc.emailRecipient('tenant-a', 'alerts');
+    await svc.save('tenant-a', { digestEmailEnabled: false });
+    await svc.save('tenant-a', { telegramChatId: '42' });
+    const view = await svc.get('tenant-a');
+    expect(view.digestEmailEnabled).toBe(false);
+    expect(view.alertEmailEnabled).toBe(true);
+    expect((await svc.emailRecipient('tenant-a', 'alerts'))?.unsubscribeUrl).toBe(
+      before?.unsubscribeUrl,
+    );
+  });
+
   it('stores the webhook URL encrypted', async () => {
     const svc = service();
     await svc.save('tenant-a', { webhookUrl: 'https://hooks.example.com/secret-token' });
