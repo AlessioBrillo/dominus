@@ -1034,7 +1034,15 @@ async function main() {
       if (completed > before) break;
       await sleep(1000);
     }
-    assert(completed > before, 'the worker never completed the PRUNE job');
+    if (completed <= before) {
+      const jobs = sqlOwner(
+        "SELECT status, tenant_id, attempts, coalesce(error, '') FROM job_queue WHERE job_type = 'PRUNE' ORDER BY id DESC LIMIT 3",
+      );
+      const logs = compose(['logs', '--tail', '30', 'worker'], { allowFailure: true });
+      throw new Error(
+        `the worker never completed the PRUNE job\n--- PRUNE rows ---\n${jobs}\n--- worker logs ---\n${logs}`,
+      );
+    }
   });
 
   await check('the worker and the scheduler are alive', async () => {
