@@ -833,13 +833,30 @@ async function main() {
     );
   });
 
+  // The signup form sends the acceptance of the published Terms and Privacy
+  // Notice (version + hashes); a registration without it is refused with 428.
+  const signupBody = async (name, email) => {
+    const legal = await http('/public/legal');
+    return {
+      name,
+      email,
+      contractAcceptance: {
+        documentVersion: legal.json?.version,
+        documentHashes: legal.json?.documentHashes,
+        termsAccepted: true,
+        privacyAccepted: true,
+        ageConfirmed: true,
+      },
+    };
+  };
+
   await check('the signup does not issue a key to a stranger', async () => {
     // The self-serve signup creates the workspace and the key of the person
     // who typed the address: the address is not proven yet, so the seat
     // cannot be claimed through single sign-on (ADR-0107).
     const res = await http('/api/v1/auth/register', {
       method: 'POST',
-      body: { name: 'Acceptance Stranger', email: 'stranger@example.com' },
+      body: await signupBody('Acceptance Stranger', 'stranger@example.com'),
     });
     assert(res.status === 201, `expected 201, got ${res.status}: ${res.text.slice(0, 300)}`);
     assert(res.json?.key === undefined, 'the registration returned a key before the verification');
@@ -870,7 +887,7 @@ async function main() {
   await check('a customer registers a workspace and receives a key', async () => {
     const res = await http('/api/v1/auth/register', {
       method: 'POST',
-      body: { name: 'Journey Customer', email: 'journey@example.com' },
+      body: await signupBody('Journey Customer', 'journey@example.com'),
     });
     assert(res.status === 201, `expected 201, got ${res.status}: ${res.text.slice(0, 300)}`);
     // The key is NOT issued before the address is proven (ADR-0107): the
