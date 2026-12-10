@@ -10,6 +10,10 @@ import { Card, CardContent, CardHeader } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
 import type { PortfolioEntry } from '@/types/domain';
 import { money } from '@/lib/money';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { toast } from 'sonner';
+import { createOutcome } from '@/api/outcomes';
+import { queryKeys } from '@/hooks/query-keys';
 
 const VERDICT_VARIANT = {
   keep: 'success',
@@ -38,6 +42,22 @@ export function RenewalReviewPage() {
     toolVerdict: string;
   } | null>(null);
   const [reason, setReason] = useState('');
+  // A drop saves money only once the registrar stops renewing: ask, then record it.
+  const [dropToConfirm, setDropToConfirm] = useState<string | null>(null);
+  const queryClient = useQueryClient();
+  const recordDrop = useMutation({
+    mutationFn: (domain: string) =>
+      createOutcome({ domain, type: 'dropped', occurredAt: new Date().toISOString() }),
+    onSuccess: () => {
+      setDropToConfirm(null);
+      void queryClient.invalidateQueries({ queryKey: queryKeys.portfolio.renewalSavings() });
+      toast.success('Drop recorded: the avoided renewal now counts as saved');
+    },
+    onError: (err: Error) => toast.error(err.message),
+  });
+  const afterVerdict = (domain: string, verdict: string): void => {
+    if (verdict === 'drop') setDropToConfirm(domain);
+  };
 
   const soon = portfolio
     .map((entry) => ({ entry, days: daysUntil(entry.renewalDate) }))
@@ -56,7 +76,10 @@ export function RenewalReviewPage() {
       setReason('');
       return;
     }
-    updateVerdict.mutate({ domain, input: { verdict } });
+    updateVerdict.mutate(
+      { domain, input: { verdict } },
+      { onSuccess: () => afterVerdict(domain, verdict) },
+    );
   };
 
   const confirmReason = (): void => {
@@ -66,7 +89,12 @@ export function RenewalReviewPage() {
         domain: reasonPrompt.domain,
         input: { verdict: reasonPrompt.verdict, notes: reason.trim() },
       },
-      { onSuccess: () => setReasonPrompt(null) },
+      {
+        onSuccess: () => {
+          afterVerdict(reasonPrompt.domain, reasonPrompt.verdict);
+          setReasonPrompt(null);
+        },
+      },
     );
   };
 
@@ -92,6 +120,34 @@ export function RenewalReviewPage() {
           </CardContent>
         </Card>
       </div>
+
+      {dropToConfirm !== null && (
+        <Card data-testid="drop-confirmation">
+          <CardHeader>
+            <h3 className="text-sm font-semibold text-text-primary">
+              Turn off auto-renew for {dropToConfirm}
+            </h3>
+          </CardHeader>
+          <CardContent className="space-y-3">
+            <p className="text-sm text-text-muted">
+              The decision saves money only if the registrar stops renewing. Switch off auto-renew
+              in your registrar account, then confirm here so the saving is recorded.
+            </p>
+            <div className="flex flex-wrap gap-2">
+              <Button
+                size="sm"
+                onClick={() => recordDrop.mutate(dropToConfirm)}
+                disabled={recordDrop.isPending}
+              >
+                Auto-renew is off
+              </Button>
+              <Button size="sm" variant="outline" onClick={() => setDropToConfirm(null)}>
+                Not yet
+              </Button>
+            </div>
+          </CardContent>
+        </Card>
+      )}
 
       {reasonPrompt !== null && (
         <Card data-testid="disagreement-reason">

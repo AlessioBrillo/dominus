@@ -171,8 +171,13 @@ export function SignupPage() {
                 The workspace is activated by that link. It is the only proof that the address
                 belongs to you, so nobody else can claim it.
               </p>
-              <Button type="button" className="w-full" onClick={() => navigate(afterSignup)}>
-                {wantsPro ? 'Continue to billing' : 'Go to sign in'}
+              {wantsPro && (
+                <p className="text-xs text-text-muted">
+                  The link signs you in and opens Billing to finish the Pro subscription.
+                </p>
+              )}
+              <Button type="button" className="w-full" onClick={() => navigate('/')}>
+                Go to sign in
               </Button>
             </div>
           ) : (

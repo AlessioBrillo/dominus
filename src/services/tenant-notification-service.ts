@@ -139,6 +139,25 @@ export class TenantNotificationService {
     };
   }
 
+  /**
+   * A new secret URL for the renewal calendar feed; the previous one stops
+   * working. Undefined when the public URL of the app is unknown.
+   */
+  async rotateCalendarFeed(tenantId: string): Promise<string | undefined> {
+    if (!this.#deps.publicUrl) return undefined;
+    const token = randomBytes(24).toString('base64url');
+    await this.#deps.repo.setCalendarToken(tenantId, token);
+    return `${this.#deps.publicUrl.replace(/\/$/, '')}/public/calendar/${token}.ics`;
+  }
+
+  async revokeCalendarFeed(tenantId: string): Promise<void> {
+    await this.#deps.repo.setCalendarToken(tenantId, null);
+  }
+
+  async tenantForCalendarToken(token: string): Promise<string | undefined> {
+    return this.#deps.repo.findTenantByCalendarToken(token);
+  }
+
   /** One-click unsubscribe: the token can only turn email off. */
   async unsubscribe(token: string, kind: EmailKind): Promise<boolean> {
     const tenantId = await this.#deps.repo.findTenantByUnsubscribeToken(token);

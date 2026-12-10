@@ -121,6 +121,7 @@ import { WebhookEventsRepository } from '../db/repositories/webhook-events-repos
 import { CustomPriceRepository } from '../db/repositories/custom-price-repository.js';
 import { UsageRepository } from '../db/repositories/usage-repository.js';
 import { UsageMeterService } from '../services/usage-meter-service.js';
+import { resolveTenantId } from '../utils/tenant-context.js';
 import { TenantProvisioningService } from '../services/tenant-provisioning-service.js';
 import { IdentityTenantResolver } from '../services/identity-tenant-resolver.js';
 import { TeamInvitationsRepository } from '../db/repositories/team-invitations-repository.js';
@@ -704,6 +705,7 @@ function buildSchedulerIfEnabled(
   revenueIngestionService: RevenueIngestionService,
   adminRepo: AdminRepository,
   renewalDigestService: RenewalDigestService,
+  planOf?: (tenantId: string) => Promise<string>,
 ): SchedulerService | undefined {
   if (!config.SCHEDULER_ENABLED) return undefined;
 
@@ -753,6 +755,7 @@ function buildSchedulerIfEnabled(
     ...(autoTuner ? { autoTuner } : {}),
     revenueIngestionService,
     renewalDigestService,
+    ...(planOf ? { planOf } : {}),
   });
 }
 
@@ -947,6 +950,18 @@ export async function createDependencies(config: Config): Promise<DominusDepende
     isUsageEnforcementActive(config),
     repos.adminRepo,
   );
+  // The scheduled jobs watch the plan allowance only (ADR-0122): a
+  // downgraded workspace keeps its rows but not the monitoring of all of them.
+  if (isUsageEnforcementActive(config)) {
+    repos.portfolioRepo.setMonitoredLimit(async () => {
+      const usage = await usageService.getUsageForPeriod(
+        resolveTenantId(),
+        'domains_tracked',
+        UsageMeterService.periodStart(new Date().toISOString()),
+      );
+      return usage.limitValue ?? undefined;
+    });
+  }
 
   // The per-tenant services are built here so that the routes, the worker
   // and the scheduler all share the same instances (and the same tables).
@@ -1845,6 +1860,9 @@ export async function createDependencies(config: Config): Promise<DominusDepende
     revenueIngestion,
     repos.adminRepo,
     renewalDigestService,
+    isUsageEnforcementActive(config)
+      ? (tenantId: string): Promise<string> => usageService.effectivePlan(tenantId)
+      : undefined,
   );
 
   return {

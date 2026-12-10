@@ -192,6 +192,8 @@ export interface PublicRouterOptions {
   waitlistService?: WaitlistService | undefined;
   /** One-click unsubscribe from the digest or the alert emails (RFC 8058). */
   unsubscribe?: ((token: string, kind: 'digest' | 'alerts') => Promise<boolean>) | undefined;
+  /** The renewal calendar of the tenant that owns the token, or undefined. */
+  calendarFeed?: ((token: string) => Promise<string | undefined>) | undefined;
   /**
    * The legal surface (legal notice, terms of service, privacy notice).
    * Served unauthenticated at `/public/legal` because the documents must be
@@ -685,6 +687,28 @@ export function createPublicRouter(
     typeof req.query.t === 'string' ? req.query.t : '';
   const kindLabel = (kind: 'digest' | 'alerts'): string =>
     kind === 'digest' ? 'the renewal digest' : 'renewal alerts';
+
+  router.get(
+    '/calendar/:token.ics',
+    async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+      try {
+        const raw = req.params['token'];
+        const token = typeof raw === 'string' ? raw : '';
+        const ics =
+          options.calendarFeed && token.length >= 16
+            ? await options.calendarFeed(token)
+            : undefined;
+        if (ics === undefined) {
+          res.status(404).type('text/plain').send('Unknown calendar feed');
+          return;
+        }
+        res.set('Cache-Control', 'private, max-age=3600');
+        res.type('text/calendar').send(ics);
+      } catch (err) {
+        next(err);
+      }
+    },
+  );
 
   router.get('/unsubscribe', (req: Request, res: Response): void => {
     const kind = unsubscribeKind(req);

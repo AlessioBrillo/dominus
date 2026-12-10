@@ -98,6 +98,21 @@ describe('TenantNotificationService', () => {
     );
   });
 
+  it('a calendar feed link resolves to its tenant until rotated or revoked', async () => {
+    const svc = withOwner();
+    const first = await svc.rotateCalendarFeed('tenant-a');
+    const token = (url: string | undefined): string =>
+      /calendar\/([^.]+)\.ics$/.exec(url ?? '')![1]!;
+    expect(await svc.tenantForCalendarToken(token(first))).toBe('tenant-a');
+
+    const second = await svc.rotateCalendarFeed('tenant-a');
+    expect(await svc.tenantForCalendarToken(token(first))).toBeUndefined();
+    expect(await svc.tenantForCalendarToken(token(second))).toBe('tenant-a');
+
+    await svc.revokeCalendarFeed('tenant-a');
+    expect(await svc.tenantForCalendarToken(token(second))).toBeUndefined();
+  });
+
   it('stores the webhook URL encrypted', async () => {
     const svc = service();
     await svc.save('tenant-a', { webhookUrl: 'https://hooks.example.com/secret-token' });

@@ -131,6 +131,12 @@ export class PortfolioManager {
     }));
   }
 
+  /** The domains the scheduled jobs watch: the plan allowance, renewing first. */
+  async listMonitored(): Promise<PortfolioSummary[]> {
+    const entries = await this.repo.findMonitored();
+    return entries.map((entry) => ({ entry, renewalClock: computeRenewalClock(entry) }));
+  }
+
   async refreshVerdicts(): Promise<void> {
     const entries = await this.repo.findAll();
     for (const entry of entries) {
@@ -198,7 +204,7 @@ export class PortfolioManager {
       throw new Error('PortfolioRescoreService not configured: call setRescoreService() first');
     }
 
-    const entries = await this.repo.findAll();
+    const entries = await this.repo.findMonitored();
     const summary = await this.#rescoreService.rescore(entries);
 
     for (const r of summary.results) {

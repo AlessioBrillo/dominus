@@ -1064,6 +1064,18 @@ describe('Public Router — /public', () => {
       expect(unsubscribe).toHaveBeenCalledWith('abcdefghijklmnopqrstuvwx', 'digest');
     });
 
+    it('serves the calendar of a known feed token and 404s any other', async () => {
+      const app = appWith({
+        calendarFeed: (token) =>
+          Promise.resolve(token === 'abcdefghijklmnopqrstuvwx' ? 'BEGIN:VCALENDAR' : undefined),
+      });
+      const ok = await request(app).get('/public/calendar/abcdefghijklmnopqrstuvwx.ics');
+      expect(ok.status).toBe(200);
+      expect(ok.headers['content-type']).toContain('text/calendar');
+      const unknown = await request(app).get('/public/calendar/zzzzzzzzzzzzzzzzzzzzzzzz.ics');
+      expect(unknown.status).toBe(404);
+    });
+
     it('an unknown unsubscribe token is a 404', async () => {
       const app = appWith({ unsubscribe: vi.fn().mockResolvedValue(false) });
       const res = await request(app).post(

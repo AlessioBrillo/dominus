@@ -144,6 +144,24 @@ export class TenantNotificationSettingsRepository {
     );
   }
 
+  /** Set (or clear, with null) the secret of the calendar feed. */
+  async setCalendarToken(tenantId: string, token: string | null): Promise<void> {
+    await this.#db.exec(
+      `INSERT INTO tenant_notification_settings (tenant_id, calendar_token) VALUES (?, ?)
+       ON CONFLICT(tenant_id) DO UPDATE SET calendar_token = excluded.calendar_token,
+         updated_at = CURRENT_TIMESTAMP`,
+      [tenantId, token],
+    );
+  }
+
+  async findTenantByCalendarToken(token: string): Promise<string | undefined> {
+    const row = await this.#db.queryOne<{ tenant_id: string }>(
+      'SELECT tenant_id FROM tenant_notification_settings WHERE calendar_token = ?',
+      [token],
+    );
+    return row?.tenant_id;
+  }
+
   async delete(tenantId: string): Promise<boolean> {
     const result = await this.#db.exec(
       'DELETE FROM tenant_notification_settings WHERE tenant_id = ?',

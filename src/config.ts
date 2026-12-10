@@ -1431,6 +1431,12 @@ const configSchema = z
     /** Cron expression for weekly portfolio rescore. Default: Monday 09:00. */
     SCHEDULER_RESCORE_CRON: z.string().default('0 9 * * 1'),
 
+    /** Cloud only: the weekly renewal digest of the paid plans (ADR-0122). Default: Monday 09:00. */
+    SCHEDULER_PRO_DIGEST_CRON: z.string().default('0 9 * * 1'),
+
+    /** Cloud only: the daily portfolio rescore of the paid plans (ADR-0122). Default: 06:00. */
+    SCHEDULER_PRO_RESCORE_CRON: z.string().default('0 6 * * *'),
+
     /** Cron expression for monthly data pruning. Default: 1st at 10:00. */
     SCHEDULER_PRUNE_CRON: z.string().default('0 10 1 * *'),
 

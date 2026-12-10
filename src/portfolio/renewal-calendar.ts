@@ -1,13 +1,17 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-import type { PortfolioEntry } from '@/types/domain';
 
-// ponytail: a one-off file from the browser. A subscribable feed needs a
-// per-tenant token and a public route; add it if users ask for auto-refresh.
-/** Renewal dates as all-day calendar events with reminders 30 and 7 days before. */
-export function portfolioToIcs(entries: readonly PortfolioEntry[], now = new Date()): string {
+/**
+ * Renewal dates as all-day calendar events with reminders 30 and 7 days
+ * before. Served as a subscribable feed (`/public/calendar/:token`), so a
+ * calendar app keeps the dates current as the portfolio changes.
+ */
+export function portfolioToIcs(
+  entries: ReadonlyArray<{ domain: string; renewalDate: string }>,
+  now = new Date(),
+): string {
   const stamp = `${now.toISOString().replace(/[-:]/g, '').slice(0, 15)}Z`;
-  const escape = (text: string) => text.replace(/[\\;,]/g, '\\$&');
-  const alarm = (days: number) => [
+  const escape = (text: string): string => text.replace(/[\\;,]/g, '\\$&');
+  const alarm = (days: number): string[] => [
     'BEGIN:VALARM',
     'ACTION:DISPLAY',
     'DESCRIPTION:Domain renewal',

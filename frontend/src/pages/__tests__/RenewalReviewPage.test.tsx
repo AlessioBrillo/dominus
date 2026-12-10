@@ -17,7 +17,10 @@ vi.mock('@/api/portfolio', () => ({
   }),
 }));
 
+vi.mock('@/api/outcomes', () => ({ createOutcome: vi.fn().mockResolvedValue({}) }));
+
 import { RenewalReviewPage } from '../RenewalReviewPage';
+import { createOutcome } from '@/api/outcomes';
 import { usePortfolioList, useUpdateVerdict } from '@/hooks/usePortfolio';
 import { createWrapper } from '@/hooks/__tests__/test-utils';
 
@@ -88,5 +91,26 @@ describe('RenewalReviewPage', () => {
         expect.anything(),
       ),
     );
+  });
+
+  it('records the saving once the investor confirms auto-renew is off', async () => {
+    mutate.mockImplementation((_vars, options?: { onSuccess?: () => void }) =>
+      options?.onSuccess?.(),
+    );
+    vi.mocked(usePortfolioList).mockReturnValue({
+      data: [{ ...entry(soon), verdict: 'drop' }],
+      isLoading: false,
+    } as never);
+
+    render(<RenewalReviewPage />, { wrapper: createWrapper() });
+    const table = await screen.findByTestId('renewal-review-table');
+    await userEvent.click(within(table).getAllByRole('button', { name: 'drop alpha.com' })[0]!);
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Auto-renew is off' }));
+    await waitFor(() => {
+      expect(createOutcome).toHaveBeenCalledWith(
+        expect.objectContaining({ domain: 'alpha.com', type: 'dropped' }),
+      );
+    });
   });
 });

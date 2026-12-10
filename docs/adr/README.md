@@ -127,6 +127,7 @@ re-running the original arguments.
 | [0119](0119-first-receipts.md)                                                 | First Receipts — evidence-backed range, truthful provenance, fail-closed DNS                         | 2026-11-29 | Accepted                                                                     |
 | [0120](0120-functional-release-is-not-the-paid-release.md)                     | Functional release is not the paid release                                                           | 2026-11-30 | Accepted                                                                     |
 | [0121](0121-plan-contract-and-limits.md)                                       | The plan contract — one source of limits, a stock for domains, no trial                              | 2026-12-07 | Accepted                                                                     |
+| [0122](0122-cadence-not-features.md)                                           | Cadence, not features — what Pro adds, and what a downgrade keeps                                    | 2026-12-10 | Accepted                                                                     |
 
 ## Conventions
 

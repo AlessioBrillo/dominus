@@ -347,6 +347,33 @@ describe('API: /api/v1/onboarding', () => {
     });
   });
 
+  describe('POST /portfolio/import ordering', () => {
+    it('fills the allowance with the domains that renew first, not the first rows', async () => {
+      const pm = makePortfolioManager();
+      const added: string[] = [];
+      (pm.add as ReturnType<typeof vi.fn>).mockImplementation(({ domain }: { domain: string }) => {
+        if (added.length >= 1) {
+          return Promise.reject(new UsageLimitExceededError('domains_tracked', 1, 1, 1));
+        }
+        added.push(domain);
+        return Promise.resolve({ domain, verdict: 'keep' });
+      });
+      const row = (domain: string, renewalDate: string): Record<string, unknown> => ({
+        domain,
+        tld: '.com',
+        acquiredAt: '2024-01-01',
+        renewalDate,
+        acquisitionCost: 10,
+        renewalCost: 12,
+        registrar: 'manual',
+      });
+      await request(buildApp({ portfolioManager: pm }))
+        .post('/api/v1/onboarding/portfolio/import')
+        .send({ domains: [row('later.com', '2028-01-01'), row('sooner.com', '2027-01-05')] });
+      expect(added).toEqual(['sooner.com']);
+    });
+  });
+
   describe('GET /state', () => {
     it('returns the welcome step when no state exists', async () => {
       const res = await request(buildApp()).get('/api/v1/onboarding/state');

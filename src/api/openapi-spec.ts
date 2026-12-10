@@ -1176,6 +1176,28 @@ The \`/public\` and \`/api/health\` endpoints are unauthenticated.`,
         },
       },
     },
+    '/api/v1/tenant/notifications/calendar-feed': {
+      post: {
+        tags: ['Tenant Notifications'],
+        summary: 'Create a new secret renewal-calendar feed URL (the previous one stops working)',
+        responses: {
+          '200': {
+            description: 'The subscribable feed URL',
+            content: {
+              'application/json': {
+                schema: { type: 'object', properties: { url: { type: 'string' } } },
+              },
+            },
+          },
+          '503': { description: 'PUBLIC_APP_URL is not set' },
+        },
+      },
+      delete: {
+        tags: ['Tenant Notifications'],
+        summary: 'Revoke the renewal-calendar feed URL',
+        responses: { '200': { description: 'The feed is revoked' } },
+      },
+    },
     '/api/v1/tenant/notifications/test': {
       post: {
         tags: ['Tenant Notifications'],

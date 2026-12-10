@@ -61,6 +61,12 @@ export function NotificationChannelsCard() {
     onError: (err: Error) => toast.error(err.message),
   });
 
+  const revokeCalendar = useMutation({
+    mutationFn: () => api.delete<{ revoked: boolean }>('/tenant/notifications/calendar-feed'),
+    onSuccess: () => toast.success('Calendar link revoked: subscribed calendars stop updating'),
+    onError: (err: Error) => toast.error(err.message),
+  });
+
   const test = useMutation({
     mutationFn: () => api.post<{ channels: string[] }>('/tenant/notifications/test'),
     onSuccess: (result) => toast.success(`Test sent to: ${result.channels.join(', ')}`),
@@ -162,6 +168,13 @@ export function NotificationChannelsCard() {
             disabled={test.isPending || !data}
           >
             {test.isPending ? 'Sending…' : 'Send a test'}
+          </Button>
+          <Button
+            variant="outline"
+            onClick={() => revokeCalendar.mutate()}
+            disabled={revokeCalendar.isPending}
+          >
+            Revoke calendar link
           </Button>
         </div>
       </CardContent>

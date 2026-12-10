@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+import { useMutation } from '@tanstack/react-query';
+import { toast } from 'sonner';
+import { api } from '@/api/client';
 import { PlanLimitBanner } from '@/components/PlanLimitBanner';
-import { portfolioToIcs } from '@/lib/export-ics';
 import { Fragment, useCallback, useMemo, useState } from 'react';
 import {
   useReactTable,
@@ -194,7 +196,7 @@ function RenewalEditor({
  * The contract is the registrar's own data: domain, renewal date, cost.
  */
 function ImportPanel({ onClose }: { onClose: () => void }) {
-  const [registrar, setRegistrar] = useState<RegistrarImportKind>('godaddy');
+  const [registrar, setRegistrar] = useState<RegistrarImportKind>('canonical');
   const [defaultCost, setDefaultCost] = useState('10');
   const [csv, setCsv] = useState('');
   const [error, setError] = useState<string | null>(null);
@@ -248,12 +250,12 @@ function ImportPanel({ onClose }: { onClose: () => void }) {
               onChange={(event) => setRegistrar(event.target.value as RegistrarImportKind)}
               className="rounded-md border border-border bg-bg-primary p-2 text-sm text-text-primary"
             >
+              <option value="canonical">Detect automatically</option>
               <option value="godaddy">GoDaddy</option>
               <option value="namecheap">Namecheap</option>
               <option value="cloudflare">Cloudflare</option>
               <option value="dynadot">Dynadot</option>
               <option value="porkbun">Porkbun</option>
-              <option value="canonical">Other / detect (domain,date,cost)</option>
             </select>
           </div>
           <div className="flex flex-col gap-1 text-xs text-text-muted">
@@ -348,6 +350,18 @@ function ImportPanel({ onClose }: { onClose: () => void }) {
 
 export function PortfolioPage() {
   const { data: portfolio = [], isLoading, error } = usePortfolioList();
+  // A secret feed URL: the calendar app keeps renewal dates current by itself.
+  const calendarFeed = useMutation({
+    mutationFn: () => api.post<{ url: string }>('/tenant/notifications/calendar-feed'),
+    onSuccess: async ({ url }) => {
+      await navigator.clipboard?.writeText(url).catch(() => undefined);
+      toast.success('Calendar link copied', {
+        description: `Add it in your calendar app as "subscribe from URL": ${url}. A new link revokes the previous one.`,
+        duration: 15_000,
+      });
+    },
+    onError: (err: Error) => toast.error(err.message),
+  });
   const rescore = useRescorePortfolio();
   const verdicts = useRefreshVerdicts();
   const updateVerdict = useUpdateVerdict();
@@ -628,12 +642,10 @@ export function PortfolioPage() {
           <Button
             variant="outline"
             size="sm"
-            onClick={() =>
-              downloadCsv('dominus-renewals.ics', portfolioToIcs(portfolio), 'text/calendar')
-            }
-            disabled={portfolio.length === 0}
+            onClick={() => calendarFeed.mutate()}
+            disabled={portfolio.length === 0 || calendarFeed.isPending}
           >
-            Add renewals to calendar
+            Subscribe in your calendar
           </Button>
           <Button
             variant="outline"

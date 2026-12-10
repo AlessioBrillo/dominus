@@ -95,7 +95,6 @@ const NAV_LABELS = [
   'Backtest',
   'Analytics',
   'Providers',
-  'Billing',
   'Settings',
 ];
 
@@ -118,6 +117,8 @@ describe('Layout', () => {
     for (const label of NAV_LABELS) {
       expect(screen.getByText(label)).toBeInTheDocument();
     }
+    // A self-hosted install has nothing to bill (ADR-0026).
+    expect(screen.queryByText('Billing')).not.toBeInTheDocument();
     expect(screen.getByText('Home content')).toBeInTheDocument();
     expect(screen.getByText('Light Mode')).toBeInTheDocument();
     expect(screen.getByText('Logout')).toBeInTheDocument();

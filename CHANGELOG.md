@@ -4,6 +4,20 @@ All notable changes to this project will be documented in this file. See [standa
 
 ### Unreleased
 
+- **a plan worth paying for (ADR-0122):** the plans differ in cadence, never
+  in features: Pro gets a weekly digest and a daily rescore
+  (`SCHEDULER_PRO_DIGEST_CRON`, `SCHEDULER_PRO_RESCORE_CRON`), free a monthly
+  digest and a monthly rescore, everyone daily renewal alerts. After a
+  downgrade every domain stays, but the scheduled jobs watch only the
+  allowance, renewing first; the portfolio says how many are not monitored
+  and the cancellation screen says so before confirming. Imports over the
+  allowance keep the domains that renew first; the Portfolio import keeps
+  each row's currency, detects the registrar by default and reports the
+  allowance in one message. Choosing "drop" asks whether auto-renew is off
+  and records the saving. Renewals are a subscribable calendar feed with a
+  secret, revocable URL (migration 0084). Billing is in the main navigation
+  of a hosted instance and prefills the account email; the pricing copy
+  states cadence, API writes and that the watchlist shares the allowance.
 - **email you can stop:** renewal alerts and the renewal digest go to the
   owner's verified email when the workspace set no address (before, alerts
   reached nobody by default); each has its own switch in Settings →

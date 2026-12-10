@@ -1,12 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { describe, it, expect } from 'vitest';
-import { portfolioToIcs } from '../export-ics';
-import type { PortfolioEntry } from '@/types/domain';
+import { portfolioToIcs } from '../renewal-calendar.js';
 
 describe('portfolioToIcs', () => {
   it('writes one all-day event per domain with two reminders', () => {
     const ics = portfolioToIcs(
-      [{ domain: 'alpha.com', renewalDate: '2027-03-09' } as PortfolioEntry],
+      [{ domain: 'alpha.com', renewalDate: '2027-03-09' }],
       new Date('2026-12-08T10:00:00Z'),
     );
     expect(ics).toContain('DTSTART;VALUE=DATE:20270309');
@@ -16,7 +15,7 @@ describe('portfolioToIcs', () => {
   });
 
   it('escapes separators and ends lines with CRLF', () => {
-    const ics = portfolioToIcs([{ domain: 'a,b;c', renewalDate: '2027-01-01' } as PortfolioEntry]);
+    const ics = portfolioToIcs([{ domain: 'a,b;c', renewalDate: '2027-01-01' }]);
     expect(ics).toContain(String.raw`Renew or drop a\,b\;c`);
     expect(ics).toContain('END:VEVENT\r\nEND:VCALENDAR');
   });

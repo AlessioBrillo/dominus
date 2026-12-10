@@ -18,8 +18,9 @@ export function PlanLimitBanner() {
 
   return (
     <p role="status" className="rounded-lg border border-border bg-bg-elevated p-3 text-sm">
-      Your plan covers {domains.limitValue} domains and all of them are used. Domains beyond that
-      get no verdict and no renewal reminder.{' '}
+      {domains.currentUsage > domains.limitValue
+        ? `${String(domains.currentUsage - domains.limitValue)} of your domains are not monitored: your plan watches the ${String(domains.limitValue)} renewing first. The others keep their data but get no reminder and no rescore.`
+        : `Your plan covers ${String(domains.limitValue)} domains and all of them are used. Domains beyond that get no verdict and no renewal reminder.`}{' '}
       {status === 'cloud_paid' ? (
         <Link to="/billing" className="underline">
           See Pro
