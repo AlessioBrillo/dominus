@@ -41,7 +41,13 @@ export default defineConfig({
     {
       name: 'chromium',
       use: { ...devices['Desktop Chrome'] },
-      testIgnore: ['**/11-mobile.spec.ts', '**/12-mobile-a11y.spec.ts', '**/13-mobile-push.spec.ts'],
+      // A project-level testIgnore replaces the top-level one: repeat cloud/.
+      testIgnore: [
+        '**/cloud/**',
+        '**/11-mobile.spec.ts',
+        '**/12-mobile-a11y.spec.ts',
+        '**/13-mobile-push.spec.ts',
+      ],
     },
     {
       name: 'mobile',
