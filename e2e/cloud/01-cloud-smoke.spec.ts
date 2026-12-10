@@ -19,7 +19,11 @@ async function login(page: Page, apiKey: string): Promise<void> {
   await page.goto('/');
   // With sign-in links on (the cloud_free launch state) the key field is one click away.
   const useKey = page.getByRole('button', { name: 'Use an API key instead' });
-  if (await useKey.isVisible({ timeout: 5_000 }).catch(() => false)) await useKey.click();
+  // isVisible() does not wait; the button appears once the sign-in options load.
+  await useKey
+    .waitFor({ state: 'visible', timeout: 5_000 })
+    .then(() => useKey.click())
+    .catch(() => undefined);
   const input = page.getByPlaceholder('API Key');
   await input.waitFor({ state: 'visible' });
   await input.fill(apiKey);
