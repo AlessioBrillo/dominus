@@ -121,6 +121,8 @@ services:
       # closed (cloud_free). Without it a Cloud instance only runs a waitlist.
       - CLOUD_FREE_SIGNUP_ENABLED=true
       - MAGIC_LINK_ENABLED=true
+      # Sign-in links need a session secret; a placeholder, not a key.
+      - SESSION_SECRET=acceptance-session-secret-placeholder-0001
       - METRICS_TOKEN=acceptance-metrics-token
       # Stripe is configured with test-shaped values: the webhook route is
       # only mounted when billing is configured, and the suite signs its
@@ -196,6 +198,8 @@ services:
       # closed (cloud_free). Without it a Cloud instance only runs a waitlist.
       - CLOUD_FREE_SIGNUP_ENABLED=true
       - MAGIC_LINK_ENABLED=true
+      # Sign-in links need a session secret; a placeholder, not a key.
+      - SESSION_SECRET=acceptance-session-secret-placeholder-0001
       - WORKER_ENABLED=true
       - SCHEDULER_ENABLED=false
       - WORKER_CONCURRENCY=2
@@ -233,6 +237,8 @@ services:
       # closed (cloud_free). Without it a Cloud instance only runs a waitlist.
       - CLOUD_FREE_SIGNUP_ENABLED=true
       - MAGIC_LINK_ENABLED=true
+      # Sign-in links need a session secret; a placeholder, not a key.
+      - SESSION_SECRET=acceptance-session-secret-placeholder-0001
       - WORKER_ENABLED=false
       - SCHEDULER_ENABLED=true
       - BACKUP_DIR=/backups
