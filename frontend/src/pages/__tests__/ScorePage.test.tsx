@@ -6,6 +6,7 @@ vi.mock('@/api/score', () => ({
   scoreDomain: vi.fn(),
 }));
 
+import { MemoryRouter } from 'react-router-dom';
 import { ScorePage } from '../ScorePage';
 import { scoreDomain } from '@/api/score';
 
@@ -58,14 +59,22 @@ beforeEach(() => {
 
 describe('ScorePage', () => {
   it('renders the lookup form', () => {
-    render(<ScorePage />);
+    render(
+      <MemoryRouter>
+        <ScorePage />
+      </MemoryRouter>,
+    );
     expect(screen.getByPlaceholderText('example.com')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /score/i })).toBeInTheDocument();
   });
 
   it('scores a domain on Enter and shows the result', async () => {
     vi.mocked(scoreDomain).mockResolvedValueOnce(scoreResponse as never);
-    render(<ScorePage />);
+    render(
+      <MemoryRouter>
+        <ScorePage />
+      </MemoryRouter>,
+    );
 
     fireEvent.change(screen.getByPlaceholderText('example.com'), {
       target: { value: 'example.com' },
@@ -83,7 +92,11 @@ describe('ScorePage', () => {
 
   it('renders the trademark verdict when present', async () => {
     vi.mocked(scoreDomain).mockResolvedValueOnce(scoreResponse as never);
-    render(<ScorePage />);
+    render(
+      <MemoryRouter>
+        <ScorePage />
+      </MemoryRouter>,
+    );
 
     fireEvent.change(screen.getByPlaceholderText('example.com'), {
       target: { value: 'example.com' },
@@ -96,7 +109,11 @@ describe('ScorePage', () => {
 
   it('shows an error message when scoring fails', async () => {
     vi.mocked(scoreDomain).mockRejectedValueOnce(new Error('rate limited'));
-    render(<ScorePage />);
+    render(
+      <MemoryRouter>
+        <ScorePage />
+      </MemoryRouter>,
+    );
 
     fireEvent.change(screen.getByPlaceholderText('example.com'), {
       target: { value: 'example.com' },
@@ -107,14 +124,22 @@ describe('ScorePage', () => {
   });
 
   it('ignores empty input', async () => {
-    render(<ScorePage />);
+    render(
+      <MemoryRouter>
+        <ScorePage />
+      </MemoryRouter>,
+    );
     fireEvent.click(screen.getByRole('button', { name: /score/i }));
     expect(scoreDomain).not.toHaveBeenCalled();
   });
 
   it('passes closeout metadata from the form to the API', async () => {
     vi.mocked(scoreDomain).mockResolvedValueOnce(scoreResponse as never);
-    render(<ScorePage />);
+    render(
+      <MemoryRouter>
+        <ScorePage />
+      </MemoryRouter>,
+    );
 
     fireEvent.change(screen.getByPlaceholderText('example.com'), {
       target: { value: 'vintagecoffee.com' },
@@ -163,7 +188,11 @@ describe('ScorePage', () => {
         rationale: 'Range from 4 comparable sales; buy ceiling stays below the low end.',
       },
     } as never);
-    render(<ScorePage />);
+    render(
+      <MemoryRouter>
+        <ScorePage />
+      </MemoryRouter>,
+    );
 
     fireEvent.change(screen.getByPlaceholderText('example.com'), {
       target: { value: 'example.com' },
@@ -193,7 +222,11 @@ describe('ScorePage', () => {
       },
       trademark: { verdict: 'unverified', verifiedSources: [] },
     } as never);
-    render(<ScorePage />);
+    render(
+      <MemoryRouter>
+        <ScorePage />
+      </MemoryRouter>,
+    );
 
     fireEvent.change(screen.getByPlaceholderText('example.com'), {
       target: { value: 'example.com' },
@@ -231,7 +264,11 @@ describe('ScorePage', () => {
         missingEvidence: ['at least 3 comparable sales'],
       },
     } as never);
-    render(<ScorePage />);
+    render(
+      <MemoryRouter>
+        <ScorePage />
+      </MemoryRouter>,
+    );
 
     fireEvent.change(screen.getByPlaceholderText('example.com'), {
       target: { value: 'example.com' },
@@ -262,7 +299,11 @@ describe('ScorePage', () => {
         partial: true,
       },
     } as never);
-    render(<ScorePage />);
+    render(
+      <MemoryRouter>
+        <ScorePage />
+      </MemoryRouter>,
+    );
 
     fireEvent.change(screen.getByPlaceholderText('example.com'), {
       target: { value: 'example.com' },
@@ -274,5 +315,14 @@ describe('ScorePage', () => {
       screen.getByText(/(partial - US\/EU coverage only; not clear, buy not authorized)/),
     ).toBeInTheDocument();
     expect(screen.getAllByText('PASS').length).toBeGreaterThan(0);
+  });
+
+  it('prefills the domain carried from a public page', () => {
+    render(
+      <MemoryRouter initialEntries={['/score?domain=example.com']}>
+        <ScorePage />
+      </MemoryRouter>,
+    );
+    expect(screen.getByLabelText('Domain to score')).toHaveValue('example.com');
   });
 });

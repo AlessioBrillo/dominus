@@ -172,3 +172,8 @@ from 0039; the numbering gap is a registry quirk, not a missing record.
 ADR-0066 and ADR-0067 are not in the repository: git history never contained a
 file for either number. ADR-0072 and `src/types/metrics.ts` still cite
 ADR-0066, so treat that reference as dangling rather than as a record to find.
+
+ADR-0086, ADR-0087, ADR-0088 and ADR-0096 were never written either: git
+history has no file for them. `src/services/registrar-catalog-service.ts`,
+`src/types/registrar-catalog.ts` and `src/app/composition-root.ts` cite
+ADR-0086 for the registrar catalogue; read those references as dangling.

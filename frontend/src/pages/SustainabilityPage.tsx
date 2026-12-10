@@ -96,40 +96,42 @@ export function SustainabilityPage() {
               ad revenue is recorded.
             </p>
           ) : (
-            <table className="w-full text-sm">
-              <thead>
-                <tr className="text-left text-text-muted">
-                  <th className="py-2 font-medium">Domain</th>
-                  <th className="py-2 font-medium">Revenue / yr</th>
-                  <th className="py-2 font-medium">Renewal / yr</th>
-                  <th className="py-2 font-medium">Net / yr</th>
-                  <th className="py-2 font-medium">Verdict</th>
-                  <th className="py-2 font-medium">Reason</th>
-                </tr>
-              </thead>
-              <tbody>
-                {verdicts.map((v) => (
-                  <tr key={v.domain} className="border-t border-border">
-                    <td className="py-2 text-text-primary">{v.domain}</td>
-                    <td className="py-2 text-text-secondary">{eur(v.annualRevenueEur)}</td>
-                    <td className="py-2 text-text-secondary">{eur(v.annualCarryCostEur)}</td>
-                    <td
-                      className={`py-2 font-medium ${
-                        v.netAnnualEur < 0 ? 'text-danger' : 'text-success'
-                      }`}
-                    >
-                      {eur(v.netAnnualEur)}
-                    </td>
-                    <td className="py-2">
-                      <Badge variant={verdictVariant[v.verdict]}>
-                        {v.verdict.replace('_', ' ')}
-                      </Badge>
-                    </td>
-                    <td className="py-2 text-text-muted text-xs max-w-xs truncate">{v.reason}</td>
+            <div className="overflow-x-auto">
+              <table className="w-full text-sm">
+                <thead>
+                  <tr className="text-left text-text-muted">
+                    <th className="py-2 font-medium">Domain</th>
+                    <th className="py-2 font-medium">Revenue / yr</th>
+                    <th className="py-2 font-medium">Renewal / yr</th>
+                    <th className="py-2 font-medium">Net / yr</th>
+                    <th className="py-2 font-medium">Verdict</th>
+                    <th className="py-2 font-medium">Reason</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
+                </thead>
+                <tbody>
+                  {verdicts.map((v) => (
+                    <tr key={v.domain} className="border-t border-border">
+                      <td className="py-2 text-text-primary">{v.domain}</td>
+                      <td className="py-2 text-text-secondary">{eur(v.annualRevenueEur)}</td>
+                      <td className="py-2 text-text-secondary">{eur(v.annualCarryCostEur)}</td>
+                      <td
+                        className={`py-2 font-medium ${
+                          v.netAnnualEur < 0 ? 'text-danger' : 'text-success'
+                        }`}
+                      >
+                        {eur(v.netAnnualEur)}
+                      </td>
+                      <td className="py-2">
+                        <Badge variant={verdictVariant[v.verdict]}>
+                          {v.verdict.replace('_', ' ')}
+                        </Badge>
+                      </td>
+                      <td className="py-2 text-text-muted text-xs max-w-xs truncate">{v.reason}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           )}
         </CardContent>
       </Card>

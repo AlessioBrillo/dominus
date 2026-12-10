@@ -769,6 +769,16 @@ if (baseUrl) {
         `the deployment publishes the ${publishedMode} documents but this gate is judging ${mode}`,
       );
     }
+    // A hosted instance sells a decision on renewals and purchases: without
+    // real comparable sales every price is "not calculable".
+    // It blocks the profiles that open the door to real users (validation,
+    // paid); a plain --cloud rehearsal on a throwaway stack only warns.
+    if ((mode === 'validation' || mode === 'cloud') && response.json?.comparableSales !== true) {
+      const message =
+        'no real comparable-sales source: set COMPS_PROVIDER=namebio (with NAMEBIO_API_KEY), public-reports (with PUBLIC_COMPS_URL) or a real COMPS_DATA_PATH';
+      if (mode === 'validation' || requirePaid) throw new Error(message);
+      record('live', 'warn', 'comparable sales', message);
+    }
     if (publishedMode === 'cloud' && !response.json?.statusPageUrl) {
       record(
         'live',

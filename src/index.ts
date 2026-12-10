@@ -8,7 +8,7 @@ import rateLimit from 'express-rate-limit';
 import { existsSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 
-import { loadConfig } from './config.js';
+import { hasRealCompsSource, loadConfig } from './config.js';
 import { getLogger } from './logger.js';
 import { createDependencies } from './app/composition-root.js';
 import { closeDatabase } from './db/database.js';
@@ -144,6 +144,7 @@ async function main(): Promise<void> {
     securityContactAvailable: securityContact !== undefined,
     sourceCodeUrl: config.SOURCE_CODE_URL,
     ...(config.STATUS_PAGE_URL ? { statusPageUrl: config.STATUS_PAGE_URL } : {}),
+    comparableSales: hasRealCompsSource(config),
     ...(config.CLOUD_WAITLIST_URL ? { waitlistUrl: config.CLOUD_WAITLIST_URL } : {}),
     waitlistAvailable: deps.verificationService.canDeliver,
   });

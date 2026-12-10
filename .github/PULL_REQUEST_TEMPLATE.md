@@ -1,18 +1,19 @@
 ## Summary
 
-- <what changed and why — 2-3 bullet points>
+<!-- What changes and why, in 2-3 bullets. Say what the user or operator will notice. -->
+
+-
 
 ## Related
 
-- Closes: #<issue-number> (if applicable)
-- Refs: ADR-NNNN (if applicable)
+- Closes: #<issue> (if any)
+- Refs: ADR-NNNN (if a decision changed)
 
 ## Checklist
 
-- [ ] Local quality gate passes: `npm run typecheck && npm run lint && npm test` (backend + frontend)
-- [ ] Architecture principles satisfied (provider abstraction, trademark gate, scoring conservatism)
-- [ ] Security checklist verified (no secrets, no injection vectors)
-- [ ] Provider resilience tested (multi-RDAP failover, circuit breaker, health history)
-- [ ] Tests added or updated for the change
-- [ ] Documentation updated (ADR, README, .env.example if new config)
-- [ ] Branch is rebased on latest master
+- [ ] `npm run gate` is green on this branch (the pre-push hook runs it)
+- [ ] Tests added or updated for the behaviour that changed
+- [ ] No monetary figure without comparable sales; a partial or unverified trademark screen is never "clear"
+- [ ] New providers sit behind their interface (ADR-0004); no paid API required by the community edition
+- [ ] Docs updated where a reader would notice: README, `.env.example`, ADR, CHANGELOG `Unreleased`
+- [ ] No secrets or credential-shaped values in tracked files

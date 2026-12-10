@@ -34,8 +34,16 @@ export function VerifyEmailPage() {
         if (result.session) {
           // Full load, so the app starts from the new session cookie.
           const wantsPro = localStorage.getItem('dominus_plan_intent') === 'pro';
+          const domain = localStorage.getItem('dominus_pending_domain');
           localStorage.removeItem('dominus_plan_intent');
-          window.location.assign(wantsPro ? '/billing' : '/onboarding');
+          localStorage.removeItem('dominus_pending_domain');
+          window.location.assign(
+            wantsPro
+              ? '/billing'
+              : domain
+                ? `/score?domain=${encodeURIComponent(domain)}`
+                : '/onboarding',
+          );
           return;
         }
         setApiKey(result.key);

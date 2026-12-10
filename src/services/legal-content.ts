@@ -98,6 +98,8 @@ export interface LegalContent {
   sourceCodeUrl: string;
   /** Public status page of a hosted deployment, when the operator has one. */
   statusPageUrl?: string;
+  /** True when prices can be backed by real comparable sales on this deployment. */
+  comparableSales: boolean;
   /** True when the deployment has published enough identity to name a controller. */
   identityPublished: boolean;
   identity: LegalIdentity;
@@ -123,6 +125,7 @@ export interface LegalContentOptions {
   /** Overrides DEFAULT_SOURCE_CODE_URL; the Cloud may publish a build-specific URL. */
   sourceCodeUrl?: string;
   statusPageUrl?: string;
+  comparableSales?: boolean;
   /** Overrides LEGAL_DOCUMENTS_UPDATED_AT; used by the launch gate. */
   updatedAt?: string;
 }
@@ -710,6 +713,7 @@ function privacyPolicy(
         'dominus_pending_invite (sessionStorage) - an invitation token kept only while an invitation link survives the sign-in round trip. It is removed when it is used.',
         'dominus_device_token (localStorage) - the sign-in of an installed app or device you chose to keep signed in. It is removed when you sign out or revoke the device under Account.',
         'dominus_plan_intent (localStorage) - remembers that you chose the Pro plan at signup until your email is verified, so you land on the billing page. It is removed right after.',
+        'dominus_pending_domain (localStorage) - the domain you were looking at on a public page when you signed up, so it opens after your email is verified. It is removed right after.',
         'dominus_session (cookie) - a strictly necessary session cookie set when you sign in with an email link or with single sign-on. It is not used for advertising or analytics.',
       ],
     });
@@ -800,7 +804,7 @@ function privacyPolicy(
     sections.push({
       heading: '3. Cookies and similar technologies',
       paragraphs: [
-        'DOMINUS does not use advertising cookies, tracking pixels or third-party analytics. The web interface stores the API key and a pending invitation token in sessionStorage, and your theme preference, a kept device sign-in and the plan chosen at signup in localStorage. Signing in with an email link or with single sign-on sets a strictly necessary session cookie.',
+        'DOMINUS does not use advertising cookies, tracking pixels or third-party analytics. The web interface stores the API key and a pending invitation token in sessionStorage, and your theme preference, a kept device sign-in, and the plan and domain chosen at signup in localStorage. Signing in with an email link or with single sign-on sets a strictly necessary session cookie.',
       ],
     });
     sections.push({
@@ -986,6 +990,7 @@ export function buildLegalContent(options: LegalContentOptions): LegalContent {
     securityContactAvailable: options.securityContactAvailable === true,
     sourceCodeUrl,
     ...(options.statusPageUrl ? { statusPageUrl: options.statusPageUrl } : {}),
+    comparableSales: options.comparableSales === true,
     identityPublished: cloudMode ? hasCloudIdentity(identity) : hasPublishedIdentity(identity),
     identity,
     documents,

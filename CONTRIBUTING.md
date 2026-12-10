@@ -39,34 +39,36 @@ npm test
 DOMINUS follows **trunk-based development** on the `master` branch.
 
 1. Create a short-lived branch from `master`:
+
    ```bash
    git checkout -b feat/my-feature
    ```
 
 2. Make changes with **atomic commits** following [Conventional Commits](https://www.conventionalcommits.org/):
+
    ```
    feat(scoring): add auction-price signal
    fix(rdap): handle timeout on premium detection
    docs(adr): add ADR-0025 on license change
    ```
 
-3. Run the quality gate before pushing (backend + frontend):
-   ```bash
-   npm run ci:backend    # typecheck, build, lint, format, test with coverage
-   npm run ci:frontend   # typecheck, lint, test, build
-   ```
-   Then run the full gate locally on a throwaway copy of the tree:
-   ```bash
-   ci-local
-   ```
-   (`ci-local` executes `.woodpecker/ci.yml` with Docker. It never touches
-   your checkout.) Exit 0 = green. GitHub Actions is a billing-blocked
-   mirror and is not part of the merge gate.
+3. Run the quality gate before pushing. One command runs everything the
+   merge gate runs (typecheck, builds, lint, format, every consistency check,
+   backend and frontend tests, the end-to-end smoke):
 
-4. Push, create a PR, run `ci-local` green on the final tree, then merge.
-   External contributors without write access open the PR; a maintainer
-   runs `ci-local` on the PR branch and notes the result before merging.
-   All contributors must sign the CLA (see below).
+   ```bash
+   npm run gate
+   ```
+
+   The first time, install the browser for the end-to-end smoke:
+   `npm run e2e:install`. The husky `pre-push` hook runs the same gate.
+
+4. Push and open a pull request against `master`. GitHub Actions runs the
+   same checks on the pull request as a public mirror. The merge gate is the
+   Woodpecker pipeline (`.woodpecker/ci.yml`): a maintainer runs it on the
+   pull request branch (locally with `woodpecker-cli exec`, or on a
+   Woodpecker server) and notes the result before merging.
+   All contributors must sign the CLA (see above).
 
 ## Architecture
 

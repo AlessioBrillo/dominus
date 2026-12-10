@@ -619,6 +619,7 @@ export function PortfolioPage() {
         <h2 className="text-2xl font-bold text-text-primary">Portfolio</h2>
         <div className="flex items-center gap-2">
           <Input
+            aria-label="Search domains"
             placeholder="Search domains..."
             value={globalFilter}
             onChange={(e) => setGlobalFilter(e.target.value)}

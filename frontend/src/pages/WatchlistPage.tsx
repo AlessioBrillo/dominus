@@ -84,12 +84,14 @@ export function WatchlistPage() {
         <CardContent>
           <div className="flex gap-3">
             <Input
+              aria-label="example.com"
               placeholder="example.com"
               value={domain}
               onChange={(e) => setDomain(e.target.value)}
               className="flex-1"
             />
             <Input
+              aria-label="Notes (optional)"
               placeholder="Notes (optional)"
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
@@ -124,7 +126,7 @@ export function WatchlistPage() {
           description="Add domains above to monitor them for availability changes. The scheduler polls them every 6 hours."
         />
       ) : (
-        <div className="rounded-xl border border-border overflow-hidden">
+        <div className="rounded-xl border border-border overflow-x-auto">
           <table className="w-full">
             <thead>
               <tr className="bg-bg-muted">

@@ -57,6 +57,10 @@ const FEATURES = [
     icon: Gauge,
     title: 'One question per domain',
     body: 'Buy or pass. The engine answers with the maximum you should pay, an estimate and a confidence — and shows which signals actually had data. It is designed to be conservative: when data is missing it lowers the estimate or refuses to answer.',
+    // Without real comparable sales the engine never prints a price, so the
+    // promise above would be empty: this is what the page says instead.
+    bodyWithoutComps:
+      'Buy or pass, keep or drop. The engine shows which signals had data and a confidence. A price appears only when comparable sales back it; this deployment has no comparable-sales source, so it answers "not calculable" instead of guessing.',
   },
   {
     icon: ShieldCheck,
@@ -67,6 +71,50 @@ const FEATURES = [
     icon: Briefcase,
     title: 'The portfolio, not the spreadsheet',
     body: 'A renewal clock per domain, a monthly keep/drop/reprice verdict, and the carry cost of every name you keep.',
+  },
+];
+
+/** What DOMINUS answers, next to the tools a domain investor already knows. Facts about DOMINUS only. */
+const COMPARISON = [
+  {
+    tool: 'Automated appraisals (Estibot, GoDaddy)',
+    answers: 'What might this name be worth?',
+  },
+  {
+    tool: 'Sales databases (NameBio)',
+    answers: 'What did similar names sell for?',
+  },
+  {
+    tool: 'DOMINUS',
+    answers:
+      'Should I renew, drop or buy this name — and what evidence says so? It uses reported sales as evidence, screens trademarks first, and records the renewal money you actually saved.',
+  },
+];
+
+const FAQ = [
+  {
+    q: 'Is DOMINUS an appraisal service?',
+    a: 'No. It answers keep, drop, reprice or buy, and shows the evidence behind the answer. A price appears only when at least three comparable sales back it; otherwise it says "not calculable".',
+  },
+  {
+    q: 'What does the free hosted plan include?',
+    a: '15 domains tracked (watchlist entries count too), 50 candidates scored per month, 1,000 API writes per month, daily renewal alerts, a monthly digest and a monthly rescore. Every feature is included; the plans differ in capacity and cadence.',
+  },
+  {
+    q: 'What does Pro add?',
+    a: 'Capacity and cadence: 500 domains, 500 candidates per month, 3 people, a weekly digest and a daily rescore. No feature is reserved to Pro.',
+  },
+  {
+    q: 'What happens if I cancel Pro?',
+    a: 'Pro runs until the end of the paid period. After that every domain stays in your workspace, readable and exportable, and the 15 that renew first keep being monitored.',
+  },
+  {
+    q: 'Which registrars can I import from?',
+    a: 'GoDaddy, Namecheap and Cloudflare exports are recognised automatically, and any CSV with domain, renewal date and renewal cost works. Each price keeps its own currency; nothing is converted.',
+  },
+  {
+    q: 'Can I leave, or run it myself?',
+    a: 'Yes. The data export in Settings gives you everything, and the community edition is free software (AGPL v3) that reads the same data on your own machine.',
   },
 ];
 
@@ -353,7 +401,11 @@ export function LandingPage() {
                   <h3 className="mt-3 text-base font-semibold text-text-primary">
                     {feature.title}
                   </h3>
-                  <p className="mt-2 text-sm text-text-muted">{feature.body}</p>
+                  <p className="mt-2 text-sm text-text-muted">
+                    {'bodyWithoutComps' in feature && legal?.comparableSales === false
+                      ? feature.bodyWithoutComps
+                      : feature.body}
+                  </p>
                 </CardContent>
               </Card>
             ))}
@@ -540,6 +592,72 @@ export function LandingPage() {
               </div>
             </section>
           )
+        )}
+        <section id="compare" className="border-t border-border">
+          <div className="mx-auto max-w-6xl px-4 py-16">
+            <h2 className="text-2xl font-bold text-text-primary">Where it fits</h2>
+            <div className="mt-6 overflow-x-auto">
+              <table className="w-full text-left text-sm">
+                <thead>
+                  <tr className="border-b border-border text-text-muted">
+                    <th scope="col" className="py-2 pr-4 font-medium">
+                      Tool
+                    </th>
+                    <th scope="col" className="py-2 font-medium">
+                      The question it answers
+                    </th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {COMPARISON.map((row) => (
+                    <tr key={row.tool} className="border-b border-border">
+                      <th scope="row" className="py-3 pr-4 font-medium text-text-primary">
+                        {row.tool}
+                      </th>
+                      <td className="py-3 text-text-secondary">{row.answers}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        {/* The questions are about the hosted plans: a self-hosted page has none. */}
+        {showPricing && (
+          <section id="faq" className="border-t border-border bg-bg-secondary">
+            <div className="mx-auto max-w-3xl px-4 py-16">
+              <h2 className="text-2xl font-bold text-text-primary">Questions</h2>
+              <div className="mt-6 space-y-3">
+                {FAQ.map((item) => (
+                  <details
+                    key={item.q}
+                    className="rounded-lg border border-border bg-bg-primary p-4"
+                  >
+                    <summary className="cursor-pointer font-medium text-text-primary">
+                      {item.q}
+                    </summary>
+                    <p className="mt-2 text-sm text-text-secondary">{item.a}</p>
+                  </details>
+                ))}
+              </div>
+              <script
+                type="application/ld+json"
+                // Static, first-party text: no user input reaches this JSON.
+                dangerouslySetInnerHTML={{
+                  __html: JSON.stringify({
+                    '@context': 'https://schema.org',
+                    '@type': 'FAQPage',
+                    mainEntity: FAQ.map((item) => ({
+                      '@type': 'Question',
+                      name: item.q,
+                      acceptedAnswer: { '@type': 'Answer', text: item.a },
+                    })),
+                  }),
+                }}
+              />
+            </div>
+          </section>
         )}
       </main>
 

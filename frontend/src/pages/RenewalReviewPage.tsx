@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { PlanLimitBanner } from '@/components/PlanLimitBanner';
 import { useState } from 'react';
+import { Link } from 'react-router-dom';
 import { usePortfolioList, useUpdateVerdict } from '@/hooks/usePortfolio';
 import { RenewalSavingsCard } from '@/components/RenewalSavingsCard';
 import { PageHeader } from '@/components/PageHeader';
@@ -186,7 +187,11 @@ export function RenewalReviewPage() {
       ) : soon.length === 0 ? (
         <Card>
           <CardContent className="py-12 text-center text-sm text-text-muted">
-            No domain renews in the next 60 days. Import your registrar dates to start the review.
+            No domain renews in the next 60 days.{' '}
+            <Link to="/portfolio" className="underline">
+              Import your registrar dates
+            </Link>{' '}
+            to start the review.
           </CardContent>
         </Card>
       ) : (

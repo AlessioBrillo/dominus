@@ -200,57 +200,59 @@ export function TenantCredentialsPage() {
               description="Add a provider credential above to enable automated DNS writes, parking revenue reads, or marketplace offer sync."
             />
           ) : (
-            <table className="w-full text-sm">
-              <thead>
-                <tr className="text-left text-text-muted">
-                  <th className="py-2 font-medium">Provider</th>
-                  <th className="py-2 font-medium">Account</th>
-                  <th className="py-2 font-medium">Scope</th>
-                  <th className="py-2 font-medium">Updated</th>
-                  <th className="py-2 font-medium">Actions</th>
-                </tr>
-              </thead>
-              <tbody>
-                {credentials.map((c) => (
-                  <tr
-                    key={`${c.providerType}:${c.providerName}`}
-                    className="border-t border-border"
-                  >
-                    <td className="py-2 text-text-primary">
-                      {providerTypeIcon(c.providerType)} {c.providerName}
-                    </td>
-                    <td className="py-2 text-text-secondary">{c.accountId ?? '—'}</td>
-                    <td className="py-2 text-text-secondary">{c.credentialScope ?? '—'}</td>
-                    <td className="py-2 text-text-muted text-xs">
-                      {new Date(c.updatedAt).toLocaleDateString()}
-                    </td>
-                    <td className="py-2">
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        onClick={() => {
-                          form.providerType = c.providerType;
-                          form.providerName = c.providerName;
-                          form.accountId = c.accountId ?? '';
-                          form.credentialScope = c.credentialScope ?? '';
-                        }}
-                        disabled={setCredential.isPending || deleteCredential.isPending}
-                      >
-                        Replace
-                      </Button>
-                      <Button
-                        variant="danger"
-                        size="sm"
-                        onClick={() => handleDelete(c.providerType, c.providerName)}
-                        disabled={deleteCredential.isPending}
-                      >
-                        Remove
-                      </Button>
-                    </td>
+            <div className="overflow-x-auto">
+              <table className="w-full text-sm">
+                <thead>
+                  <tr className="text-left text-text-muted">
+                    <th className="py-2 font-medium">Provider</th>
+                    <th className="py-2 font-medium">Account</th>
+                    <th className="py-2 font-medium">Scope</th>
+                    <th className="py-2 font-medium">Updated</th>
+                    <th className="py-2 font-medium">Actions</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
+                </thead>
+                <tbody>
+                  {credentials.map((c) => (
+                    <tr
+                      key={`${c.providerType}:${c.providerName}`}
+                      className="border-t border-border"
+                    >
+                      <td className="py-2 text-text-primary">
+                        {providerTypeIcon(c.providerType)} {c.providerName}
+                      </td>
+                      <td className="py-2 text-text-secondary">{c.accountId ?? '—'}</td>
+                      <td className="py-2 text-text-secondary">{c.credentialScope ?? '—'}</td>
+                      <td className="py-2 text-text-muted text-xs">
+                        {new Date(c.updatedAt).toLocaleDateString()}
+                      </td>
+                      <td className="py-2">
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          onClick={() => {
+                            form.providerType = c.providerType;
+                            form.providerName = c.providerName;
+                            form.accountId = c.accountId ?? '';
+                            form.credentialScope = c.credentialScope ?? '';
+                          }}
+                          disabled={setCredential.isPending || deleteCredential.isPending}
+                        >
+                          Replace
+                        </Button>
+                        <Button
+                          variant="danger"
+                          size="sm"
+                          onClick={() => handleDelete(c.providerType, c.providerName)}
+                          disabled={deleteCredential.isPending}
+                        >
+                          Remove
+                        </Button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           )}
         </CardContent>
       </Card>

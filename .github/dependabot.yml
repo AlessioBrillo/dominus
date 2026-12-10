@@ -1,40 +1,45 @@
 version: 2
 updates:
-  # Production dependencies - weekly checks, auto-merge patch/minor on green CI
-  - package-ecosystem: "npm"
-    directory: "/"
+  # Root dependencies - weekly, grouped into one PR. Nothing is merged
+  # automatically: a maintainer merges after the gate (npm run gate) is green.
+  - package-ecosystem: 'npm'
+    directory: '/'
     schedule:
-      interval: "weekly"
-      day: "monday"
+      interval: 'weekly'
+      day: 'monday'
     open-pull-requests-limit: 5
     groups:
       production:
         patterns:
-          - "*"
+          - '*'
     ignore:
       # Major version bumps require manual review - they can change behavior
-      - dependency-name: "*"
-        update-types: ["version-update:semver-major"]
+      - dependency-name: '*'
+        update-types: ['version-update:semver-major']
+      # Held on purpose: newer releases break the typecheck (@types/psl) and
+      # the tenant-context tests (supertest). Lift when they are fixed.
+      - dependency-name: '@types/psl'
+      - dependency-name: 'supertest'
 
   # Frontend dependencies
-  - package-ecosystem: "npm"
-    directory: "/frontend"
+  - package-ecosystem: 'npm'
+    directory: '/frontend'
     schedule:
-      interval: "weekly"
-      day: "tuesday"
+      interval: 'weekly'
+      day: 'tuesday'
     open-pull-requests-limit: 5
     groups:
       frontend-production:
         patterns:
-          - "*"
+          - '*'
     ignore:
-      - dependency-name: "*"
-        update-types: ["version-update:semver-major"]
+      - dependency-name: '*'
+        update-types: ['version-update:semver-major']
 
   # GitHub Actions dependencies
-  - package-ecosystem: "github-actions"
-    directory: "/"
+  - package-ecosystem: 'github-actions'
+    directory: '/'
     schedule:
-      interval: "weekly"
-      day: "wednesday"
+      interval: 'weekly'
+      day: 'wednesday'
     open-pull-requests-limit: 5

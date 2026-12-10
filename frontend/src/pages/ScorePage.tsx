@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { Search, AlertTriangle, Share2 } from 'lucide-react';
 import { scoreDomain, type ScoreQuery } from '@/api/score';
 import { ScoreGauge } from '@/components/ScoreGauge';
@@ -13,7 +14,9 @@ import type { ScoreResponse } from '@/api/score';
 import { euro } from '@/lib/decision-evidence';
 
 export function ScorePage() {
-  const [domainInput, setDomainInput] = useState('');
+  // A domain carried from a public page through signup arrives as ?domain=.
+  const [searchParams] = useSearchParams();
+  const [domainInput, setDomainInput] = useState(searchParams.get('domain') ?? '');
   const [scoring, setScoring] = useState(false);
   const [result, setResult] = useState<ScoreResponse | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -70,6 +73,7 @@ export function ScorePage() {
         <CardContent>
           <div className="flex gap-3">
             <Input
+              aria-label="Domain to score"
               placeholder="example.com"
               value={domainInput}
               onChange={(e) => setDomainInput(e.target.value)}

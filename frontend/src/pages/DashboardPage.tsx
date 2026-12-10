@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { Clock, RefreshCw, ArrowRight } from 'lucide-react';
 import { BarChart, Bar, XAxis, ResponsiveContainer } from 'recharts';
@@ -142,8 +142,15 @@ export function DashboardPage() {
           )}
           {today.data?.decisions.length === 0 && (
             <p className="text-sm text-text-muted">
-              Nothing needs a decision right now. Import your portfolio or score a domain to get
-              started.
+              Nothing needs a decision right now.{' '}
+              <Link to="/portfolio" className="underline">
+                Import your portfolio
+              </Link>{' '}
+              or{' '}
+              <Link to="/score" className="underline">
+                score a domain
+              </Link>{' '}
+              to get started.
             </p>
           )}
           {today.data?.decisions.slice(0, 5).map((decision) => (

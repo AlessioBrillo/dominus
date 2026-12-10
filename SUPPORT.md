@@ -13,28 +13,30 @@ offering. Here's how to get help.
 
 ## Getting Help
 
-| Channel | Purpose | Audience |
-|---------|---------|----------|
-| [GitHub Issues](https://github.com/AlessioBrillo/dominus/issues) | Bug reports, feature requests | Community & Cloud users |
-| [GitHub Discussions](https://github.com/AlessioBrillo/dominus/discussions) | Q&A, show and tell, ideas | Community & Cloud users |
-| [Security](SECURITY.md) | Report vulnerabilities privately | All users |
-| DOMINUS Cloud support | The support address published in the legal notice (`/legal-notice`) | Cloud subscribers |
-| Commercial license inquiries | Enterprise licensing | Organizations |
+| Channel                                                                    | Purpose                                                             | Audience                |
+| -------------------------------------------------------------------------- | ------------------------------------------------------------------- | ----------------------- |
+| [GitHub Issues](https://github.com/AlessioBrillo/dominus/issues)           | Bug reports, feature requests                                       | Community & Cloud users |
+| [GitHub Discussions](https://github.com/AlessioBrillo/dominus/discussions) | Q&A, show and tell, ideas                                           | Community & Cloud users |
+| [Security](SECURITY.md)                                                    | Report vulnerabilities privately                                    | All users               |
+| DOMINUS Cloud support                                                      | The support address published in the legal notice (`/legal-notice`) | Cloud subscribers       |
+| Commercial license inquiries                                               | Enterprise licensing                                                | Organizations           |
 
 ### Response expectations
 
-| Plan | Channel | First response |
-| --- | --- | --- |
-| Community (self-hosted) | GitHub Issues and Discussions | best effort, no commitment |
-| DOMINUS Cloud — Pro | Email | best effort — no staffed queue yet |
-| DOMINUS Cloud — Team | Email + Slack | best effort — no staffed queue yet |
-| DOMINUS Cloud — Enterprise | named address in your order form | best effort — the figures in the draft [SLA](docs/operations/sla.md) are not in force |
+| Plan                        | Channel                          | First response                                                                        |
+| --------------------------- | -------------------------------- | ------------------------------------------------------------------------------------- |
+| Community (self-hosted)     | GitHub Issues and Discussions    | best effort, no commitment                                                            |
+| DOMINUS Cloud — free hosted | Email and in-app feedback        | best effort                                                                           |
+| DOMINUS Cloud — Pro         | Email                            | within two business days, from the day Pro is on sale                                 |
+| DOMINUS Cloud — Team        | Email + Slack                    | best effort — no staffed queue yet                                                    |
+| DOMINUS Cloud — Enterprise  | named address in your order form | best effort — the figures in the draft [SLA](docs/operations/sla.md) are not in force |
 
 There is no paid support tier for the community edition, and no SLA attaches
 to it. Community support is what maintainers and users volunteer.
 
-> No support queue is staffed and no tier is on sale. Nothing above is a
-> contractual response time. The [SLA](docs/operations/sla.md) is a draft: its
+> No tier is on sale yet. The Pro response time above is the commitment the
+> landing page and the terms make once Pro can be bought; every other row is
+> best effort. The [SLA](docs/operations/sla.md) is a draft: its
 > figures become binding only if they are countersigned in an order form and
 > there is a queue to answer. Until then every channel is best effort. If a
 > paid tier ever needs a faster answer, the answer is more people, not a
@@ -51,6 +53,7 @@ to it. Community support is what maintainers and users volunteer.
 ## Filing a Bug
 
 Include:
+
 - DOMINUS version (`node dist/cli.js --version`)
 - Edition (Community self-hosted or DOMINUS Cloud)
 - Database backend (SQLite or PostgreSQL)

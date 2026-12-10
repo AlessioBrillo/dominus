@@ -21,18 +21,18 @@ that shares a bucket with production can delete production's backups.
 
 ## 0. What you need before starting
 
-| # | Account / asset | Why | Where it is used |
-|---|---|---|---|
-| 1 | Hetzner Cloud project `dominus-staging` | the two nodes | `hcloud_token` |
-| 2 | An SSH key pair | operator access, no passwords | `ssh_public_key` |
-| 3 | A domain you control, e.g. `staging.example.com` | TLS and canonical URLs | `domain` |
-| 4 | Backblaze B2: bucket `dominus-tfstate` | remote Terraform state (it holds secrets) | `backend.hcl` |
-| 5 | Backblaze B2: bucket `dominus-staging-pitr` | base backups + WAL archive | `b2_backup` |
-| 6 | An alert webhook (Slack, Discord, ntfy, …) | Alertmanager and dead-letter jobs | `alertmanager_webhook_url`, `NOTIFIER_WEBHOOK_URL` |
-| 7 | An external uptime monitor (UptimeRobot, Better Stack, Checkly, …) from a vendor **different** from the alert webhook | availability measured outside the app node | `EXTERNAL_PROBE_URL` |
-| 8 | Stripe **test** account | the billing surface in staging | `STRIPE_*` |
-| 9 | An OIDC provider test tenant (Auth0 free tier is enough) | the interactive login the acceptance suite cannot exercise | manual smoke |
-| 10 | Optional: EUIPO API credentials | second trademark source | `EUIPO_CLIENT_ID` / `EUIPO_CLIENT_SECRET` |
+| #   | Account / asset                                                                                                       | Why                                                        | Where it is used                                   |
+| --- | --------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------- | -------------------------------------------------- |
+| 1   | Hetzner Cloud project `dominus-staging`                                                                               | the two nodes                                              | `hcloud_token`                                     |
+| 2   | An SSH key pair                                                                                                       | operator access, no passwords                              | `ssh_public_key`                                   |
+| 3   | A domain you control, e.g. `staging.example.com`                                                                      | TLS and canonical URLs                                     | `domain`                                           |
+| 4   | Backblaze B2: bucket `dominus-tfstate`                                                                                | remote Terraform state (it holds secrets)                  | `backend.hcl`                                      |
+| 5   | Backblaze B2: bucket `dominus-staging-pitr`                                                                           | base backups + WAL archive                                 | `b2_backup`                                        |
+| 6   | An alert webhook (Slack, Discord, ntfy, …)                                                                            | Alertmanager and dead-letter jobs                          | `alertmanager_webhook_url`, `NOTIFIER_WEBHOOK_URL` |
+| 7   | An external uptime monitor (UptimeRobot, Better Stack, Checkly, …) from a vendor **different** from the alert webhook | availability measured outside the app node                 | `EXTERNAL_PROBE_URL`                               |
+| 8   | Stripe **test** account                                                                                               | the billing surface in staging                             | `STRIPE_*`                                         |
+| 9   | An OIDC provider test tenant (Auth0 free tier is enough)                                                              | the interactive login the acceptance suite cannot exercise | manual smoke                                       |
+| 10  | Optional: EUIPO API credentials                                                                                       | second trademark source                                    | `EUIPO_CLIENT_ID` / `EUIPO_CLIENT_SECRET`          |
 
 Nothing in this list requires a paid plan except the two Hetzner nodes
 (≈ €15/month) and, later, the domain. B2 and the uptime monitor have free
@@ -50,10 +50,10 @@ tiers that are sufficient for staging.
 
 Two buckets, two application keys, never the master key:
 
-| Bucket | Contents | Key scope |
-|---|---|---|
-| `dominus-tfstate` | `dominus/terraform.tfstate` | read/write, this bucket only |
-| `dominus-staging-pitr` | `base/` and `wal/` | read/write, this bucket only |
+| Bucket                 | Contents                    | Key scope                    |
+| ---------------------- | --------------------------- | ---------------------------- |
+| `dominus-tfstate`      | `dominus/terraform.tfstate` | read/write, this bucket only |
+| `dominus-staging-pitr` | `base/` and `wal/`          | read/write, this bucket only |
 
 Create each key under **Application Keys → Add a New Application Key**,
 restricted to its bucket. Note the `keyID` and the `applicationKey`; the
@@ -368,13 +368,13 @@ the warnings are the staging work list.
 
 Expected warnings at this point:
 
-| Warning | Closed by |
-|---|---|
-| third-party audit not on file | the audit, before production |
-| Alertmanager placeholder | a real webhook in §3, then re-run |
-| external probe | §8 |
-| canonical origin | `PUBLIC_APP_URL` in §3 |
-| job notifications | `NOTIFIER_WEBHOOK_URL` in §3 |
+| Warning                       | Closed by                         |
+| ----------------------------- | --------------------------------- |
+| third-party audit not on file | the audit, before production      |
+| Alertmanager placeholder      | a real webhook in §3, then re-run |
+| external probe                | §8                                |
+| canonical origin              | `PUBLIC_APP_URL` in §3            |
+| job notifications             | `NOTIFIER_WEBHOOK_URL` in §3      |
 
 If any of those is still a warning after the corresponding step, the step
 did not reach the process: check `/opt/dominus/.env` on the node.
@@ -494,11 +494,11 @@ bucket, plus the paid preconditions:
 4. the Stripe **live** keys and price ids are configured, and the
    test-mode matrix has been repeated live;
 5. `node --env-file=<production.env> scripts/launch-check.mjs --cloud \
-   --url https://dominus.example --paid --evidence .acceptance/production`
+--url https://dominus.example --paid --evidence .acceptance/production`
    is green.
 
 Then the release path is the documented one, not a manual compose edit.
-GitHub Actions is a billing-blocked mirror, so the release is cut with the
+GitHub Actions is a mirror that does not publish, so the release is cut with the
 local-first engine and rolled out with the shared rollout script:
 
 ```bash
@@ -526,16 +526,16 @@ with the migration gate refusing a downgrade across a schema change
 
 ## 10. Evidence to keep
 
-| Step | Artifact | Where |
-|---|---|---|
-| local rehearsal | `rehearsal-*.json` / `.md` | `.acceptance/launch/` |
-| staging gate | `launch-evidence-*.json` / `.md` | `.acceptance/staging/` |
-| acceptance | `report.json` | `.acceptance/` |
-| restore drill | the command output and the four numbers | operations log |
-| Stripe | the scenario table | [billing-tax-verification.md](../releases/billing-tax-verification.md) |
-| OIDC smoke | timestamp and outcome | operations log |
-| production gate | `launch-evidence-*.json` / `.md` | attached to the release |
-| audit | the report | `docs/security/` |
+| Step            | Artifact                                | Where                                                                  |
+| --------------- | --------------------------------------- | ---------------------------------------------------------------------- |
+| local rehearsal | `rehearsal-*.json` / `.md`              | `.acceptance/launch/`                                                  |
+| staging gate    | `launch-evidence-*.json` / `.md`        | `.acceptance/staging/`                                                 |
+| acceptance      | `report.json`                           | `.acceptance/`                                                         |
+| restore drill   | the command output and the four numbers | operations log                                                         |
+| Stripe          | the scenario table                      | [billing-tax-verification.md](../releases/billing-tax-verification.md) |
+| OIDC smoke      | timestamp and outcome                   | operations log                                                         |
+| production gate | `launch-evidence-*.json` / `.md`        | attached to the release                                                |
+| audit           | the report                              | `docs/security/`                                                       |
 
 The rule from [evidence-index.md](../security/evidence-index.md) applies
 to all of them: an artifact without the command that produced it is a

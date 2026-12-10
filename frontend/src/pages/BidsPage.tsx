@@ -76,19 +76,22 @@ export function BidsPage() {
           <CardTitle>Place New Bid</CardTitle>
         </CardHeader>
         <CardContent>
-          <div className="grid grid-cols-4 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
             <Input
+              aria-label="Domain"
               placeholder="Domain"
               value={domain}
               onChange={(e) => setDomain(e.target.value)}
             />
             <Input
+              aria-label="Max Bid (€)"
               placeholder="Max Bid (€)"
               type="number"
               value={amount}
               onChange={(e) => setAmount(e.target.value)}
             />
             <Input
+              aria-label="Venue (optional)"
               placeholder="Venue (optional)"
               value={venue}
               onChange={(e) => setVenue(e.target.value)}
@@ -144,7 +147,7 @@ export function BidsPage() {
           </CardContent>
         </Card>
       ) : (
-        <div className="rounded-xl border border-border overflow-hidden">
+        <div className="rounded-xl border border-border overflow-x-auto">
           <table className="w-full">
             <thead>
               <tr className="bg-bg-muted">

@@ -110,11 +110,13 @@ export function OutcomesPage() {
         <CardContent>
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
             <Input
+              aria-label="Domain"
               placeholder="Domain"
               value={domain}
               onChange={(e) => setDomain(e.target.value)}
             />
             <select
+              aria-label="Outcome type"
               value={type}
               onChange={(e) => setType(e.target.value)}
               className="flex h-10 w-full rounded-lg border border-border bg-bg-elevated px-3 py-2 text-sm text-text-primary placeholder:text-text-muted focus:outline-none focus:ring-2 focus:ring-brand-500"
@@ -127,6 +129,7 @@ export function OutcomesPage() {
             </select>
             {type === 'sold' && (
               <Input
+                aria-label="Sale Price (€)"
                 placeholder="Sale Price (€)"
                 type="number"
                 value={salePrice}
@@ -134,12 +137,19 @@ export function OutcomesPage() {
               />
             )}
             <Input
+              aria-label="Venue (optional)"
               placeholder="Venue (optional)"
               value={venue}
               onChange={(e) => setVenue(e.target.value)}
             />
-            <Input type="date" value={occurredAt} onChange={(e) => setOccurredAt(e.target.value)} />
             <Input
+              type="date"
+              aria-label="Date of the outcome"
+              value={occurredAt}
+              onChange={(e) => setOccurredAt(e.target.value)}
+            />
+            <Input
+              aria-label="Notes (optional)"
               placeholder="Notes (optional)"
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
@@ -180,7 +190,7 @@ export function OutcomesPage() {
           </CardContent>
         </Card>
       ) : (
-        <div className="rounded-xl border border-border overflow-hidden">
+        <div className="rounded-xl border border-border overflow-x-auto">
           <table className="w-full">
             <thead>
               <tr className="bg-bg-muted">
