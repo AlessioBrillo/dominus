@@ -14,6 +14,7 @@ describe('published plan limits', () => {
     for (const plan of [free, pro]) {
       expect(landing).toContain(`${String(plan.candidatesScored)} candidates scored per month`);
       expect(landing).toContain(`${String(plan.domainsTracked)} domains tracked`);
+      expect(landing).toContain(`${plan.apiCalls.toLocaleString('en-US')} API writes per month`);
     }
   });
 

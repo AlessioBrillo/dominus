@@ -106,6 +106,29 @@ export interface SchedulerOptions {
    * the job runs once, in the tenant of the installation.
    */
   tenantEnumerator?: () => Promise<string[]>;
+  /**
+   * The effective plan of a tenant. Present only where plans are enforced
+   * (Cloud): it turns on the Pro cadence of ADR-0122. Omitted = every tenant
+   * runs at the configured cadence, as in the community edition.
+   */
+  planOf?: (tenantId: string) => Promise<string>;
+}
+
+const PAID_PLANS = new Set(['pro', 'team', 'enterprise']);
+
+/**
+ * The cadence of a plan (ADR-0122): the same features, a different frequency.
+ * The base jobs serve the free plan (and the community edition); the `-pro`
+ * jobs serve the paid plans. Free gets the portfolio rescore once a month: in
+ * the first week, whatever weekly cron the operator chose.
+ */
+export function cadenceAllows(job: string, plan: string | undefined, now: Date): boolean {
+  const paid = plan !== undefined && PAID_PLANS.has(plan);
+  if (job.endsWith('-pro')) return paid;
+  if (plan === undefined) return true;
+  if (job === 'renewal-digest') return !paid;
+  if (job === 'portfolio-rescore') return !paid && now.getUTCDate() <= 7;
+  return true;
 }
 
 /**
@@ -137,6 +160,7 @@ export class SchedulerService {
   private readonly lock: LockProvider | undefined;
   private readonly pitrHealthService: PitrHealthService | undefined;
   private readonly tenantEnumerator: (() => Promise<string[]>) | undefined;
+  private readonly planOf: ((tenantId: string) => Promise<string>) | undefined;
   private running = false;
   /**
    * Whether the cron timers are armed while the jobs are registered.
@@ -164,6 +188,7 @@ export class SchedulerService {
     this.lock = options.lock;
     this.pitrHealthService = options.pitrHealthService;
     this.tenantEnumerator = options.tenantEnumerator;
+    this.planOf = options.planOf;
   }
 
   start(): void {
@@ -222,6 +247,20 @@ export class SchedulerService {
         undefined,
         'tenant',
       );
+      if (this.planOf) {
+        this.#register(
+          'renewal-digest-pro',
+          this.config.SCHEDULER_PRO_DIGEST_CRON,
+          'Email the weekly renewal review of the paid plans',
+          async () => {
+            const tenantId = resolveTenantId() ?? 'default';
+            const result = await this.renewalDigestService!.sendForTenant(tenantId);
+            return `Renewal digest (pro): sent=${String(result.sent)}`;
+          },
+          undefined,
+          'tenant',
+        );
+      }
     }
 
     if (this.portfolioHealthcheckService) {
@@ -256,6 +295,19 @@ export class SchedulerService {
         'PORTFOLIO_RESCORE',
         'tenant',
       );
+      if (this.planOf) {
+        this.#register(
+          'portfolio-rescore-pro',
+          this.config.SCHEDULER_PRO_RESCORE_CRON,
+          'Re-score the portfolios of the paid plans every day',
+          async () => {
+            const summary = await this.portfolioManager!.rescoreAll();
+            return `Rescored ${summary.results.length} domain(s) (pro)`;
+          },
+          'PORTFOLIO_RESCORE',
+          'tenant',
+        );
+      }
     } else {
       logger.warn('portfolio-rescore job disabled (PortfolioManager not provided)');
     }
@@ -484,7 +536,7 @@ export class SchedulerService {
     // A tenant-scoped job runs once per tenant, inside the tenant context.
     const scopedExec =
       scope === 'tenant'
-        ? async (): Promise<string> => this.#runForEachTenant(wrappedExec)
+        ? async (): Promise<string> => this.#runForEachTenant(wrappedExec, name)
         : wrappedExec;
     this.#setJobDefinition(name, cronExpression, description, scopedExec);
 
@@ -521,7 +573,7 @@ export class SchedulerService {
    * One failing tenant must not stop the others: the failures are
    * collected and reported in the result of the job.
    */
-  async #runForEachTenant(execute: () => Promise<string>): Promise<string> {
+  async #runForEachTenant(execute: () => Promise<string>, job: string): Promise<string> {
     const enumerator = this.tenantEnumerator;
     if (!enumerator) {
       // A single-tenant installation (the community edition): the job runs
@@ -536,8 +588,14 @@ export class SchedulerService {
     const failures: string[] = [];
     let succeeded = 0;
 
+    let skipped = 0;
+    const now = new Date();
     for (const tenantId of tenants) {
       try {
+        if (this.planOf && !cadenceAllows(job, await this.planOf(tenantId), now)) {
+          skipped += 1;
+          continue;
+        }
         await runWithTenant(tenantId, execute);
         succeeded += 1;
       } catch (err: unknown) {
@@ -547,7 +605,7 @@ export class SchedulerService {
       }
     }
 
-    const summary = `Ran for ${succeeded}/${tenants.length} tenant(s)`;
+    const summary = `Ran for ${succeeded}/${tenants.length} tenant(s)${skipped > 0 ? `, ${skipped} not due on their plan` : ''}`;
     if (failures.length > 0) {
       return `${summary} — ${failures.length} failure(s): ${failures.join('; ')}`;
     }

@@ -41,6 +41,8 @@ import { checkTrustProxyGuard } from './api/boot-guards.js';
 import { requestContext } from './api/middleware/request-context.js';
 import { requestTimeout } from './api/middleware/timeout.js';
 import { serverTimeoutConfig } from './utils/server-timeouts.js';
+import { runWithTenant } from './utils/tenant-context.js';
+import { portfolioToIcs } from './portfolio/renewal-calendar.js';
 import {
   createUsageRouter,
   createBillingRouter,
@@ -399,6 +401,13 @@ async function main(): Promise<void> {
       legalContent,
       unsubscribe: (token: string, kind: 'digest' | 'alerts') =>
         deps.tenantNotificationService.unsubscribe(token, kind),
+      calendarFeed: async (token: string): Promise<string | undefined> => {
+        const tenantId = await deps.tenantNotificationService.tenantForCalendarToken(token);
+        if (tenantId === undefined) return undefined;
+        return runWithTenant(tenantId, async () =>
+          portfolioToIcs((await deps.portfolioManager.list()).map((item) => item.entry)),
+        );
+      },
       dropVerdictConfig: {
         ...DEFAULT_DROP_VERDICT_CONFIG,
         scoreThreshold: config.DROP_SCORE_THRESHOLD,

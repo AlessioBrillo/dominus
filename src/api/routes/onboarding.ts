@@ -194,7 +194,10 @@ export function createOnboardingRouter(
         const overLimit: string[] = [];
         let limitValue: number | null = null;
 
-        for (const item of domains) {
+        // When the allowance runs out, the domains kept are the ones that
+        // renew first: they are the decisions due soonest, whatever the file order.
+        const byRenewal = [...domains].sort((a, b) => a.renewalDate.localeCompare(b.renewalDate));
+        for (const item of byRenewal) {
           if (!isValidDomain(item.domain)) {
             errors.push({ domain: item.domain, error: 'Invalid domain format' });
             continue;

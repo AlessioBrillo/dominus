@@ -22,7 +22,7 @@ export class RenewalAlertEngine {
   ) {}
 
   async checkAll(): Promise<AlertEngineResult> {
-    const entries = await this.portfolioRepo.findAll();
+    const entries = await this.portfolioRepo.findMonitored();
     const alerts: RenewalAlert[] = [];
 
     for (const entry of entries) {

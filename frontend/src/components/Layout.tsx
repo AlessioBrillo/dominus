@@ -108,9 +108,13 @@ export function Layout() {
   const healthDot = healthFailed ? 'bg-red-500' : healthy ? 'bg-green-500' : 'bg-amber-500';
   // A self-hosted deployment has nothing to bill (ADR-0026).
   const { data: legal } = useLegalContent();
-  const allNavItems = [...primaryNavItems, ...advancedNavItems].filter(
-    (item) => item.to !== '/billing' || legal?.status !== 'community',
-  );
+  // On a hosted instance the plan is a first-line concern: Billing sits with
+  // the decisions. Elsewhere (community, waitlist) there is nothing to buy.
+  const hosted = legal?.status === 'cloud_free' || legal?.status === 'cloud_paid';
+  const billingItem = advancedNavItems.find((item) => item.to === '/billing')!;
+  const primaryItems = hosted ? [...primaryNavItems, billingItem] : [...primaryNavItems];
+  const advancedItems = advancedNavItems.filter((item) => item.to !== '/billing');
+  const allNavItems = [...primaryItems, ...advancedItems];
   const visibleNav = isOperator ? [...allNavItems, ...operatorNavItems] : allNavItems;
   const navigate = useNavigate();
   const { pathname } = useLocation();
@@ -184,7 +188,7 @@ export function Layout() {
         </div>
 
         <nav aria-label="Main" className="flex-1 p-2 space-y-1">
-          {primaryNavItems.map(({ to, label, icon: Icon }) => (
+          {primaryItems.map(({ to, label, icon: Icon }) => (
             <NavLink
               key={to}
               to={to}
@@ -215,7 +219,7 @@ export function Layout() {
               {sidebarOpen && 'Advanced settings'}
             </summary>
             <div className="space-y-1 pt-1">
-              {[...advancedNavItems, ...(isOperator ? operatorNavItems : [])].map(
+              {[...advancedItems, ...(isOperator ? operatorNavItems : [])].map(
                 ({ to, label, icon: Icon }) => (
                   <NavLink
                     key={to}

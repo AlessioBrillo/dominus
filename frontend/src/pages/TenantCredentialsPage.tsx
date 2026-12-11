@@ -130,7 +130,7 @@ export function TenantCredentialsPage() {
               <Label htmlFor="cred-provider-name">Provider name</Label>
               <Input
                 id="cred-provider-name"
-                placeholder="e.g. cloudflare, sedo, dan"
+                placeholder="e.g. cloudflare"
                 value={form.providerName}
                 onChange={(e) => {
                   form.providerName = e.target.value;

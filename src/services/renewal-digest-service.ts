@@ -47,7 +47,7 @@ export class RenewalDigestService {
   constructor(private readonly deps: RenewalDigestDeps) {}
 
   async sendForTenant(tenantId: string): Promise<RenewalDigestSummary> {
-    const entries = await this.deps.portfolioManager.list();
+    const entries = await this.deps.portfolioManager.listMonitored();
     const horizon = this.deps.horizonDays ?? 60;
     const soon = entries
       .map((item) => ({ entry: item.entry, days: daysUntil(item.entry.renewalDate) }))

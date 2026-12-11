@@ -52,7 +52,26 @@ function rowToEntry(row: PortfolioRow): PortfolioEntry {
 }
 
 export class PortfolioRepository {
+  #monitoredLimit: (() => Promise<number | undefined>) | undefined;
+
   constructor(private readonly db: DatabaseProvider) {}
+
+  /** The plan allowance of the current tenant; undefined means every domain. */
+  setMonitoredLimit(limit: () => Promise<number | undefined>): void {
+    this.#monitoredLimit = limit;
+  }
+
+  /**
+   * The domains the scheduled jobs watch (renewal alerts, rescore, digest):
+   * the ones renewing first, up to the plan allowance. A workspace that
+   * downgrades keeps every row, readable and exportable, but only the
+   * allowance is monitored (ADR-0122).
+   */
+  async findMonitored(): Promise<PortfolioEntry[]> {
+    const all = await this.findAll();
+    const limit = await this.#monitoredLimit?.();
+    return limit === undefined ? all : all.slice(0, Math.max(0, limit));
+  }
 
   async insert(input: AddPortfolioEntryInput): Promise<PortfolioEntry> {
     const existing = await this.findByDomain(input.domain);

@@ -7,7 +7,8 @@ import {
   useCancelSubscription,
   useResumeSubscription,
 } from '@/hooks/useBilling';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { useMe } from '@/hooks/useMe';
 import { useLegalContent } from '@/hooks/useLegalContent';
 import type { BillingInterval, BillingPlan } from '@/api/billing';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
@@ -30,20 +31,14 @@ const PLAN_LABELS: Record<string, string> = {
  */
 const PRO_PRICE_LABEL: Record<BillingInterval, string> = { month: '€29/mo', year: '€290/yr' };
 
-const PLAN_FEATURES: Record<BillingPlan, string[]> = {
+const PLAN_FEATURES: Partial<Record<BillingPlan, string[]>> = {
   pro: [
+    '500 domains tracked (watchlist included)',
     '500 candidates scored per month',
-    '500 domains tracked',
-    '3 people, 5 machine keys',
+    'Daily renewal alerts and rescore, weekly digest',
+    '3 people, 5 machine keys, 10,000 API writes per month',
     'Email support',
   ],
-  team: [
-    '2,500 candidates/month',
-    '1,000 domains tracked',
-    '10 people, 20 machine keys',
-    'Shared workspaces',
-  ],
-  enterprise: ['Everything in Team', 'Custom limits', 'Dedicated support', 'Custom SLA'],
 };
 
 const STATUS_VARIANTS: Record<string, 'success' | 'warning' | 'danger' | 'default'> = {
@@ -72,7 +67,12 @@ export function BillingPage() {
   // opened until the customer has accepted a specific version of the terms,
   // asked for immediate performance and, when business, approved art. 1341.
   const [pendingPlan, setPendingPlan] = useState<BillingPlan | null>(null);
+  // The signup email is the account's userId: offer it instead of a blank field.
+  const { me } = useMe();
   const [contractEmail, setContractEmail] = useState('');
+  useEffect(() => {
+    if (me?.userId?.includes('@')) setContractEmail((current) => current || me.userId!);
+  }, [me?.userId]);
   const [businessCustomer, setBusinessCustomer] = useState(false);
   const [billingCode, setBillingCode] = useState('');
   const [acceptedTerms, setAcceptedTerms] = useState(false);
@@ -317,7 +317,8 @@ export function BillingPage() {
                     ? 'Your subscription ends on '
                     : 'Current period ends: '}
                   {new Date(subscription.currentPeriodEnd).toLocaleDateString()}
-                  {subscription.cancelAtPeriodEnd && ' — you keep Pro until then.'}
+                  {subscription.cancelAtPeriodEnd &&
+                    ' — you keep Pro until then; afterwards only the 15 domains renewing first are monitored.'}
                 </p>
               )}
               {subscription.status === 'past_due' && (
@@ -360,7 +361,8 @@ export function BillingPage() {
                     aria-label="Confirm cancellation"
                   >
                     <span className="text-sm text-text-secondary">
-                      Pro continues until the end of the paid period. Cancel?
+                      Pro continues until the end of the paid period. After that every domain stays
+                      in your portfolio, but only the 15 renewing first are monitored. Cancel?
                     </span>
                     <Button
                       variant="outline"
@@ -426,8 +428,9 @@ export function BillingPage() {
                 price="Free"
                 features={[
                   // Cloud Free limits from src/types/team.ts (TEAM_PLAN_LIMITS.free).
+                  '15 domains tracked (watchlist included)',
                   '50 candidates scored per month',
-                  '15 domains tracked',
+                  'Daily renewal alerts, monthly digest and rescore',
                   '1 seat, 1 machine key',
                   'Managed hosting',
                 ]}
@@ -441,7 +444,7 @@ export function BillingPage() {
                     key={plan.id}
                     name={PLAN_LABELS[plan.id] ?? plan.id}
                     price={PRO_PRICE_LABEL[interval]}
-                    features={PLAN_FEATURES[plan.id]}
+                    features={PLAN_FEATURES[plan.id] ?? []}
                     current={subscription?.plan === plan.id}
                     highlighted
                     onUpgrade={

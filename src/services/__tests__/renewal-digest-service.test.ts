@@ -46,7 +46,7 @@ describe('RenewalDigestService', () => {
     const send = vi.fn();
     const configured = new RenewalDigestService({
       portfolioManager: {
-        list: vi
+        listMonitored: vi
           .fn()
           .mockResolvedValue([
             entry('alpha.com', soon, 'drop'),
@@ -75,7 +75,7 @@ describe('RenewalDigestService', () => {
   it('does not send when no mailer is configured but still reports the counts', async () => {
     const digest = new RenewalDigestService({
       portfolioManager: {
-        list: vi.fn().mockResolvedValue([entry('alpha.com', soon, 'drop')]),
+        listMonitored: vi.fn().mockResolvedValue([entry('alpha.com', soon, 'drop')]),
       } as unknown as PortfolioManager,
       savings: {
         getRealised: vi.fn().mockResolvedValue({ realisedAvoidedRenewalEur: 18, count: 1 }),
@@ -95,7 +95,7 @@ describe('RenewalDigestService', () => {
     const record = vi.fn();
     const service = new RenewalDigestService({
       portfolioManager: {
-        list: vi.fn().mockResolvedValue([entry('alpha.com', soon, 'keep')]),
+        listMonitored: vi.fn().mockResolvedValue([entry('alpha.com', soon, 'keep')]),
       } as unknown as PortfolioManager,
       savings: {
         getRealised: vi.fn().mockResolvedValue({ realisedAvoidedRenewalEur: 0, count: 0 }),
@@ -113,7 +113,9 @@ describe('RenewalDigestService', () => {
   it('sends nothing to an empty workspace', async () => {
     const send = vi.fn();
     const service = new RenewalDigestService({
-      portfolioManager: { list: vi.fn().mockResolvedValue([]) } as unknown as PortfolioManager,
+      portfolioManager: {
+        listMonitored: vi.fn().mockResolvedValue([]),
+      } as unknown as PortfolioManager,
       savings: {
         getRealised: vi.fn().mockResolvedValue({ realisedAvoidedRenewalEur: 0, count: 0 }),
       },
@@ -129,7 +131,7 @@ describe('RenewalDigestService', () => {
     const send = vi.fn();
     const service = new RenewalDigestService({
       portfolioManager: {
-        list: vi.fn().mockResolvedValue([entry('alpha.com', soon, 'keep')]),
+        listMonitored: vi.fn().mockResolvedValue([entry('alpha.com', soon, 'keep')]),
       } as unknown as PortfolioManager,
       savings: {
         getRealised: vi.fn().mockResolvedValue({ realisedAvoidedRenewalEur: 0, count: 0 }),
@@ -146,7 +148,7 @@ describe('RenewalDigestService', () => {
     const send = vi.fn();
     const service = new RenewalDigestService({
       portfolioManager: {
-        list: vi.fn().mockResolvedValue([entry('alpha.com', soon, 'keep')]),
+        listMonitored: vi.fn().mockResolvedValue([entry('alpha.com', soon, 'keep')]),
       } as unknown as PortfolioManager,
       savings: {
         getRealised: vi.fn().mockResolvedValue({ realisedAvoidedRenewalEur: 0, count: 0 }),

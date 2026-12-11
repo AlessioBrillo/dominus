@@ -70,6 +70,40 @@ export function createTenantNotificationsRouter(service: TenantNotificationServi
     }
   });
 
+  // The renewal calendar feed: a secret URL a calendar app can subscribe to.
+  router.post(
+    '/calendar-feed',
+    async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+      try {
+        const url = await service.rotateCalendarFeed(req.tenantId ?? 'default');
+        if (!url) {
+          res.status(503).json({
+            error: {
+              code: 'PUBLIC_URL_MISSING',
+              message: 'Set PUBLIC_APP_URL so the calendar feed has an address',
+            },
+          });
+          return;
+        }
+        res.json({ url });
+      } catch (err) {
+        next(err);
+      }
+    },
+  );
+
+  router.delete(
+    '/calendar-feed',
+    async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+      try {
+        await service.revokeCalendarFeed(req.tenantId ?? 'default');
+        res.json({ revoked: true });
+      } catch (err) {
+        next(err);
+      }
+    },
+  );
+
   // Send a test alert to the channels of the tenant: the only way to know
   // that a webhook or a chat id works before the first renewal.
   router.post('/test', async (req: Request, res: Response, next: NextFunction): Promise<void> => {

@@ -34,7 +34,14 @@ export function useImportPortfolio() {
     onSuccess: (data) => {
       queryClient.invalidateQueries({ queryKey: queryKeys.portfolio.all });
       toast.success(`Imported ${data.imported} domains`);
-      for (const failure of data.errors) {
+      // Rows over the plan allowance are one message, not one toast per row.
+      const overLimit = data.errors.filter((f) => /usage limit exceeded/i.test(f.error));
+      if (overLimit.length > 0) {
+        toast.warning(
+          `${String(overLimit.length)} domain(s) not imported: the plan allowance is full. See Billing.`,
+        );
+      }
+      for (const failure of data.errors.filter((f) => !overLimit.includes(f))) {
         toast.error(`${failure.domain}: ${failure.error}`);
       }
     },

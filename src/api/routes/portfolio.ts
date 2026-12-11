@@ -43,6 +43,11 @@ const portfolioImportSchema = z.object({
         domain: z.string().min(1).max(255),
         renewalDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/u),
         renewalCost: z.number().nonnegative(),
+        // The currency the registrar billed in; nothing is converted.
+        renewalCurrency: z
+          .string()
+          .regex(/^[A-Z]{3}$/u)
+          .optional(),
         // Optional registrar facts. When absent the entry is explicitly
         // labelled as manual with zero recorded spend, never as a real cost.
         acquiredAt: z
@@ -201,7 +206,11 @@ export function createPortfolioRouter(
 
       const errors: Array<{ domain: string; error: string }> = [];
       let imported = 0;
-      for (const item of parsed.data.domains) {
+      // Like the onboarding import: the allowance keeps the domains renewing first.
+      const byRenewal = [...parsed.data.domains].sort((a, b) =>
+        a.renewalDate.localeCompare(b.renewalDate),
+      );
+      for (const item of byRenewal) {
         try {
           await manager.add({
             domain: item.domain,
@@ -210,6 +219,7 @@ export function createPortfolioRouter(
             renewalDate: item.renewalDate,
             acquisitionCost: item.acquisitionCost ?? 0,
             renewalCost: item.renewalCost,
+            renewalCurrency: item.renewalCurrency,
             registrar: item.registrar ?? 'manual',
           });
           imported++;

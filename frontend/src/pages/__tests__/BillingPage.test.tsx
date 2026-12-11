@@ -122,10 +122,12 @@ describe('BillingPage', () => {
 
     render(<BillingPage />, { wrapper: createWrapper() });
 
-    await waitFor(() => expect(screen.getByText('500 domains tracked')).toBeInTheDocument());
+    await waitFor(() =>
+      expect(screen.getByText('500 domains tracked (watchlist included)')).toBeInTheDocument(),
+    );
     expect(screen.getByText('500 candidates scored per month')).toBeInTheDocument();
     expect(screen.getByText('50 candidates scored per month')).toBeInTheDocument();
-    expect(screen.getByText('15 domains tracked')).toBeInTheDocument();
+    expect(screen.getByText('15 domains tracked (watchlist included)')).toBeInTheDocument();
     expect(screen.queryByText('50 domains tracked')).not.toBeInTheDocument();
     expect(screen.queryByText('250 domains tracked')).not.toBeInTheDocument();
     expect(screen.queryByText('25 candidates scored per month')).not.toBeInTheDocument();

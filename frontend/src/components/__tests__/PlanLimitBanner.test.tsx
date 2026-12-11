@@ -14,6 +14,7 @@ vi.mock('@/api/usage', () => ({
 }));
 
 import { PlanLimitBanner } from '../PlanLimitBanner';
+import { fetchUsageHistory } from '@/api/usage';
 
 describe('PlanLimitBanner', () => {
   it('says the allowance is full and links to Pro', async () => {
@@ -28,5 +29,19 @@ describe('PlanLimitBanner', () => {
       'href',
       '/billing',
     );
+  });
+
+  it('counts the domains a downgraded workspace no longer monitors', async () => {
+    vi.mocked(fetchUsageHistory).mockResolvedValueOnce([
+      { usage: { domains_tracked: { currentUsage: 40, limitValue: 15 } } },
+    ] as never);
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <MemoryRouter>
+          <PlanLimitBanner />
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+    expect(await screen.findByText(/25 of your domains are not monitored/)).toBeInTheDocument();
   });
 });

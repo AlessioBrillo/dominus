@@ -366,6 +366,8 @@ describe('Dependency Injection ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â compositio
       SCHEDULER_RENEWAL_CHECK_CRON: '0 8 * * *',
       SCHEDULER_RENEWAL_DIGEST_CRON: '0 9 1 * *',
       SCHEDULER_RESCORE_CRON: '0 9 * * 1',
+      SCHEDULER_PRO_DIGEST_CRON: '0 9 * * 1',
+      SCHEDULER_PRO_RESCORE_CRON: '0 6 * * *',
       SCHEDULER_PRUNE_CRON: '0 10 1 * *',
       SCHEDULER_WATCHLIST_CRON: '0 */6 * * *',
       SCHEDULER_WARMUP_MS: 5000,
