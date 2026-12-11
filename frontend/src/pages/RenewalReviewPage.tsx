@@ -85,9 +85,9 @@ export function RenewalReviewPage() {
           </CardHeader>
           <CardContent>
             <p className="text-xs text-text-muted">
-              When SMTP is configured, the scheduler emails this review on the first day of the
-              month. It reports only drops already recorded before their renewal date — never a
-              projected saving.
+              This review is emailed to you on the first day of the month. It reports only drops
+              already recorded before their renewal date — never a projected saving. Turn it off in
+              Settings → Notifications.
             </p>
           </CardContent>
         </Card>

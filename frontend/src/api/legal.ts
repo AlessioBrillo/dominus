@@ -48,6 +48,7 @@ export interface LegalContent {
   waitlistAvailable: boolean;
   securityContactAvailable: boolean;
   sourceCodeUrl: string;
+  statusPageUrl?: string;
   identityPublished: boolean;
   identity: LegalIdentity;
   documents: LegalDocument[];

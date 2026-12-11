@@ -4,6 +4,8 @@ export interface MailMessage {
   to: string | string[];
   subject: string;
   text: string;
+  /** Extra headers, e.g. List-Unsubscribe (RFC 8058) on recurring email. */
+  headers?: Record<string, string> | undefined;
 }
 
 /**

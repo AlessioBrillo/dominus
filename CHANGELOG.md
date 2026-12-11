@@ -4,6 +4,21 @@ All notable changes to this project will be documented in this file. See [standa
 
 ### Unreleased
 
+- **email you can stop:** renewal alerts and the renewal digest go to the
+  owner's verified email when the workspace set no address (before, alerts
+  reached nobody by default); each has its own switch in Settings →
+  Notifications and a one-click unsubscribe link with `List-Unsubscribe`
+  headers (RFC 8058, migration 0083); the digest links back to the renewal
+  review, names its sender and is not sent to an empty workspace; saving an
+  email no longer wipes the stored webhook. Email links that change state
+  (waitlist confirm/withdraw, unsubscribe) show a button and act on POST, so
+  mail scanners cannot confirm or withdraw on the reader's behalf;
+  `POST /public/waitlist` is rate-limited. The privacy notice lists every
+  browser storage key and the email-link session cookie (documents version
+  2026-12-10). `STATUS_PAGE_URL` adds a status link to the footer and
+  `launch:check` warns when a Cloud deployment has none. For-sale pages are
+  not served in Cloud mode: their contact is the operator's, not the
+  customer's. Onboarding Back buttons go to the previous step.
 - **true numbers:** the portfolio score is no longer multiplied by 100 twice
   (85, not 8500); public pages colour a score favourable at 0.5 on its 0–1
   scale (every domain read red); the acquisition funnel allocates no budget

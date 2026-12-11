@@ -81,6 +81,16 @@ export function LegalFooter() {
             Source code
           </a>
         )}
+        {data?.statusPageUrl && (
+          <a
+            href={data.statusPageUrl}
+            className="hover:text-text-primary"
+            rel="noopener noreferrer"
+            target="_blank"
+          >
+            Service status
+          </a>
+        )}
         <a href="/public/data-sources" className="hover:text-text-primary">
           Data sources
         </a>

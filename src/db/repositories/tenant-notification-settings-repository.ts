@@ -7,6 +7,9 @@ export interface TenantNotificationSettingsRow {
   webhook_url_encrypted: string | null;
   telegram_chat_id: string | null;
   enabled: number | boolean;
+  digest_email_enabled?: number | boolean | null;
+  alert_email_enabled?: number | boolean | null;
+  unsubscribe_token?: string | null;
   created_at: string;
   updated_at: string;
 }
@@ -18,8 +21,17 @@ export interface TenantNotificationSettings {
   webhookUrlEncrypted: string | null;
   telegramChatId: string | null;
   enabled: boolean;
+  /** The monthly/weekly renewal digest by email. */
+  digestEmailEnabled: boolean;
+  /** Renewal alerts by email. */
+  alertEmailEnabled: boolean;
   updatedAt: string;
 }
+
+export type EmailKind = 'digest' | 'alerts';
+
+const on = (value: number | boolean | null | undefined): boolean =>
+  value === undefined || value === null || value === true || value === 1;
 
 function settingsFromRow(row: TenantNotificationSettingsRow): TenantNotificationSettings {
   return {
@@ -28,6 +40,8 @@ function settingsFromRow(row: TenantNotificationSettingsRow): TenantNotification
     webhookUrlEncrypted: row.webhook_url_encrypted,
     telegramChatId: row.telegram_chat_id,
     enabled: row.enabled === true || row.enabled === 1,
+    digestEmailEnabled: on(row.digest_email_enabled),
+    alertEmailEnabled: on(row.alert_email_enabled),
     updatedAt: row.updated_at,
   };
 }
@@ -87,6 +101,46 @@ export class TenantNotificationSettingsRepository {
         input.telegramChatId,
         input.enabled ? 1 : 0,
       ],
+    );
+  }
+
+  /** The token of the one-click unsubscribe link; created with the row if needed. */
+  async unsubscribeToken(tenantId: string, fresh: () => string): Promise<string> {
+    const row = await this.#db.queryOne<{ unsubscribe_token: string | null }>(
+      'SELECT unsubscribe_token FROM tenant_notification_settings WHERE tenant_id = ?',
+      [tenantId],
+    );
+    if (row?.unsubscribe_token) return row.unsubscribe_token;
+    const token = fresh();
+    if (row) {
+      await this.#db.exec(
+        'UPDATE tenant_notification_settings SET unsubscribe_token = ? WHERE tenant_id = ?',
+        [token, tenantId],
+      );
+    } else {
+      await this.#db.exec(
+        'INSERT INTO tenant_notification_settings (tenant_id, unsubscribe_token) VALUES (?, ?)',
+        [tenantId, token],
+      );
+    }
+    return token;
+  }
+
+  async findTenantByUnsubscribeToken(token: string): Promise<string | undefined> {
+    const row = await this.#db.queryOne<{ tenant_id: string }>(
+      'SELECT tenant_id FROM tenant_notification_settings WHERE unsubscribe_token = ?',
+      [token],
+    );
+    return row?.tenant_id;
+  }
+
+  async setEmailEnabled(tenantId: string, kind: EmailKind, enabled: boolean): Promise<void> {
+    const column = kind === 'digest' ? 'digest_email_enabled' : 'alert_email_enabled';
+    await this.#db.exec(
+      `INSERT INTO tenant_notification_settings (tenant_id, ${column}) VALUES (?, ?)
+       ON CONFLICT(tenant_id) DO UPDATE SET ${column} = excluded.${column},
+         updated_at = CURRENT_TIMESTAMP`,
+      [tenantId, enabled ? 1 : 0],
     );
   }
 

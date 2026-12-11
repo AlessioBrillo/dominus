@@ -46,10 +46,22 @@ describe('NotificationChannelsCard', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Save channels' }));
 
     await waitFor(() => {
+      // The stored webhook is not wiped by saving an email.
       expect(api.put).toHaveBeenCalledWith('/tenant/notifications', {
         email: 'new@example.com',
-        webhookUrl: null,
-        telegramChatId: null,
+      });
+    });
+  });
+
+  it('turns the renewal digest email off', async () => {
+    render(<NotificationChannelsCard />, { wrapper: createWrapper() });
+    await waitFor(() => expect(screen.getByLabelText('Renewal digest')).toBeInTheDocument());
+
+    await userEvent.click(screen.getByLabelText('Renewal digest'));
+
+    await waitFor(() => {
+      expect(api.put).toHaveBeenCalledWith('/tenant/notifications', {
+        digestEmailEnabled: false,
       });
     });
   });

@@ -141,6 +141,7 @@ async function main(): Promise<void> {
     freeSignup: config.CLOUD_FREE_SIGNUP_ENABLED,
     securityContactAvailable: securityContact !== undefined,
     sourceCodeUrl: config.SOURCE_CODE_URL,
+    ...(config.STATUS_PAGE_URL ? { statusPageUrl: config.STATUS_PAGE_URL } : {}),
     ...(config.CLOUD_WAITLIST_URL ? { waitlistUrl: config.CLOUD_WAITLIST_URL } : {}),
     waitlistAvailable: deps.verificationService.canDeliver,
   });
@@ -391,8 +392,13 @@ async function main(): Promise<void> {
     '/public',
     createPublicRouter(deps.anonScoringService, deps.redisClient, {
       ...publicAppUrlOption(config),
-      domainSiteRepo: deps.domainSiteRepo,
+      // A for-sale page names one contact: in Cloud that is the operator's
+      // AUTOMATION_CONTACT_EMAIL, so a buyer's offer for a customer's domain
+      // would reach the operator. Not served until the contact is per tenant.
+      domainSiteRepo: config.IS_CLOUD_MODE ? undefined : deps.domainSiteRepo,
       legalContent,
+      unsubscribe: (token: string, kind: 'digest' | 'alerts') =>
+        deps.tenantNotificationService.unsubscribe(token, kind),
       dropVerdictConfig: {
         ...DEFAULT_DROP_VERDICT_CONFIG,
         scoreThreshold: config.DROP_SCORE_THRESHOLD,

@@ -5,7 +5,7 @@ import {
   DEFAULT_DROP_VERDICT_CONFIG,
   type DropVerdictConfig,
 } from '../portfolio/drop-verdict-engine.js';
-import { Router } from 'express';
+import { Router, urlencoded } from 'express';
 import type { Request, Response, NextFunction, RequestHandler } from 'express';
 import rateLimit from 'express-rate-limit';
 import type { Store } from 'express-rate-limit';
@@ -190,6 +190,8 @@ export interface PublicRouterOptions {
    * When absent, the landing page falls back to `CLOUD_WAITLIST_URL`.
    */
   waitlistService?: WaitlistService | undefined;
+  /** One-click unsubscribe from the digest or the alert emails (RFC 8058). */
+  unsubscribe?: ((token: string, kind: 'digest' | 'alerts') => Promise<boolean>) | undefined;
   /**
    * The legal surface (legal notice, terms of service, privacy notice).
    * Served unauthenticated at `/public/legal` because the documents must be
@@ -326,6 +328,32 @@ function scoreResponseData(data: PublicScoreData): object {
     createdAt: data.createdAt,
   };
 }
+
+/**
+ * A link in an email is opened by mail scanners (Safe Links, Mimecast) before
+ * the person sees it. A GET that changes state would confirm, withdraw or
+ * unsubscribe on their behalf, so the GET only shows a button and the POST acts.
+ */
+function actionPageHtml(title: string, message: string, action: string, button: string): string {
+  return (
+    `<!doctype html><html lang="en"><head><meta charset="utf-8">` +
+    `<meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">` +
+    `<title>${escapeHtml(title)}</title></head><body><h1>${escapeHtml(title)}</h1>` +
+    `<p>${escapeHtml(message)}</p>` +
+    `<form method="post" action="${escapeHtml(action)}"><button type="submit">${escapeHtml(button)}</button></form>` +
+    `<p><a href="/">Back to DOMINUS</a></p></body></html>`
+  );
+}
+
+function resultPageHtml(title: string, message: string): string {
+  return (
+    `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="robots" content="noindex">` +
+    `<title>${escapeHtml(title)}</title></head><body><h1>${escapeHtml(title)}</h1>` +
+    `<p>${escapeHtml(message)}</p><p><a href="/">Back to DOMINUS</a></p></body></html>`
+  );
+}
+
+const formBody = urlencoded({ extended: false, limit: '1kb' });
 
 export function createPublicRouter(
   anonScoring: AnonScoringService,
@@ -508,94 +536,210 @@ export function createPublicRouter(
     },
   );
 
-  router.post('/waitlist', async (req: Request, res: Response, next: NextFunction) => {
-    try {
-      const service = options.waitlistService;
-      if (!service || !service.canAccept) {
-        res.status(503).json({
-          error: {
-            code: 'WAITLIST_UNAVAILABLE',
-            message: 'The waitlist is not accepting addresses on this deployment',
-          },
-        });
-        return;
+  router.post(
+    '/waitlist',
+    postRateLimiter,
+    async (req: Request, res: Response, next: NextFunction) => {
+      try {
+        const service = options.waitlistService;
+        if (!service || !service.canAccept) {
+          res.status(503).json({
+            error: {
+              code: 'WAITLIST_UNAVAILABLE',
+              message: 'The waitlist is not accepting addresses on this deployment',
+            },
+          });
+          return;
+        }
+        const email = typeof req.body?.email === 'string' ? req.body.email.trim() : '';
+        // The version comes from the published documents, never from the form:
+        // a client cannot claim to have accepted a text we did not publish.
+        const consentVersion = options.legalContent?.version ?? '';
+        if (!isValidEmailAddress(email) || !consentVersion) {
+          res.status(400).json({
+            error: {
+              code: 'VALIDATION_ERROR',
+              message: 'A valid email address and a consent version are required',
+            },
+          });
+          return;
+        }
+        await service.subscribe(email, consentVersion);
+        res.status(202).json({ message: 'Check your inbox to confirm your registration' });
+      } catch (err) {
+        next(err);
       }
-      const email = typeof req.body?.email === 'string' ? req.body.email.trim() : '';
-      // The version comes from the published documents, never from the form:
-      // a client cannot claim to have accepted a text we did not publish.
-      const consentVersion = options.legalContent?.version ?? '';
-      if (!isValidEmailAddress(email) || !consentVersion) {
-        res.status(400).json({
-          error: {
-            code: 'VALIDATION_ERROR',
-            message: 'A valid email address and a consent version are required',
-          },
-        });
-        return;
-      }
-      await service.subscribe(email, consentVersion);
-      res.status(202).json({ message: 'Check your inbox to confirm your registration' });
-    } catch (err) {
-      next(err);
+    },
+  );
+
+  const tokenOf = (req: Request): string =>
+    typeof req.query.token === 'string' ? req.query.token : '';
+  const selfAction = (req: Request): string => req.originalUrl;
+
+  router.get('/waitlist/confirm', (req: Request, res: Response): void => {
+    if (!options.waitlistService || tokenOf(req).length < 16) {
+      res
+        .status(400)
+        .type('html')
+        .send(resultPageHtml('Invalid link', 'This confirmation link is not valid.'));
+      return;
     }
+    res
+      .type('html')
+      .send(
+        actionPageHtml(
+          'Confirm your waitlist registration',
+          'Press the button to confirm this address for the DOMINUS Cloud waitlist.',
+          selfAction(req),
+          'Confirm',
+        ),
+      );
   });
 
-  router.get('/waitlist/confirm', async (req: Request, res: Response, next: NextFunction) => {
-    try {
-      const token = typeof req.query.token === 'string' ? req.query.token : '';
-      const service = options.waitlistService;
-      if (!service || token.length < 16) {
+  router.post(
+    '/waitlist/confirm',
+    postRateLimiter,
+    async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+      try {
+        const service = options.waitlistService;
+        if (!service || tokenOf(req).length < 16) {
+          res
+            .status(400)
+            .type('html')
+            .send(resultPageHtml('Invalid link', 'This confirmation link is not valid.'));
+          return;
+        }
+        const confirmed = await service.confirm(tokenOf(req));
         res
-          .status(400)
           .type('html')
           .send(
-            '<!doctype html><title>Invalid link</title><p>This confirmation link is not valid.</p>',
+            confirmed
+              ? resultPageHtml(
+                  'Registration confirmed',
+                  'Thank you. We will contact this address when DOMINUS Cloud opens.',
+                )
+              : resultPageHtml(
+                  'Already confirmed or unknown link',
+                  'This link was already used or does not match a registration.',
+                ),
           );
-        return;
+      } catch (err) {
+        next(err);
       }
-      const confirmed = await service.confirm(token);
+    },
+  );
+
+  router.get('/waitlist/withdraw', (req: Request, res: Response): void => {
+    if (!options.waitlistService || tokenOf(req).length < 16) {
       res
+        .status(400)
         .type('html')
-        .send(
-          `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Waitlist confirmation</title></head>` +
-            `<body><h1>${confirmed ? 'Registration confirmed' : 'Already confirmed or unknown link'}</h1>` +
-            `<p>${
-              confirmed
-                ? 'Thank you. We will contact this address when DOMINUS Cloud opens.'
-                : 'This link was already used or does not match a registration.'
-            }</p><p><a href="/">Back to DOMINUS</a></p></body></html>`,
-        );
-    } catch (err) {
-      next(err);
+        .send(resultPageHtml('Invalid link', 'This withdrawal link is not valid.'));
+      return;
     }
+    res
+      .type('html')
+      .send(
+        actionPageHtml(
+          'Withdraw your waitlist registration',
+          'Press the button to remove this address and its consent record.',
+          selfAction(req),
+          'Withdraw',
+        ),
+      );
   });
 
-  router.get('/waitlist/withdraw', async (req: Request, res: Response, next: NextFunction) => {
-    try {
-      const token = typeof req.query.token === 'string' ? req.query.token : '';
-      const service = options.waitlistService;
-      if (!service || token.length < 16) {
+  router.post(
+    '/waitlist/withdraw',
+    postRateLimiter,
+    async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+      try {
+        const service = options.waitlistService;
+        if (!service || tokenOf(req).length < 16) {
+          res
+            .status(400)
+            .type('html')
+            .send(resultPageHtml('Invalid link', 'This withdrawal link is not valid.'));
+          return;
+        }
+        const removed = await service.withdraw(tokenOf(req));
         res
-          .status(400)
           .type('html')
           .send(
-            '<!doctype html><title>Invalid link</title><p>This withdrawal link is not valid.</p>',
+            removed
+              ? resultPageHtml(
+                  'Registration withdrawn',
+                  'The address and its consent record have been removed.',
+                )
+              : resultPageHtml('No registration found', 'This link does not match a registration.'),
           );
-        return;
+      } catch (err) {
+        next(err);
       }
-      const removed = await service.withdraw(token);
+    },
+  );
+
+  const unsubscribeKind = (req: Request): 'digest' | 'alerts' | undefined =>
+    req.query.kind === 'digest' || req.query.kind === 'alerts' ? req.query.kind : undefined;
+  const unsubscribeToken = (req: Request): string =>
+    typeof req.query.t === 'string' ? req.query.t : '';
+  const kindLabel = (kind: 'digest' | 'alerts'): string =>
+    kind === 'digest' ? 'the renewal digest' : 'renewal alerts';
+
+  router.get('/unsubscribe', (req: Request, res: Response): void => {
+    const kind = unsubscribeKind(req);
+    if (!options.unsubscribe || !kind || unsubscribeToken(req).length < 16) {
       res
+        .status(404)
         .type('html')
-        .send(
-          `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Waitlist withdrawal</title></head>` +
-            `<body><h1>${removed ? 'Registration withdrawn' : 'No registration found'}</h1>` +
-            `<p>The address and its consent record have been removed.</p>` +
-            `<p><a href="/">Back to DOMINUS</a></p></body></html>`,
-        );
-    } catch (err) {
-      next(err);
+        .send(resultPageHtml('Unknown link', 'This unsubscribe link is not valid.'));
+      return;
     }
+    res
+      .type('html')
+      .send(
+        actionPageHtml(
+          'Stop these emails',
+          `Press the button to stop ${kindLabel(kind)} by email. You can turn it on again in Settings → Notifications.`,
+          selfAction(req),
+          'Unsubscribe',
+        ),
+      );
   });
+
+  // The button above and the mail client's one-click (RFC 8058) both land here.
+  router.post(
+    '/unsubscribe',
+    postRateLimiter,
+    formBody,
+    async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+      try {
+        const kind = unsubscribeKind(req);
+        const done =
+          options.unsubscribe !== undefined &&
+          kind !== undefined &&
+          unsubscribeToken(req).length >= 16 &&
+          (await options.unsubscribe(unsubscribeToken(req), kind));
+        if (!done || !kind) {
+          res
+            .status(404)
+            .type('html')
+            .send(resultPageHtml('Unknown link', 'This unsubscribe link is not valid.'));
+          return;
+        }
+        res
+          .type('html')
+          .send(
+            resultPageHtml(
+              'Unsubscribed',
+              `You will no longer receive ${kindLabel(kind)} by email.`,
+            ),
+          );
+      } catch (err) {
+        next(err);
+      }
+    },
+  );
 
   router.get('/og-image.png', async (_req: Request, res: Response, next: NextFunction) => {
     try {

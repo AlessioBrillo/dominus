@@ -57,7 +57,7 @@ describe('RenewalDigestService', () => {
         getRealised: vi.fn().mockResolvedValue({ realisedAvoidedRenewalEur: 18, count: 1 }),
       },
       mailer: { configured: true, send } as unknown as Mailer,
-      ownerEmail: vi.fn().mockResolvedValue('owner@example.com'),
+      recipient: vi.fn().mockResolvedValue({ to: 'owner@example.com' }),
     });
 
     const result = await configured.sendForTenant('tenant-a');
@@ -81,7 +81,7 @@ describe('RenewalDigestService', () => {
         getRealised: vi.fn().mockResolvedValue({ realisedAvoidedRenewalEur: 18, count: 1 }),
       },
       mailer: undefined,
-      ownerEmail: vi.fn().mockResolvedValue('owner@example.com'),
+      recipient: vi.fn().mockResolvedValue({ to: 'owner@example.com' }),
     });
 
     const result = await digest.sendForTenant('tenant-a');
@@ -94,17 +94,78 @@ describe('RenewalDigestService', () => {
   it('records digest_sent only for a delivered digest', async () => {
     const record = vi.fn();
     const service = new RenewalDigestService({
-      portfolioManager: { list: vi.fn().mockResolvedValue([]) } as unknown as PortfolioManager,
+      portfolioManager: {
+        list: vi.fn().mockResolvedValue([entry('alpha.com', soon, 'keep')]),
+      } as unknown as PortfolioManager,
       savings: {
         getRealised: vi.fn().mockResolvedValue({ realisedAvoidedRenewalEur: 0, count: 0 }),
       },
       mailer: { configured: true, send: vi.fn() } as unknown as Mailer,
-      ownerEmail: vi.fn().mockResolvedValue('owner@example.com'),
+      recipient: vi.fn().mockResolvedValue({ to: 'owner@example.com' }),
       events: { record },
     });
 
     await service.sendForTenant('t1');
 
     expect(record).toHaveBeenCalledWith({ tenantId: 't1', type: 'digest_sent' });
+  });
+
+  it('sends nothing to an empty workspace', async () => {
+    const send = vi.fn();
+    const service = new RenewalDigestService({
+      portfolioManager: { list: vi.fn().mockResolvedValue([]) } as unknown as PortfolioManager,
+      savings: {
+        getRealised: vi.fn().mockResolvedValue({ realisedAvoidedRenewalEur: 0, count: 0 }),
+      },
+      mailer: { configured: true, send } as unknown as Mailer,
+      recipient: vi.fn().mockResolvedValue({ to: 'owner@example.com' }),
+    });
+
+    expect((await service.sendForTenant('t1')).sent).toBe(false);
+    expect(send).not.toHaveBeenCalled();
+  });
+
+  it('sends nothing when the tenant turned the digest off', async () => {
+    const send = vi.fn();
+    const service = new RenewalDigestService({
+      portfolioManager: {
+        list: vi.fn().mockResolvedValue([entry('alpha.com', soon, 'keep')]),
+      } as unknown as PortfolioManager,
+      savings: {
+        getRealised: vi.fn().mockResolvedValue({ realisedAvoidedRenewalEur: 0, count: 0 }),
+      },
+      mailer: { configured: true, send } as unknown as Mailer,
+      recipient: vi.fn().mockResolvedValue(undefined),
+    });
+
+    await service.sendForTenant('t1');
+    expect(send).not.toHaveBeenCalled();
+  });
+
+  it('carries the one-click unsubscribe link, its headers and a link back to the app', async () => {
+    const send = vi.fn();
+    const service = new RenewalDigestService({
+      portfolioManager: {
+        list: vi.fn().mockResolvedValue([entry('alpha.com', soon, 'keep')]),
+      } as unknown as PortfolioManager,
+      savings: {
+        getRealised: vi.fn().mockResolvedValue({ realisedAvoidedRenewalEur: 0, count: 0 }),
+      },
+      mailer: { configured: true, send } as unknown as Mailer,
+      appUrl: 'https://app.example.com/',
+      recipient: vi.fn().mockResolvedValue({
+        to: 'owner@example.com',
+        unsubscribeUrl: 'https://app.example.com/public/unsubscribe?t=x&kind=digest',
+        headers: {
+          'List-Unsubscribe': '<https://app.example.com/public/unsubscribe?t=x&kind=digest>',
+        },
+      }),
+    });
+
+    await service.sendForTenant('t1');
+    const message = send.mock.calls[0]?.[0] as { text: string; headers: Record<string, string> };
+    expect(message.text).toContain('https://app.example.com/renewal-review');
+    expect(message.text).toContain('Stop this digest: https://app.example.com/public/unsubscribe');
+    expect(message.headers['List-Unsubscribe']).toContain('unsubscribe');
   });
 });

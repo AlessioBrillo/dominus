@@ -530,7 +530,7 @@ export function OnboardingPage() {
               )}
 
               <div className="flex justify-between pt-2">
-                <Button variant="ghost" onClick={() => void goToStep('score')}>
+                <Button variant="ghost" onClick={() => void goToStep('import')}>
                   <ArrowLeft className="mr-2 h-4 w-4" /> Back
                 </Button>
                 <Button onClick={() => void goToStep('alerts')}>
@@ -811,6 +811,11 @@ export function OnboardingPage() {
                   Renewal dates and verdicts reach you here. Notifications are optional; this
                   decision is not skippable.
                 </p>
+                <p className="mx-auto max-w-md text-sm text-text-muted">
+                  Renewal alerts and the monthly renewal digest are emailed to your account address.
+                  Every email has an unsubscribe link, and Settings → Notifications changes the
+                  address or turns them off.
+                </p>
               </div>
 
               {pushStatus?.enabled === false && (
@@ -843,7 +848,7 @@ export function OnboardingPage() {
               )}
 
               <div className="flex flex-wrap justify-between gap-3 pt-2">
-                <Button variant="ghost" onClick={() => void goToStep('import')}>
+                <Button variant="ghost" onClick={() => void goToStep('score')}>
                   <ArrowLeft className="mr-2 h-4 w-4" /> Back
                 </Button>
                 <div className="flex flex-wrap gap-3">

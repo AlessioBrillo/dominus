@@ -1040,6 +1040,57 @@ describe('Public Router — /public', () => {
     });
   });
 
+  describe('links opened from an email', () => {
+    function appWith(options: Parameters<typeof createPublicRouter>[2]): express.Express {
+      const app = express();
+      app.use(express.json());
+      app.use('/public', createPublicRouter(anonScoring, undefined, options));
+      app.use(errorHandler);
+      return app;
+    }
+
+    it('a mail scanner opening the unsubscribe link changes nothing; the button does', async () => {
+      const unsubscribe = vi.fn().mockResolvedValue(true);
+      const app = appWith({ unsubscribe });
+      const url = '/public/unsubscribe?t=abcdefghijklmnopqrstuvwx&kind=digest';
+
+      const page = await request(app).get(url);
+      expect(page.status).toBe(200);
+      expect(page.text).toContain('<form method="post"');
+      expect(unsubscribe).not.toHaveBeenCalled();
+
+      const done = await request(app).post(url).type('form').send('List-Unsubscribe=One-Click');
+      expect(done.status).toBe(200);
+      expect(unsubscribe).toHaveBeenCalledWith('abcdefghijklmnopqrstuvwx', 'digest');
+    });
+
+    it('an unknown unsubscribe token is a 404', async () => {
+      const app = appWith({ unsubscribe: vi.fn().mockResolvedValue(false) });
+      const res = await request(app).post(
+        '/public/unsubscribe?t=abcdefghijklmnopqrstuvwx&kind=alerts',
+      );
+      expect(res.status).toBe(404);
+    });
+
+    it('opening the waitlist confirmation link does not confirm by itself', async () => {
+      const confirm = vi.fn().mockResolvedValue(true);
+      const withdraw = vi.fn().mockResolvedValue(true);
+      const app = appWith({
+        waitlistService: { canAccept: true, confirm, withdraw } as never,
+      });
+      const token = 'a'.repeat(32);
+
+      await request(app).get(`/public/waitlist/confirm?token=${token}`);
+      await request(app).get(`/public/waitlist/withdraw?token=${token}`);
+      expect(confirm).not.toHaveBeenCalled();
+      expect(withdraw).not.toHaveBeenCalled();
+
+      const res = await request(app).post(`/public/waitlist/confirm?token=${token}`);
+      expect(res.status).toBe(200);
+      expect(confirm).toHaveBeenCalledWith(token);
+    });
+  });
+
   describe('Rate Limiting', () => {
     it('gives the 10-row renewal check a smaller budget than a single score', async () => {
       const app = express();
