@@ -2743,6 +2743,19 @@ export function loadConfig(): Config {
   return _config;
 }
 
+/**
+ * True when the deployment can back a price with real comparable sales: a
+ * NameBio key, a public sales report, or a local file that is not the bundled
+ * synthetic sample. Without one, the engine answers "not calculable" for
+ * money, which is honest but not what the front page may promise.
+ */
+export function hasRealCompsSource(c: Config): boolean {
+  if (c.COMPS_PROVIDER === 'namebio') return Boolean(c.NAMEBIO_API_KEY);
+  if (c.COMPS_PROVIDER === 'public-reports') return c.PUBLIC_COMPS_URL !== '';
+  const path = c.COMPS_DATA_PATH.replace(/\\/g, '/');
+  return path !== '' && !path.includes('examples/comps-sample.csv');
+}
+
 export function resetConfig(): void {
   _config = null;
 }

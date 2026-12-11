@@ -26,6 +26,11 @@ export function SignupPage() {
   // A paid plan chosen on the landing page survives the signup. localStorage
   // and not state: the verification link opens in another tab.
   const wantsPro = searchParams.get('plan') === 'pro' && legal?.status === 'cloud_paid';
+  // The domain a visitor was looking at on a public page: shown after verification.
+  const pendingDomain = searchParams.get('domain');
+  if (pendingDomain && /^[a-z0-9.-]{3,253}$/i.test(pendingDomain)) {
+    localStorage.setItem('dominus_pending_domain', pendingDomain.toLowerCase());
+  }
   const afterSignup = wantsPro ? '/billing' : '/';
   useEffect(() => {
     if (wantsPro) localStorage.setItem('dominus_plan_intent', 'pro');

@@ -16,14 +16,14 @@ hardening the Cloud will get.
 
 ## 1. What "soft" means
 
-| In | Out |
-|---|---|
-| a versioned GitHub Release with verified assets | a Product Hunt launch |
-| a GitHub Discussion for questions and bugs | a paid advertising campaign |
-| one short post on a small, relevant community after 48 h | a Show HN on day one |
-| the README quickstart verified end to end | a promise of support response times |
-| the community launch gate, with evidence attached | any paid-tier claim |
-| a public issue tracker | a status page, an SLA, or an uptime figure |
+| In                                                       | Out                                        |
+| -------------------------------------------------------- | ------------------------------------------ |
+| a versioned GitHub Release with verified assets          | a Product Hunt launch                      |
+| a GitHub Discussion for questions and bugs               | a paid advertising campaign                |
+| one short post on a small, relevant community after 48 h | a Show HN on day one                       |
+| the README quickstart verified end to end                | a promise of support response times        |
+| the community launch gate, with evidence attached        | any paid-tier claim                        |
+| a public issue tracker                                   | a status page, an SLA, or an uptime figure |
 
 The Cloud landing page may say "managed hosting is coming" and nothing
 more. It must not offer a pre-order, a waitlist with a date, or a price
@@ -82,7 +82,7 @@ that is not backed by a fiscal position.
 
 The version bump and the tag are a separate, reviewed commit. The
 local-first release engine (`scripts/release-cut.mjs`, ADR-0101) is the
-only thing that publishes. GitHub Actions is a billing-blocked mirror and
+only thing that publishes. GitHub Actions is a mirror and
 does not publish.
 
 ```bash
@@ -218,8 +218,8 @@ with an SLA. The community edition is self-hosted; you own the data and
 the backups.
 
 Install:
-  curl -fsSL https://github.com/AlessioBrillo/dominus/releases/latest/download/install.sh | sh
-  dominus score vintagecoffee.com
+curl -fsSL https://github.com/AlessioBrillo/dominus/releases/latest/download/install.sh | sh
+dominus score vintagecoffee.com
 
 The release, the checksums and the source are here:
 https://github.com/AlessioBrillo/dominus/releases/tag/v1.5.3
@@ -250,12 +250,12 @@ install.
 
 One post, one community, chosen by fit:
 
-| Community | Angle | Do not |
-|---|---|---|
-| r/selfhosted | self-hosted, no telemetry, SQLite, docker compose | post a landing page |
-| r/Domains | the trademark gate and the buy ceiling | astroturf |
-| Hacker News (Show HN) | the engineering: the gate, the conservatism, the €0 stack | ask for upvotes |
-| Indie Hackers | the build-in-public story | promise a Cloud date |
+| Community             | Angle                                                     | Do not               |
+| --------------------- | --------------------------------------------------------- | -------------------- |
+| r/selfhosted          | self-hosted, no telemetry, SQLite, docker compose         | post a landing page  |
+| r/Domains             | the trademark gate and the buy ceiling                    | astroturf            |
+| Hacker News (Show HN) | the engineering: the gate, the conservatism, the €0 stack | ask for upvotes      |
+| Indie Hackers         | the build-in-public story                                 | promise a Cloud date |
 
 The post is the Discussion text, adapted to the community's rules, with
 the direct release link. One community per day, and answer every reply
@@ -265,12 +265,12 @@ for the first week.
 
 ## 6. Support and triage
 
-| Channel | What it is for | Response |
-|---|---|---|
-| GitHub Issues | reproducible bugs, installation failures | best effort, triaged weekly |
-| GitHub Discussions | questions, ideas, show-and-tell | best effort |
-| `SECURITY.md` private channel | vulnerabilities | acknowledged within 3 business days |
-| the operator's contact address | legal and privacy requests | as published |
+| Channel                        | What it is for                           | Response                            |
+| ------------------------------ | ---------------------------------------- | ----------------------------------- |
+| GitHub Issues                  | reproducible bugs, installation failures | best effort, triaged weekly         |
+| GitHub Discussions             | questions, ideas, show-and-tell          | best effort                         |
+| `SECURITY.md` private channel  | vulnerabilities                          | acknowledged within 3 business days |
+| the operator's contact address | legal and privacy requests               | as published                        |
 
 Triage labels: `bug`, `installation`, `provider`, `documentation`,
 `security` (private), `wontfix`. A bug that produces a wrong buy
@@ -286,16 +286,16 @@ in the first reply to anyone who asks.
 
 ## 7. What not to claim
 
-| Don't say | Say instead |
-|---|---|
-| "production-ready for everyone" | "installable; the community edition is self-hosted and has no SLA" |
-| "guaranteed accurate valuations" | "decision support; the scoring is heuristic and every weight is visible" |
-| "the trademark check is legally conclusive" | "a mandatory check against public trademark sources; it is not legal advice" |
-| "the Cloud is available" | "managed hosting is not part of this release" |
-| "audited" | nothing, until the audit report is on file |
-| "GDPR compliant" | "the legal surface and the data-rights endpoints are built; the operator's identity and contracts are the operator's" |
-| "free forever" for the Cloud | "the community edition is free forever; the Cloud is a separate paid service" |
-| "X users" / "X domains scored" | only if the number is measured and the measurement is described |
+| Don't say                                   | Say instead                                                                                                           |
+| ------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
+| "production-ready for everyone"             | "installable; the community edition is self-hosted and has no SLA"                                                    |
+| "guaranteed accurate valuations"            | "decision support; the scoring is heuristic and every weight is visible"                                              |
+| "the trademark check is legally conclusive" | "a mandatory check against public trademark sources; it is not legal advice"                                          |
+| "the Cloud is available"                    | "managed hosting is not part of this release"                                                                         |
+| "audited"                                   | nothing, until the audit report is on file                                                                            |
+| "GDPR compliant"                            | "the legal surface and the data-rights endpoints are built; the operator's identity and contracts are the operator's" |
+| "free forever" for the Cloud                | "the community edition is free forever; the Cloud is a separate paid service"                                         |
+| "X users" / "X domains scored"              | only if the number is measured and the measurement is described                                                       |
 
 The README is the source of truth. If the announcement and the README
 disagree, the announcement is wrong.

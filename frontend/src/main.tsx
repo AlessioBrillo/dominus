@@ -184,6 +184,8 @@ createRoot(document.getElementById('root')!).render(
                       <Route path="settings" element={<SettingsPage />} />
                       <Route path="*" element={<NotFoundPage />} />
                     </Route>
+                    {/* A shareable address for the plans; they live on the front page. */}
+                    <Route path="pricing" element={<Navigate to="/#pricing" replace />} />
                     <Route
                       path="signup"
                       element={IS_STORE_BUILD ? <Navigate to="/" replace /> : <SignupPage />}

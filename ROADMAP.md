@@ -43,7 +43,8 @@ issued before it, and an unverified seat can never be claimed through
 single sign-on (ADR-0107); the scheduled jobs run once per tenant, the
 alerts of a customer go to the customer, the queue is fair per tenant and
 the erasure removes the queued work; the row-level-security policies
-cover the 22 of 36 tenant-scoped tables that carry a tenant context and
+cover the 22 of 36 tenant-scoped tables (23 of 37 since the push
+subscriptions of migration 0077) that carry a tenant context and
 DENY when no tenant context is active (the other 14 are control-plane
 tables, scoped by the repository until v1.8.0).
 v1.8.0 (in progress, untagged; see "In progress" below) - The Contract With The Real World: the defects that only
@@ -135,7 +136,7 @@ ADR-0112 still apply.
 The next increment turns the product from an evidence-first estimator into a
 renewal-decision tool. It does not add features for their own sake: the
 feature freeze lasts until twenty design partners have made a real keep/drop
-decision (ADR-0117).
+decision (ADR-0120).
 
 - **Renewal ROI, realised only** — a drop counts as avoided renewal money only
   when it happened before the recorded renewal date and was not reversed by a
@@ -315,8 +316,8 @@ estimates and subject to change.
 - [x] Free tier: rate-limited pipeline runs, single user
 - [x] Pro tier (€29/mo): 500 candidates scored/month, 3 team seats, email support
       (support channel is ops, deferred to v1.1.0)
-- [x] Team tier (€79/mo): 2,500 candidates scored/month, 10 team seats, Slack support
-      (support channel is ops, deferred to v1.1.0)
+- [x] ~~Team tier (€79/mo)~~ — superseded: one self-service plan (ADR-0111);
+      Team and Enterprise are arranged by agreement (ADR-0121)
 - [x] Stripe billing integration (subscriptions + customer portal)
       — incl. Team checkout and status-aware enforcement (ADR-0053)
 - [x] Usage metering (pipeline runs, API calls per tenant)
@@ -478,7 +479,8 @@ estimates and subject to change.
       TLS, a real Alertmanager webhook, an external probe, a restore
       drill against the real backup target
 - [ ] The third-party security audit, before the paid tiers
-- [ ] The npm trusted publisher, so `dominus-oss` is installable
+- [x] ~~The npm trusted publisher~~ — dropped: the verified install channel is
+      the GitHub Release tarball (ADR-0102)
 - [ ] Public launch: Product Hunt, Hacker News, domain investor communities
 
 ## v1.3.2 — The front door (ADR-0097)
@@ -585,7 +587,8 @@ estimates and subject to change.
   vendors' APIs (ADR-0082); they return once API access exists
 - **Tenant switcher** — follow-up to ADR-0081
 - **Row-level security on control-plane tables** — needs a dedicated bypass design
-- **Mobile app** — Native notifications for renewal alerts and bid updates
+- **Native mobile app** — the installable PWA with web push ships today (ADR-0114);
+  a Capacitor shell follows only after evidence (ADR-0117)
 - **Multi-replica rate limiting** — the protected router counts per
   replica; the shared store arrives with the multi-replica topology
 

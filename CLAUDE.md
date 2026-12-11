@@ -26,16 +26,16 @@ decisions (superseded by ADR-0026, ADR-0027 for the SaaS era).
 
 ## Current stack
 
-| Layer              | Technology                                                                                            |
-| ------------------ | ----------------------------------------------------------------------------------------------------- |
-| **Backend**        | Node.js 22+, Express 5                                                                                |
-| **Database**       | SQLite (community) / PostgreSQL (cloud)                                                               |
-| **CLI**            | Commander (23 commands)                                                                               |
-| **API**            | Express REST (38 route modules)                                                                       |
-| **Frontend**       | React 19 + Vite 8 + Tailwind CSS 4 + Recharts + TanStack Table                                        |
-| **Mobile**         | Mobile-first PWA (Phase A); Capacitor shell only after evidence (ADR-0114, ADR-0117)                  |
-| **Trademark**      | USPTO public API (no key) + EUIPO OAuth2                                                              |
-| **Infrastructure** | Docker, Docker Compose, Terraform (Hetzner); GitHub Actions is a billing-blocked mirror, not the gate |
+| Layer              | Technology                                                                                   |
+| ------------------ | -------------------------------------------------------------------------------------------- |
+| **Backend**        | Node.js 22+, Express 5                                                                       |
+| **Database**       | SQLite (community) / PostgreSQL (cloud)                                                      |
+| **CLI**            | Commander (23 commands)                                                                      |
+| **API**            | Express REST (38 route modules)                                                              |
+| **Frontend**       | React 19 + Vite 8 + Tailwind CSS 4 + Recharts + TanStack Table                               |
+| **Mobile**         | Mobile-first PWA (Phase A); Capacitor shell only after evidence (ADR-0114, ADR-0117)         |
+| **Trademark**      | USPTO public API (no key) + EUIPO OAuth2                                                     |
+| **Infrastructure** | Docker, Docker Compose, Terraform (Hetzner); GitHub Actions is a public mirror, not the gate |
 
 See [ADR-0001](docs/adr/0001-project-architecture.md) for the original rationale
 behind the technology choices. ADR-0025 through ADR-0028 document the SaaS
@@ -157,7 +157,7 @@ Resolved design decisions:
    issued before it, and an unverified seat can never be claimed through
    single sign-on; the scheduled jobs run once per tenant; the alerts of a
    customer go to the customer; the queue is fair per tenant; the
-   row-level-security policies cover the 22 of 36 tenant-scoped tables that
+   row-level-security policies cover the 23 of 37 tenant-scoped tables that
    carry a tenant context and deny when no tenant context is active (the
    other 14 are control-plane tables scoped by the repository). See
    [ADR-0107](docs/adr/0107-trust-boundary-of-a-paying-tenant.md).
@@ -207,8 +207,8 @@ See [ADR-0004](docs/adr/0004-provider-abstraction-pattern.md).
 The authoritative gate is the Woodpecker pipeline
 (`.woodpecker/ci.yml`), run locally on the committer's machine with Docker
 via `ci-local` (or on a Woodpecker server when one is registered). GitHub
-Actions is a billing-blocked mirror: its workflows are disabled, its badge
-is absent, and it is not part of the merge gate.
+Actions runs the same checks as a public mirror on every PR (the repository
+is public, so it costs nothing); it is useful signal, but not the merge gate.
 
 - **Local:** `ci-local` (runs `.woodpecker/ci.yml` on a throwaway copy of
   the tree, never the checkout). Exit 0 = green. Equivalent to

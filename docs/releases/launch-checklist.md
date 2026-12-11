@@ -41,34 +41,34 @@ steps below apply to the paid launch.
 
 ## What the gate checks
 
-| Check | Fails when |
-|---|---|
-| profile (cloud) | the environment says Cloud but the gate was forced to community, or vice versa (the check names the mode it judged) |
-| legal identity (cloud) | any `LEGAL_*` field is missing or still a placeholder; the community profile reports this as informational |
-| metrics access control (cloud) | `METRICS_TOKEN` is unset (the server refuses to boot without it in cloud mode); a community deployment may leave it open |
-| proxy depth (`--paid`) | `TRUST_PROXY_DEPTH` is unset behind a proxy |
-| backups | `BACKUP_DIR` is unset or `BACKUP_RETENTION_DAYS` is zero; a warning in community, a failure in Cloud, `--paid` raises it further |
-| billing configuration (cloud) | Stripe is configured but a published plan has no price id, or the webhook secret is missing; `--paid` fails when Stripe is not configured at all |
-| billing webhooks (cloud) | `STRIPE_WEBHOOK_SECRET` is missing |
-| security audit | `--paid` and no third-party review is on file |
-| external monitoring | `--paid` and `EXTERNAL_PROBE_URL` is unset (the app node's own monitor cannot report the app node's outage) |
-| job notifications | `NOTIFIER_WEBHOOK_URL` is unset (warning; `--paid` fails) |
-| alerting | the Alertmanager webhook is still the placeholder (warning; `--paid` fails) |
-| legal text | the published documents are more than a year old (warning) |
-| canonical origin | `PUBLIC_APP_URL` is unset or disagrees with `--url` on a public deployment |
-| TLS certificate (live, HTTPS) | the certificate is expired, expires within 14 days (warning), or negotiates below TLS 1.2 |
-| HTTP → HTTPS (live, HTTPS) | the HTTP origin does not redirect to HTTPS |
-| HTTPS security headers | HSTS or CSP is missing |
-| health (live) | `/api/health` does not answer 200 with `status: ok` |
-| legal documents (live) | `GET /public/legal` does not answer 200 with exactly `legal-notice`, `privacy`, `terms`, in the mode the gate is judging |
-| legal footer (live) | a public page does not carry `data-legal-footer` |
-| canonical origin (rendered) | the page's canonical link does not point at the deployment |
-| public HTML and JSON agree | the HTML does not carry the expected value the JSON reports |
-| sitemap and robots | `robots.txt` does not point at the sitemap, or the sitemap does not use the deployment origin |
-| public surface headers | `nosniff`, CSP or a rate-limit header is missing |
-| public input validation | an invalid domain is not refused with `INVALID_DOMAIN` |
-| data rights (live) | the export or erasure endpoint does not exist, or answers without authentication |
-| trademark canary (live) | `nike.com` is not blocked, `vintagecoffee.com` is not clear, or either is unverified |
+| Check                          | Fails when                                                                                                                                       |
+| ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------ |
+| profile (cloud)                | the environment says Cloud but the gate was forced to community, or vice versa (the check names the mode it judged)                              |
+| legal identity (cloud)         | any `LEGAL_*` field is missing or still a placeholder; the community profile reports this as informational                                       |
+| metrics access control (cloud) | `METRICS_TOKEN` is unset (the server refuses to boot without it in cloud mode); a community deployment may leave it open                         |
+| proxy depth (`--paid`)         | `TRUST_PROXY_DEPTH` is unset behind a proxy                                                                                                      |
+| backups                        | `BACKUP_DIR` is unset or `BACKUP_RETENTION_DAYS` is zero; a warning in community, a failure in Cloud, `--paid` raises it further                 |
+| billing configuration (cloud)  | Stripe is configured but a published plan has no price id, or the webhook secret is missing; `--paid` fails when Stripe is not configured at all |
+| billing webhooks (cloud)       | `STRIPE_WEBHOOK_SECRET` is missing                                                                                                               |
+| security audit                 | `--paid` and no third-party review is on file                                                                                                    |
+| external monitoring            | `--paid` and `EXTERNAL_PROBE_URL` is unset (the app node's own monitor cannot report the app node's outage)                                      |
+| job notifications              | `NOTIFIER_WEBHOOK_URL` is unset (warning; `--paid` fails)                                                                                        |
+| alerting                       | the Alertmanager webhook is still the placeholder (warning; `--paid` fails)                                                                      |
+| legal text                     | the published documents are more than a year old (warning)                                                                                       |
+| canonical origin               | `PUBLIC_APP_URL` is unset or disagrees with `--url` on a public deployment                                                                       |
+| TLS certificate (live, HTTPS)  | the certificate is expired, expires within 14 days (warning), or negotiates below TLS 1.2                                                        |
+| HTTP → HTTPS (live, HTTPS)     | the HTTP origin does not redirect to HTTPS                                                                                                       |
+| HTTPS security headers         | HSTS or CSP is missing                                                                                                                           |
+| health (live)                  | `/api/health` does not answer 200 with `status: ok`                                                                                              |
+| legal documents (live)         | `GET /public/legal` does not answer 200 with exactly `legal-notice`, `privacy`, `terms`, in the mode the gate is judging                         |
+| legal footer (live)            | a public page does not carry `data-legal-footer`                                                                                                 |
+| canonical origin (rendered)    | the page's canonical link does not point at the deployment                                                                                       |
+| public HTML and JSON agree     | the HTML does not carry the expected value the JSON reports                                                                                      |
+| sitemap and robots             | `robots.txt` does not point at the sitemap, or the sitemap does not use the deployment origin                                                    |
+| public surface headers         | `nosniff`, CSP or a rate-limit header is missing                                                                                                 |
+| public input validation        | an invalid domain is not refused with `INVALID_DOMAIN`                                                                                           |
+| data rights (live)             | the export or erasure endpoint does not exist, or answers without authentication                                                                 |
+| trademark canary (live)        | `nike.com` is not blocked, `vintagecoffee.com` is not clear, or either is unverified                                                             |
 
 `--json` prints the same result as a single JSON object; `--evidence`
 writes `<dir>/launch-evidence-<version>-<commit>.{json,md}` even when the
@@ -88,10 +88,10 @@ The upstream endpoint moved once and the failure was read as "this mark does
 not exist" until v1.3.2 (ADR-0097); the provider was migrated in v1.3.3
 (ADR-0098) and the gate answers again.
 
-| Source | State on 2026-10-28 |
-|---|---|
-| USPTO (`prod-stage-v1-0-0` search endpoint) | answers; `nike` is blocked, `vintagecoffee` is clear |
-| EUIPO | optional second source; unverified until `EUIPO_CLIENT_ID` / `EUIPO_CLIENT_SECRET` are configured |
+| Source                                      | State on 2026-10-28                                                                               |
+| ------------------------------------------- | ------------------------------------------------------------------------------------------------- |
+| USPTO (`prod-stage-v1-0-0` search endpoint) | answers; `nike` is blocked, `vintagecoffee` is clear                                              |
+| EUIPO                                       | optional second source; unverified until `EUIPO_CLIENT_ID` / `EUIPO_CLIENT_SECRET` are configured |
 
 The failure mode is still fail-closed: if every source is unanswerable the
 gate reports **unverified**, and an unverified domain is **never**
@@ -242,7 +242,7 @@ npm run gate:cloud         # the suite + the launch rehearsal
 It is part of the Cloud release path (`npm run gate:release`). It is not
 part of the Woodpecker merge gate: the pipeline steps run in containers
 without the Docker CLI, and the GitHub mirror that has the job is
-billing-blocked. Until a Woodpecker agent with the Docker socket exists,
+not the gate. Until a Woodpecker agent with the Docker socket exists,
 this is a command the operator runs before a Cloud release — and the
 launch-readiness document says exactly that.
 
@@ -323,18 +323,18 @@ publishing.
 
 ## The evidence
 
-| Step | Evidence | Where |
-|---|---|---|
-| trademark sources | the verdict of `dominus score <domain>` is not "unverified" | the operations log |
-| fiscal position | the tax registration and the accountant's advice | private; the conclusion in the ADR |
-| operator identity | the gate passing | `launch-evidence-*.json` / `.md` |
-| the application rehearsal | the gate green on the production-parity stack | `.acceptance/launch/rehearsal-*.md` |
-| Stripe | the three scenarios | the table in [billing-tax-verification.md](billing-tax-verification.md) |
-| Cloud behaviour | the acceptance report | `.acceptance/report.json` |
-| infrastructure | the applied plan, the TLS certificate, the health check | the deployment + the gate evidence |
-| restore drill | the drill output and the measured RTO/RPO | the operations log |
-| audit | the report | `docs/security/` |
-| distribution | the GitHub Release assets + installer verification | the release page |
+| Step                      | Evidence                                                    | Where                                                                   |
+| ------------------------- | ----------------------------------------------------------- | ----------------------------------------------------------------------- |
+| trademark sources         | the verdict of `dominus score <domain>` is not "unverified" | the operations log                                                      |
+| fiscal position           | the tax registration and the accountant's advice            | private; the conclusion in the ADR                                      |
+| operator identity         | the gate passing                                            | `launch-evidence-*.json` / `.md`                                        |
+| the application rehearsal | the gate green on the production-parity stack               | `.acceptance/launch/rehearsal-*.md`                                     |
+| Stripe                    | the three scenarios                                         | the table in [billing-tax-verification.md](billing-tax-verification.md) |
+| Cloud behaviour           | the acceptance report                                       | `.acceptance/report.json`                                               |
+| infrastructure            | the applied plan, the TLS certificate, the health check     | the deployment + the gate evidence                                      |
+| restore drill             | the drill output and the measured RTO/RPO                   | the operations log                                                      |
+| audit                     | the report                                                  | `docs/security/`                                                        |
+| distribution              | the GitHub Release assets + installer verification          | the release page                                                        |
 
 The full map — claim, command, artifact, location, visibility — is
 [evidence-index.md](../security/evidence-index.md). A row without an

@@ -4,6 +4,25 @@ All notable changes to this project will be documented in this file. See [standa
 
 ### Unreleased
 
+- **front door:** the landing page says where DOMINUS fits next to
+  appraisals and sales databases, answers the plan questions (with
+  FAQPage structured data) and has a `/pricing` address; it promises "the
+  maximum you should pay" only when the deployment has a real comparable-sales
+  source, and `launch:check --validation/--paid` fails without one. A domain
+  opened from a public page survives signup and verification and opens in
+  Score. Empty dashboards link to the import; wide tables scroll on a phone;
+  form fields without a visible label have an accessible name; the
+  accessibility e2e covers renewal review, score, outcomes and watchlist.
+- **ci:** the community e2e run no longer loads the Cloud specs (a
+  project-level `testIgnore` replaced the global one); the acceptance stack
+  boots in the `cloud_free` state with its session secret.
+- **repository:** a plain-language "In one minute" section opens the README;
+  wrong provider claims are corrected (no Estibot comps, Cloudflare is the
+  only registrar API, Unbound and IANA-bootstrapped RDAP are the defaults);
+  `AGENTS.md` orients AI agents; the contributor gate is `npm run gate`; the
+  pull-request checklist names the evidence rules; Dependabot stops proposing
+  the two held packages; GitHub Actions is described as the public mirror it
+  is, not as billing-blocked; support, roadmap and ADR index are aligned.
 - **a plan worth paying for (ADR-0122):** the plans differ in cadence, never
   in features: Pro gets a weekly digest and a daily rescore
   (`SCHEDULER_PRO_DIGEST_CRON`, `SCHEDULER_PRO_RESCORE_CRON`), free a monthly

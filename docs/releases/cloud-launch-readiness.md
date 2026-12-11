@@ -115,7 +115,7 @@ The suite runs in `npm run acceptance:cloud` and, with the rehearsal, in
 the pipeline steps run in containers without the Docker CLI, so a step
 that starts the stack cannot run there yet. The GitHub mirror has the job
 (`.github/workflows/ci.yml`, `cloud-acceptance`), but GitHub Actions is
-billing-blocked. Until a Woodpecker agent with the Docker socket exists,
+a mirror, not the gate. Until a Woodpecker agent with the Docker socket exists,
 the Cloud gate is a command the operator runs before a Cloud release, and
 the launch-readiness document says so instead of claiming a CI run that
 does not happen.

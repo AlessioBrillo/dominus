@@ -7,13 +7,30 @@
 [![TypeScript](https://img.shields.io/badge/typescript-6.x-3178C6)](tsconfig.json)
 [![Version](https://img.shields.io/badge/version-1.7.0-blue)](package.json)
 
-<!-- The gate is the Woodpecker pipeline (.woodpecker/ci.yml), run locally with `ci-local` (needs Docker) or on a Woodpecker server. GitHub Actions is a billing-blocked mirror, so its badges are not shown. -->
+<!-- The gate is the Woodpecker pipeline (.woodpecker/ci.yml), run locally with `ci-local` (needs Docker) or on a Woodpecker server. GitHub Actions runs as a public mirror of the same checks. -->
 
-DOMINUS is an **open-source renewal-discipline tool**. The recurring job is deciding which domains to keep and which to drop before the next renewal invoice; the acquisition score exists to inform that decision, not to compete with appraisal services. It combines a conservative **evidence-backed range** (with an explicit buy ceiling when comparable sales exist), **expired domain analysis** (age, backlinks, Wayback history) and a **renewal clock with keep/drop/reprice verdicts**, with a mandatory **trademark screening** before any buy recommendation. It sells a decision method, not a predicted price: every verdict says which signals were available, which were missing, and never prints a monetary figure without comparable evidence. It is **free software under AGPL v3**, free to fork, and needs **no paid API** in the community edition. The project charges no hosting fee; you pay for the infrastructure you run it on.
+## In one minute
+
+**Who it is for:** anyone who owns domain names they pay to renew every year — investors with a portfolio, small businesses with a drawer of "someday" names.
+
+**The problem:** a name that does not sell costs its renewal fee again next year, and the year after. Most owners renew by habit because deciding name by name is tedious.
+
+**What DOMINUS does:**
+
+1. **Reads your list** — paste or upload the export from GoDaddy, Namecheap, Cloudflare or any CSV with name, renewal date and cost.
+2. **Answers one question per name** — keep, drop or reprice — and shows the evidence behind it. When there is not enough evidence it says so instead of guessing a price.
+3. **Reminds you before the bill** — renewal alerts, a calendar feed and a periodic digest by email, each one easy to turn off.
+4. **Counts what you saved** — once you switch off auto-renew on a dropped name, the avoided renewal is recorded as real money saved.
+
+Before you buy a new name it also screens US and EU trademarks, and it never recommends a purchase it could not screen.
+
+**How to try it:** self-host it for free (instructions below), or try the keep/drop check on the front page of a hosted instance without an account.
+
+DOMINUS is an **open-source renewal-discipline tool**. The recurring job is deciding which domains to keep and which to drop before the next renewal invoice; the acquisition score exists to inform that decision, not to compete with appraisal services. It combines a conservative **evidence-backed range** (with an explicit buy ceiling when comparable sales exist), **expired domain analysis** (age, backlinks, Wayback history) and a **renewal clock with keep/drop/reprice verdicts**, with a mandatory **trademark screening** before any buy recommendation. It sells a decision method, not a predicted price: every verdict says which signals were available, which were missing, and never prints a monetary figure without comparable evidence. It is **free software under AGPL v3**, free to fork, and needs **no paid API** in the community edition. Self-hosting costs nothing but the machine you run it on; the optional hosted edition is described below.
 
 **DOMINUS Community** (AGPL v3) — self-hosted, the full scoring engine and pipeline, with unlimited use in your own deployment and no paid tier required.
 
-**DOMINUS Cloud** — the managed edition: multi-tenant workspaces, PostgreSQL, automated backups, team seats and SSO. It is **not on sale yet**: the hosted edition is a waitlist while the operator identity and the fiscal position are completed. That is the _paid_ gate; the _functional_ gate is a separate, free validation instance used to prove the renewal decision with real portfolios (ADR-0120). The self-hosted community edition is available now and has the same engine.
+**DOMINUS Cloud** — the managed edition: hosted workspaces, PostgreSQL, automated backups and team seats. It is **not on sale yet**: the hosted edition is a waitlist while the operator identity and the fiscal position are completed. That is the _paid_ gate; the _functional_ gate is a separate, free validation instance used to prove the renewal decision with real portfolios (ADR-0120). The self-hosted community edition is available now and has the same engine.
 
 ---
 
@@ -380,13 +397,13 @@ Every external dependency is behind a TypeScript interface. Swap any provider in
 
 | Interface           | Default                                                        | Swap to                                                     |
 | ------------------- | -------------------------------------------------------------- | ----------------------------------------------------------- |
-| `DnsProvider`       | Node DNS (std lib)                                             | Any DNS API                                                 |
-| `RdapProvider`      | rdap.org (free)                                                | Custom RDAP bootstrap                                       |
+| `DnsProvider`       | Unbound (DNSSEC-validated), Node DNS fallback                  | Any DNS API                                                 |
+| `RdapProvider`      | Registry RDAP via the IANA bootstrap (free)                    | Custom RDAP bootstrap                                       |
 | `TrademarkProvider` | USPTO + EUIPO (free)                                           | Commercial TM API                                           |
 | `KeywordProvider`   | Composite: local JSON → NameBio RetailStats (free, attributed) | Local JSON, NameBio retail sales, Google Ads (experimental) |
-| `CompsProvider`     | Local CSV file                                                 | NameBio API, Estibot                                        |
+| `CompsProvider`     | Local CSV file (none bundled for real use)                     | NameBio API (your key), a public sales-report CSV           |
 | `WhoisProvider`     | Port-43 (free)                                                 | WhoisXML API                                                |
-| `RegistrarProvider` | Manual (no-op)                                                 | Namecheap, GoDaddy, Cloudflare API                          |
+| `RegistrarProvider` | Manual (you buy at your registrar)                             | Cloudflare API                                              |
 
 See [Customization Guide](docs/customization/README.md) for step-by-step examples.
 
@@ -396,7 +413,7 @@ DOMINUS scales from a personal CLI tool to a containerized service managing thou
 
 | Scenario                    | Stack                            | Command                                                                                               |
 | --------------------------- | -------------------------------- | ----------------------------------------------------------------------------------------------------- |
-| **Personal** (1-50 domains) | CLI only                         | `curl -fsSL https://github.com/AlessioBrillo/dominus/releases/latest/download/install.sh              | sh && dominus run --sync --closeout-csv ./candidates.csv` |
+| **Personal** (1-50 domains) | CLI only                         | the one-line installer in [Quick Start](#quick-start), then `dominus portfolio import`                |
 | **Growing** (50-500)        | Docker (SQLite) + Unbound        | `docker compose -f docker-compose.yml -f docker-compose.unbound.yml up -d`                            |
 | **Large** (500+)            | Docker + PostgreSQL + Unbound    | `docker compose -f docker-compose.yml -f docker-compose.unbound.yml -f docker-compose.prod.yml up -d` |
 | **Enterprise** (5000+)      | Terraform (Hetzner) + PostgreSQL | see `deploy/terraform/`                                                                               |
@@ -490,7 +507,7 @@ list above is a subset of what the binary registers.
 - [Security Policy](SECURITY.md) — vulnerability reporting
 - [Roadmap](ROADMAP.md) — planned features and releases
 - [Upgrading to 1.1.0](docs/releases/upgrade-1.1.0.md) — breaking changes and removals
-- [Service level agreement](docs/operations/sla.md) — Enterprise support commitments
+- [Service level agreement](docs/operations/sla.md) — draft support commitments, not in force
 
 ## Project Status
 
@@ -513,8 +530,8 @@ DOMINUS v1.7.0 - The artifact tells the truth: `dominus doctor` reports its
 own version, database state, backup age and disk space on any installation,
 fresh or existing. The gate is the Woodpecker pipeline
 (`.woodpecker/ci.yml`), run locally with `ci-local` (needs Docker) or on a
-Woodpecker server; GitHub Actions is a billing-blocked mirror and its badges
-are not shown. The migration gate takes a cross-process lock and
+Woodpecker server; GitHub Actions runs the same checks as a public mirror on
+every pull request. The migration gate takes a cross-process lock and
 a pre-migration snapshot, `dominus doctor` inspects without mutating, and
 `selfhost:up` brings a stack from zero to healthy in one command.
 `npm run launch:check` judges a **community** deployment (the AGPL and

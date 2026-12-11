@@ -49,6 +49,7 @@ export interface LegalContent {
   securityContactAvailable: boolean;
   sourceCodeUrl: string;
   statusPageUrl?: string;
+  comparableSales?: boolean;
   identityPublished: boolean;
   identity: LegalIdentity;
   documents: LegalDocument[];

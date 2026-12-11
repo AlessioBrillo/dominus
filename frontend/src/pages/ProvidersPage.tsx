@@ -70,7 +70,7 @@ export function ProvidersPage() {
           description="No provider status information available."
         />
       ) : (
-        <div className="rounded-xl border border-border overflow-hidden">
+        <div className="rounded-xl border border-border overflow-x-auto">
           <table className="w-full">
             <thead>
               <tr className="bg-bg-muted">

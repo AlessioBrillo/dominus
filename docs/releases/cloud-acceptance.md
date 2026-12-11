@@ -36,18 +36,18 @@ git-ignored.
 
 Useful switches:
 
-| Variable                   | Effect                                              |
-| -------------------------- | --------------------------------------------------- |
-| `KEEP_ACCEPTANCE=1`        | leave the stack running after the run                |
-| `ACCEPTANCE_SKIP_BUILD=1`  | reuse the images already built                      |
-| `ACCEPTANCE_WITH_UI=0`     | skip the browser smokes (no Playwright needed)      |
-| `ACCEPTANCE_PORT`          | the host port the API is published on (default 3210) |
+| Variable                  | Effect                                               |
+| ------------------------- | ---------------------------------------------------- |
+| `KEEP_ACCEPTANCE=1`       | leave the stack running after the run                |
+| `ACCEPTANCE_SKIP_BUILD=1` | reuse the images already built                       |
+| `ACCEPTANCE_WITH_UI=0`    | skip the browser smokes (no Playwright needed)       |
+| `ACCEPTANCE_PORT`         | the host port the API is published on (default 3210) |
 
 Requirements: Docker, and the Playwright browser once per machine
 (`npm run e2e:install`).
 
 In the GitHub mirror the suite runs on every pull request (Linux) as its
-own job. GitHub Actions is billing-blocked, so the **authoritative** gate
+own job. GitHub Actions is a mirror, not the gate, so the **authoritative** gate
 is the Woodpecker pipeline, and the suite is **not** part of it: the
 pipeline steps run in containers without the Docker CLI, so a step that
 starts the stack cannot run there yet. The command that gates a Cloud
@@ -66,14 +66,14 @@ instead of claiming a CI run that does not happen.
 
 `docker-compose.acceptance.yml`, plus the Unbound overlay:
 
-| Service    | What it is                                                       |
-| ---------- | ---------------------------------------------------------------- |
-| `postgres` | PostgreSQL 16 with the production init script (the app role)     |
-| `redis`    | the queue's coordination store                                    |
-| `api`      | the API, connected as the **app role**, with the Cloud env       |
-| `worker`   | the job worker                                                    |
-| `scheduler`| the cron scheduler                                                |
-| `unbound`  | the validating resolver (ADR-0075 made it mandatory)             |
+| Service     | What it is                                                   |
+| ----------- | ------------------------------------------------------------ |
+| `postgres`  | PostgreSQL 16 with the production init script (the app role) |
+| `redis`     | the queue's coordination store                               |
+| `api`       | the API, connected as the **app role**, with the Cloud env   |
+| `worker`    | the job worker                                               |
+| `scheduler` | the cron scheduler                                           |
+| `unbound`   | the validating resolver (ADR-0075 made it mandatory)         |
 
 The split that matters: the **migrations are applied by the owner
 role** and the **application connects as the non-superuser app role**.
@@ -86,33 +86,33 @@ deployment has.
 
 29 assertions:
 
-| Assertion                                                        | What it protects                                        |
-| ---------------------------------------------------------------- | ------------------------------------------------------- |
-| the API is healthy                                                | the stack boots at all                                  |
-| an operator can mint the first API key (no admin deadlock)       | the bootstrap of a Cloud deployment                     |
-| the second tenant gets its own key                               | the second tenant                                       |
-| a key authenticates through `/auth/login`, an invalid one does not | the identity path the SPA uses                          |
-| each tenant lists only its own rows                               | tenant isolation at the API level                       |
-| a write against another tenant's row is a 404                     | tenant isolation at the API level                       |
-| the app role is neither a superuser nor `BYPASSRLS`              | the isolation model itself (ADR-0038)                   |
-| the app role sees no row without a tenant context                | the RLS policy                                          |
-| the app role sees exactly its own tenant's rows                  | the RLS policy                                          |
-| the owner sees every row                                          | the rows really exist (the isolation is not a filter)   |
-| the RLS policies are enabled *and* forced                        | the tables are protected from their own owner           |
-| a signed Stripe webhook grants the plan                           | the entitlement path                                    |
-| the replayed event changes nothing                                | the webhook idempotency                                 |
-| a tampered signature is refused                                    | the webhook authentication                              |
-| the usage surface reports the tenant plan                        | the meter reads the right subscription                  |
-| the metrics endpoint refuses an anonymous caller                  | the scrape token (cloud mode requires it)               |
-| the metrics endpoint accepts the scrape token                     | the scrape token                                        |
-| the legal surface is served                                        | the public legal pages (ADR-0090)                       |
-| a tenant can be created for the erasure test                      | the third tenant                                        |
-| the export contains the tenant's data                              | GDPR art. 15                                            |
-| the erasure removes it and touches nothing else                   | GDPR art. 17                                            |
-| the erasure needs a matching confirmation                          | a deletion is never an accident                         |
-| the scheduler enqueues a job the worker consumes                  | the scheduler → queue → worker path                     |
-| the worker and the scheduler are alive                            | the two long-running processes really run               |
-| the SPA works against the tenant-scoped data                      | the browser side of the isolation and of the plan       |
+| Assertion                                                          | What it protects                                      |
+| ------------------------------------------------------------------ | ----------------------------------------------------- |
+| the API is healthy                                                 | the stack boots at all                                |
+| an operator can mint the first API key (no admin deadlock)         | the bootstrap of a Cloud deployment                   |
+| the second tenant gets its own key                                 | the second tenant                                     |
+| a key authenticates through `/auth/login`, an invalid one does not | the identity path the SPA uses                        |
+| each tenant lists only its own rows                                | tenant isolation at the API level                     |
+| a write against another tenant's row is a 404                      | tenant isolation at the API level                     |
+| the app role is neither a superuser nor `BYPASSRLS`                | the isolation model itself (ADR-0038)                 |
+| the app role sees no row without a tenant context                  | the RLS policy                                        |
+| the app role sees exactly its own tenant's rows                    | the RLS policy                                        |
+| the owner sees every row                                           | the rows really exist (the isolation is not a filter) |
+| the RLS policies are enabled _and_ forced                          | the tables are protected from their own owner         |
+| a signed Stripe webhook grants the plan                            | the entitlement path                                  |
+| the replayed event changes nothing                                 | the webhook idempotency                               |
+| a tampered signature is refused                                    | the webhook authentication                            |
+| the usage surface reports the tenant plan                          | the meter reads the right subscription                |
+| the metrics endpoint refuses an anonymous caller                   | the scrape token (cloud mode requires it)             |
+| the metrics endpoint accepts the scrape token                      | the scrape token                                      |
+| the legal surface is served                                        | the public legal pages (ADR-0090)                     |
+| a tenant can be created for the erasure test                       | the third tenant                                      |
+| the export contains the tenant's data                              | GDPR art. 15                                          |
+| the erasure removes it and touches nothing else                    | GDPR art. 17                                          |
+| the erasure needs a matching confirmation                          | a deletion is never an accident                       |
+| the scheduler enqueues a job the worker consumes                   | the scheduler → queue → worker path                   |
+| the worker and the scheduler are alive                             | the two long-running processes really run             |
+| the SPA works against the tenant-scoped data                       | the browser side of the isolation and of the plan     |
 
 ### What it found
 
@@ -121,13 +121,13 @@ five defects that would have reached the first paid deployment. They are
 listed here because a suite that has never failed is a suite nobody
 trusts:
 
-| Defect | Why it mattered |
-|---|---|
+| Defect                                                                                                                                     | Why it mattered                                                                                                                                                                                              |
+| ------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | the CLI died in PostgreSQL mode: the backtest and the maintenance commands called `process.exit(1)` while the command line was being built | every command was dead in the Cloud, including `dominus keys create` — the documented way to mint the first API key of a fresh deployment (`src/cli/commands/backtest-command.ts`, `maintenance-command.ts`) |
-| the worker and the scheduler images set `PORT=0`, which the shared configuration rejects | both containers crash-looped at boot in every deployment that did not override the variable; the API kept serving, so the stack looked healthy (`Dockerfile`) |
-| `dominus keys create` read the row it had written back for the *ambient* tenant, not the tenant it was written for | the bootstrap of a Cloud deployment writes outside any tenant scope on purpose: the read-back found nothing and the command crashed (`src/db/repositories/api-key-repository.ts`) |
-| `dominus scheduler run <job>` answered "Unknown job" | the job definitions were created only by the scheduler's `start()`, which only the long-running scheduler process calls: the manual run was useless (`src/scheduler/scheduler-service.ts`) |
-| the CLI never released the connection pool and the Redis client | in PostgreSQL mode every command printed its output and then hung — the operator's `dominus keys create` returned the key and never returned to the shell (`src/cli.ts`) |
+| the worker and the scheduler images set `PORT=0`, which the shared configuration rejects                                                   | both containers crash-looped at boot in every deployment that did not override the variable; the API kept serving, so the stack looked healthy (`Dockerfile`)                                                |
+| `dominus keys create` read the row it had written back for the _ambient_ tenant, not the tenant it was written for                         | the bootstrap of a Cloud deployment writes outside any tenant scope on purpose: the read-back found nothing and the command crashed (`src/db/repositories/api-key-repository.ts`)                            |
+| `dominus scheduler run <job>` answered "Unknown job"                                                                                       | the job definitions were created only by the scheduler's `start()`, which only the long-running scheduler process calls: the manual run was useless (`src/scheduler/scheduler-service.ts`)                   |
+| the CLI never released the connection pool and the Redis client                                                                            | in PostgreSQL mode every command printed its output and then hung — the operator's `dominus keys create` returned the key and never returned to the shell (`src/cli.ts`)                                     |
 
 Each of them is now covered by a regression test, and the worker and the
 scheduler liveness is asserted by the docker smoke as well: a
@@ -138,14 +138,14 @@ crash-looping container is a failed stack, not a detail of one service.
 These are the boundaries, and each one is the work list of the phase
 that follows. They are not disclaimers.
 
-| Gap                                    | Why it is out of scope                                    | Where it is covered                                   |
-| -------------------------------------- | ---------------------------------------------------------- | ----------------------------------------------------- |
-| the real DNS/RDAP/trademark providers  | a live lookup changes over time and is rate-limited        | the provider test suites; **one real run in staging** |
-| the interactive SSO login and the CSRF guard | the stack runs `AUTH_PROVIDER=db`, which has no IdP     | **a manual smoke with a real identity provider**      |
-| the Stripe tax engine and SCA           | test-mode events carry no tax calculation                 | the test-mode matrix in [billing-tax-verification.md](billing-tax-verification.md) |
-| the point-in-time recovery              | a drill needs a real base backup and a WAL archive        | **the staging restore drill** (ADR-0054)              |
-| the TLS terminator, the monitoring stack, the backups | that is the infrastructure, not the application | the Terraform apply and the external probe            |
-| the production compose overlay          | the acceptance stack is the *data* topology, not the deployment | the docker gate and the applied plan          |
+| Gap                                                   | Why it is out of scope                                          | Where it is covered                                                                |
+| ----------------------------------------------------- | --------------------------------------------------------------- | ---------------------------------------------------------------------------------- |
+| the real DNS/RDAP/trademark providers                 | a live lookup changes over time and is rate-limited             | the provider test suites; **one real run in staging**                              |
+| the interactive SSO login and the CSRF guard          | the stack runs `AUTH_PROVIDER=db`, which has no IdP             | **a manual smoke with a real identity provider**                                   |
+| the Stripe tax engine and SCA                         | test-mode events carry no tax calculation                       | the test-mode matrix in [billing-tax-verification.md](billing-tax-verification.md) |
+| the point-in-time recovery                            | a drill needs a real base backup and a WAL archive              | **the staging restore drill** (ADR-0054)                                           |
+| the TLS terminator, the monitoring stack, the backups | that is the infrastructure, not the application                 | the Terraform apply and the external probe                                         |
+| the production compose overlay                        | the acceptance stack is the _data_ topology, not the deployment | the docker gate and the applied plan                                               |
 
 ---
 

@@ -164,57 +164,59 @@ export function AutomationPage() {
               description="Steps appear here once a domain goes through the post-acquisition pipeline."
             />
           ) : (
-            <table className="w-full text-sm">
-              <thead>
-                <tr className="text-left text-text-muted">
-                  <th className="py-2 font-medium">Domain</th>
-                  <th className="py-2 font-medium">Step</th>
-                  <th className="py-2 font-medium">Status</th>
-                  <th className="py-2 font-medium">Attempts</th>
-                  <th className="py-2 font-medium">Updated</th>
-                  <th className="py-2 font-medium">Actions</th>
-                </tr>
-              </thead>
-              <tbody>
-                {steps.map((step) => (
-                  <tr key={step.id} className="border-t border-border">
-                    <td className="py-2 text-text-primary">{step.domain}</td>
-                    <td className="py-2 text-text-secondary">{step.step}</td>
-                    <td className="py-2">
-                      <StatusBadge status={stepStatusBadge[step.status] ?? step.status} />
-                    </td>
-                    <td className="py-2 text-text-secondary">{step.attempts}</td>
-                    <td className="py-2 text-text-muted">
-                      {new Date(step.updatedAt).toLocaleString()}
-                    </td>
-                    <td className="py-2">
-                      <div className="flex gap-2">
-                        <Button
-                          variant="outline"
-                          size="sm"
-                          onClick={() => runPipeline.mutate(step.domain)}
-                          disabled={runPipeline.isPending}
-                          aria-label={`Run pipeline for ${step.domain}`}
-                        >
-                          <Play className="h-3.5 w-3.5 mr-1" />
-                          Run
-                        </Button>
-                        <Button
-                          variant="outline"
-                          size="sm"
-                          onClick={() => resetPipeline.mutate(step.domain)}
-                          disabled={resetPipeline.isPending}
-                          aria-label={`Reset pipeline for ${step.domain}`}
-                        >
-                          <RotateCcw className="h-3.5 w-3.5 mr-1" />
-                          Reset
-                        </Button>
-                      </div>
-                    </td>
+            <div className="overflow-x-auto">
+              <table className="w-full text-sm">
+                <thead>
+                  <tr className="text-left text-text-muted">
+                    <th className="py-2 font-medium">Domain</th>
+                    <th className="py-2 font-medium">Step</th>
+                    <th className="py-2 font-medium">Status</th>
+                    <th className="py-2 font-medium">Attempts</th>
+                    <th className="py-2 font-medium">Updated</th>
+                    <th className="py-2 font-medium">Actions</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
+                </thead>
+                <tbody>
+                  {steps.map((step) => (
+                    <tr key={step.id} className="border-t border-border">
+                      <td className="py-2 text-text-primary">{step.domain}</td>
+                      <td className="py-2 text-text-secondary">{step.step}</td>
+                      <td className="py-2">
+                        <StatusBadge status={stepStatusBadge[step.status] ?? step.status} />
+                      </td>
+                      <td className="py-2 text-text-secondary">{step.attempts}</td>
+                      <td className="py-2 text-text-muted">
+                        {new Date(step.updatedAt).toLocaleString()}
+                      </td>
+                      <td className="py-2">
+                        <div className="flex gap-2">
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            onClick={() => runPipeline.mutate(step.domain)}
+                            disabled={runPipeline.isPending}
+                            aria-label={`Run pipeline for ${step.domain}`}
+                          >
+                            <Play className="h-3.5 w-3.5 mr-1" />
+                            Run
+                          </Button>
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            onClick={() => resetPipeline.mutate(step.domain)}
+                            disabled={resetPipeline.isPending}
+                            aria-label={`Reset pipeline for ${step.domain}`}
+                          >
+                            <RotateCcw className="h-3.5 w-3.5 mr-1" />
+                            Reset
+                          </Button>
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           )}
         </CardContent>
       </Card>

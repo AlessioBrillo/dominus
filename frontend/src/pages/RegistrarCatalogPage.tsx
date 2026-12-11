@@ -57,24 +57,26 @@ export function RegistrarCatalogPage() {
           {registrars.length === 0 ? (
             <EmptyState title="No registrar data" />
           ) : (
-            <table className="w-full text-sm">
-              <thead>
-                <tr className="text-left text-text-muted">
-                  <th className="py-2 font-medium">Registrar</th>
-                  <th className="py-2 font-medium">TLDs</th>
-                  <th className="py-2 font-medium">Note</th>
-                </tr>
-              </thead>
-              <tbody>
-                {registrars.map((r) => (
-                  <tr key={r.name} className="border-t border-border">
-                    <td className="py-2 text-text-primary">{r.name}</td>
-                    <td className="py-2 text-text-secondary">{r.tlds.join(', ')}</td>
-                    <td className="py-2 text-text-muted text-xs">{r.note}</td>
+            <div className="overflow-x-auto">
+              <table className="w-full text-sm">
+                <thead>
+                  <tr className="text-left text-text-muted">
+                    <th className="py-2 font-medium">Registrar</th>
+                    <th className="py-2 font-medium">TLDs</th>
+                    <th className="py-2 font-medium">Note</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
+                </thead>
+                <tbody>
+                  {registrars.map((r) => (
+                    <tr key={r.name} className="border-t border-border">
+                      <td className="py-2 text-text-primary">{r.name}</td>
+                      <td className="py-2 text-text-secondary">{r.tlds.join(', ')}</td>
+                      <td className="py-2 text-text-muted text-xs">{r.note}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           )}
         </CardContent>
       </Card>
@@ -109,33 +111,35 @@ export function RegistrarCatalogPage() {
           {matrixLoading ? (
             <Skeleton className="h-32 w-full rounded-lg" />
           ) : matrix ? (
-            <table className="w-full text-sm">
-              <thead>
-                <tr className="text-left text-text-muted">
-                  <th className="py-2 font-medium">Registrar</th>
-                  <th className="py-2 font-medium">Register</th>
-                  <th className="py-2 font-medium">Renew / yr</th>
-                  <th className="py-2 font-medium">Transfer</th>
-                </tr>
-              </thead>
-              <tbody>
-                {matrix.prices.map((p) => (
-                  <tr key={p.registrar} className="border-t border-border">
-                    <td className="py-2 text-text-primary">{p.registrar}</td>
-                    <td className="py-2 text-text-secondary">{eur(p.register)}</td>
-                    <td className="py-2 text-text-secondary">{eur(p.renew)}</td>
-                    <td className="py-2 text-text-secondary">{eur(p.transfer)}</td>
+            <div className="overflow-x-auto">
+              <table className="w-full text-sm">
+                <thead>
+                  <tr className="text-left text-text-muted">
+                    <th className="py-2 font-medium">Registrar</th>
+                    <th className="py-2 font-medium">Register</th>
+                    <th className="py-2 font-medium">Renew / yr</th>
+                    <th className="py-2 font-medium">Transfer</th>
                   </tr>
-                ))}
-                <tr className="border-t border-border font-semibold bg-bg-hover">
-                  <td className="py-2">Cheapest</td>
-                  <td className="py-2">{eur(matrix.cheapestPrice)}</td>
-                  <td className="py-2" colSpan={2}>
-                    {matrix.cheapestRegistrar}
-                  </td>
-                </tr>
-              </tbody>
-            </table>
+                </thead>
+                <tbody>
+                  {matrix.prices.map((p) => (
+                    <tr key={p.registrar} className="border-t border-border">
+                      <td className="py-2 text-text-primary">{p.registrar}</td>
+                      <td className="py-2 text-text-secondary">{eur(p.register)}</td>
+                      <td className="py-2 text-text-secondary">{eur(p.renew)}</td>
+                      <td className="py-2 text-text-secondary">{eur(p.transfer)}</td>
+                    </tr>
+                  ))}
+                  <tr className="border-t border-border font-semibold bg-bg-hover">
+                    <td className="py-2">Cheapest</td>
+                    <td className="py-2">{eur(matrix.cheapestPrice)}</td>
+                    <td className="py-2" colSpan={2}>
+                      {matrix.cheapestRegistrar}
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
           ) : (
             <EmptyState title="Select a TLD to see its price matrix" />
           )}
@@ -196,24 +200,26 @@ export function RegistrarCatalogPage() {
                 {tcoResult.domain} — {tcoResult.holdingYears} years at {tcoResult.registrar}
               </div>
               <div className="text-2xl font-semibold">Total: {eur(tcoResult.totalCostEur)}</div>
-              <table className="w-full text-sm mt-4">
-                <thead>
-                  <tr className="text-left text-text-muted">
-                    <th className="py-2">Year</th>
-                    <th className="py-2">Cost</th>
-                    <th className="py-2">Label</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {tcoResult.breakdown.map((b) => (
-                    <tr key={b.year} className="border-t border-border">
-                      <td className="py-2">{b.year}</td>
-                      <td className="py-2">{eur(b.costEur)}</td>
-                      <td className="py-2 text-text-muted text-xs">{b.label}</td>
+              <div className="overflow-x-auto">
+                <table className="w-full text-sm mt-4">
+                  <thead>
+                    <tr className="text-left text-text-muted">
+                      <th className="py-2">Year</th>
+                      <th className="py-2">Cost</th>
+                      <th className="py-2">Label</th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
+                  </thead>
+                  <tbody>
+                    {tcoResult.breakdown.map((b) => (
+                      <tr key={b.year} className="border-t border-border">
+                        <td className="py-2">{b.year}</td>
+                        <td className="py-2">{eur(b.costEur)}</td>
+                        <td className="py-2 text-text-muted text-xs">{b.label}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
             </div>
           ) : (
             <EmptyState title="Enter a domain and click Compute TCO" />
