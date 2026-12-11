@@ -108,6 +108,13 @@ function makeScoreRow(overrides: Record<string, unknown> = {}): Record<string, u
     weighted_score: 0.55,
     recommended: 1,
     signal_scores: '{}',
+    value_range: JSON.stringify({
+      basis: 'comps',
+      compsCount: 5,
+      lowEur: 300,
+      likelyEur: 500,
+      highEur: 800,
+    }),
     scored_at: '2025-01-01T00:04:00Z',
     ...overrides,
   };
@@ -135,6 +142,15 @@ describe('AcquisitionFunnelService', () => {
   });
 
   describe('generateFunnel', () => {
+    it('allocates nothing to a candidate without a comparable-sales range', async () => {
+      runsRepo.findById.mockResolvedValue(makeRun());
+      candidateRepo.findByRunId.mockResolvedValue([makeCandidate()]);
+      scoringRepo.findByRunId.mockResolvedValue(makeScoreRow({ value_range: null }));
+      const result = await svc.generateFunnel('run-abc-123');
+      expect(result.entries).toEqual([]);
+      expect(result.breakdown.budgetUsedEur).toBe(0);
+    });
+
     it('throws when run is not found', async () => {
       runsRepo.findById.mockResolvedValue(null);
       await expect(svc.generateFunnel('nonexistent')).rejects.toThrow(

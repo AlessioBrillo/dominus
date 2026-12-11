@@ -48,7 +48,7 @@ export function renderForSalePage(sitePage: DomainSite, siteUrl?: string): strin
 
   const contactHtml = sitePage.contact
     ? `<p><a class="cta" href="mailto:${escapeHtml(encodeURIComponent(sitePage.contact))}?subject=${encodeURIComponent(`Offer for ${sitePage.domain}`)}">Make an offer</a></p>` +
-      '<p class="disclaimer">Your name, email address and message are used only to answer this offer and are kept for 12 months. The seller receives them. See the <a href="/privacy">Privacy Notice</a>.</p>'
+      '<p class="disclaimer">This opens your email program: your message goes directly to the seller. DOMINUS does not receive a copy unless its operator is also the seller. See the <a href="/privacy">Privacy Notice</a>.</p>'
     : `<p><a href="${escapeHtml(origin)}/public/domain/${escapeHtml(sitePage.domain)}">View the automated estimate for ${escapeHtml(sitePage.domain)}</a></p>`;
 
   const bodyContent = [

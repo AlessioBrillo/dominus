@@ -61,6 +61,9 @@ export function buildValueRange(prices: number[]): ValueRange {
   };
 }
 
+/** A weighted score (0–1 scale) at or above this reads as favourable on public pages. */
+export const FAVOURABLE_WEIGHTED_SCORE = 0.5;
+
 /** The shared gate: money is only decidable from a comps-backed range. */
 export function hasValueRangeEvidence(range: ValueRange | undefined): boolean {
   return range?.basis === 'comps' && range.compsCount >= 3;

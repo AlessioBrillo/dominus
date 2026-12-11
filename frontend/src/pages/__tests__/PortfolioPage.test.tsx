@@ -33,7 +33,7 @@ const mockPortfolio = [
     acquisitionCost: 10,
     renewalCost: 12,
     registrar: 'manual',
-    currentScore: 0.85,
+    currentScore: 85,
     suggestedListPrice: 2000,
     verdict: 'keep',
   },
@@ -46,7 +46,7 @@ const mockPortfolio = [
     acquisitionCost: 8,
     renewalCost: 10,
     registrar: 'manual',
-    currentScore: 0.2,
+    currentScore: 20,
     suggestedListPrice: 100,
     verdict: 'drop',
   },
@@ -77,6 +77,9 @@ describe('PortfolioPage', () => {
 
     expect(table.getByText('keep-domain.com')).toBeInTheDocument();
     expect(table.getByText('drop-domain.net')).toBeInTheDocument();
+    // The stored score is already on a 0-100 scale: it must not be multiplied again.
+    expect(table.getByText('85')).toBeInTheDocument();
+    expect(table.queryByText('8500')).not.toBeInTheDocument();
     expect(table.getByText('keep')).toBeInTheDocument();
     expect(table.getByText('drop')).toBeInTheDocument();
   });

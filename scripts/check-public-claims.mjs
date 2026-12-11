@@ -137,6 +137,17 @@ const FORBIDDEN_PATTERNS = [
     files: [ACCESSIBILITY_PAGE],
     message: 'do not promise a response time the deployment cannot guarantee',
   },
+  {
+    pattern: /weightedScore\s*>=\s*50\b/,
+    files: [DOMAIN_PAGE, SCORE_PAGE, COMPARE_PAGE],
+    message:
+      'weightedScore is on a 0-1 scale: use FAVOURABLE_WEIGHTED_SCORE (decision-contract.ts)',
+  },
+  {
+    pattern: /produces valuations|kept for 12 months\. The seller receives them/i,
+    files: [LEGAL_CONTENT, FOR_SALE_PAGE],
+    message: 'DOMINUS is not an appraisal, and a mailto: offer is not collected by DOMINUS',
+  },
 ];
 
 const failures = [];

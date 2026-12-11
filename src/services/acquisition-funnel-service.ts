@@ -5,6 +5,8 @@ import type { CandidateRepository } from '../db/repositories/candidate-repositor
 import type { ScoringRepository } from '../db/repositories/scoring-repository.js';
 import type { PipelineRunsRepository } from '../db/repositories/pipeline-runs-repository.js';
 import { getLogger } from '../logger.js';
+import { hasValueRangeEvidence } from '../scoring/decision-contract.js';
+import type { ValueRange } from '../types/score.js';
 
 const DEFAULT_KELLY_FRACTION = 0.5;
 const DEFAULT_MAX_CONCENTRATION_PCT = 0.3;
@@ -88,6 +90,11 @@ export class AcquisitionFunnelService {
 
       const scoreRow = await this.#scoringRepo.findByRunId(runId, dbId);
       if (!scoreRow) continue;
+      // No comparable-sales range, no money: the buy max is a heuristic, not a budget line.
+      const range = scoreRow.value_range
+        ? (JSON.parse(scoreRow.value_range) as ValueRange)
+        : undefined;
+      if (!hasValueRangeEvidence(range)) continue;
 
       scored.push({
         candidate,

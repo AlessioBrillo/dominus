@@ -6,6 +6,7 @@ import type { JsonLdScoreData } from './jsonld.js';
 import {
   formatValueRangeEvidence,
   hasValueRangeEvidence,
+  FAVOURABLE_WEIGHTED_SCORE,
 } from '../../scoring/decision-contract.js';
 import type { ValueRange } from '../../types/score.js';
 
@@ -153,7 +154,7 @@ export function renderScorePage(data: ScoreData, siteUrl: string): string {
         ]
       : []),
     `<div class="stat"><div class="stat-label">Confidence</div><div class="stat-value">${(score.confidence * 100).toFixed(0)}%</div></div>`,
-    `<div class="stat"><div class="stat-label">Weighted Score</div><div class="stat-value ${score.weightedScore >= 50 ? 'positive' : 'negative'}">${score.weightedScore.toFixed(2)}</div></div>`,
+    `<div class="stat"><div class="stat-label">Weighted Score</div><div class="stat-value ${score.weightedScore >= FAVOURABLE_WEIGHTED_SCORE ? 'positive' : 'negative'}">${score.weightedScore.toFixed(2)}</div></div>`,
     `<div class="stat"><div class="stat-label">Verdict</div><div class="stat-value ${verdict === 'Recommended' ? 'positive' : 'negative'}">${verdict}</div></div>`,
     '</div>',
     trademark

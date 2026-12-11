@@ -115,6 +115,9 @@ const PER_DOMAIN_RATE_LIMIT_MAX = 5;
 const POST_RATE_LIMIT_WINDOW_MS = 60_000;
 const POST_RATE_LIMIT_MAX = 10;
 const POST_BODY_MAX_BYTES = 1000;
+// A renewal check scores up to 10 rows, so it gets its own, smaller budget:
+// 3 checks (30 scorings) per minute per IP, against 10 single scores on /scores.
+const RENEWAL_CHECK_RATE_LIMIT_MAX = 3;
 
 const SITEMAP_CACHE_TTL_MS = 60 * 60 * 1000;
 const SITEMAP_CACHE_MAX_ORIGINS = 32;
@@ -362,6 +365,24 @@ export function createPublicRouter(
       ? new RedisRateLimitStore(redisClient, postWindowMs, 'rl:post')
       : undefined;
 
+  const renewalCheckStore: Store | undefined =
+    redisClient?.isConnected === true
+      ? new RedisRateLimitStore(redisClient, postWindowMs, 'rl:renewal-check')
+      : undefined;
+  const renewalCheckRateLimiter = rateLimit({
+    windowMs: postWindowMs,
+    max: Math.min(postMax, RENEWAL_CHECK_RATE_LIMIT_MAX),
+    standardHeaders: true,
+    legacyHeaders: false,
+    ...(renewalCheckStore === undefined ? {} : { store: renewalCheckStore }),
+    message: {
+      error: {
+        code: 'RATE_LIMITED',
+        message: 'Too many renewal checks from your IP. Please wait a minute and try again.',
+      },
+    },
+  });
+
   const publicRateLimiter = rateLimit({
     windowMs: publicWindowMs,
     max: publicMax,
@@ -382,7 +403,7 @@ export function createPublicRouter(
     message: {
       error: {
         code: 'RATE_LIMITED',
-        message: 'Too many score requests for your IP. Please wait before creating more.',
+        message: 'Too many requests from your IP. Please wait a minute and try again.',
       },
     },
   });
@@ -659,7 +680,7 @@ export function createPublicRouter(
   // Anonymous keep/drop on a pasted list. Nothing is stored.
   router.post(
     '/renewal-check',
-    postRateLimiter,
+    renewalCheckRateLimiter,
     async (req: Request, res: Response, next: NextFunction): Promise<void> => {
       try {
         const parsed = renewalCheckSchema.safeParse(req.body);

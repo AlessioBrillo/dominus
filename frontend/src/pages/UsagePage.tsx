@@ -103,7 +103,12 @@ export function UsagePage() {
                   {formatUsage(usage.currentUsage, usage.limitValue)}
                 </div>
                 <div className="text-xs text-text-muted mt-1">
-                  {usage.isOverLimit ? 'Over plan limit' : `${usage.plan} plan limit`}
+                  {/* isOverLimit is true at the limit too: "full" is not "over". */}
+                  {!usage.isOverLimit
+                    ? `${usage.plan} plan limit`
+                    : usage.limitValue !== null && usage.currentUsage > usage.limitValue
+                      ? 'Over plan limit'
+                      : 'Plan limit reached'}
                 </div>
               </CardContent>
             </Card>

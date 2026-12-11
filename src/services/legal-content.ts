@@ -229,7 +229,7 @@ function legalNotice(
       heading: paidService ? '2. Nature of the service' : '2. Status of the hosted service',
       paragraphs: paidService
         ? [
-            'DOMINUS is a decision-support tool for domain investors. It produces valuations, buy ceilings, list prices and renewal verdicts from public data and from the data you provide. It is not an investment service, it does not manage money, and it does not buy or sell domains on your behalf unless you explicitly configure the automation pipeline with your own provider accounts.',
+            'DOMINUS is a decision-support tool for domain investors. It produces comparable-sales ranges (only when comparable sales back them), buy ceilings, list prices and renewal verdicts from public data and from the data you provide. It is not an investment service, it does not manage money, and it does not buy or sell domains on your behalf unless you explicitly configure the automation pipeline with your own provider accounts.',
             'The estimates are heuristic. They are deliberately conservative and they can be wrong; the trademark gate reduces but does not eliminate legal risk. Verify before you act.',
           ]
         : [
@@ -270,7 +270,7 @@ function legalNotice(
         'The DOMINUS source code is licensed under the GNU Affero General Public License v3. Section 13 of that licence applies to this service: the complete corresponding source of the version you are using is available at ' +
           sourceCodeUrl +
           ', and you may obtain it from that address. Commercial licences are available for organisations that need proprietary embedding.',
-        'Valuations use public sources: RDAP registry responses, the USPTO and EUIPO trademark databases, archived web data from the Internet Archive, domain-sale comparables from NameBio when the operator has configured them, and keyword suggestions from Google Suggest or a keyword file the operator provides. Each source remains the property of its owner and is governed by its own terms. The operator does not republish the source data, only the estimates computed from it; the sources, their terms and their attribution are described on the data-sources page.',
+        'Scores and verdicts use public sources: RDAP registry responses, the USPTO and EUIPO trademark databases, archived web data from the Internet Archive, domain-sale comparables from NameBio when the operator has configured them, and keyword suggestions from Google Suggest or a keyword file the operator provides. Each source remains the property of its owner and is governed by its own terms. The operator does not republish the source data, only the estimates computed from it; the sources, their terms and their attribution are described on the data-sources page.',
       ],
     });
     sections.push({
@@ -348,7 +348,7 @@ function termsOfService(
     sections.push({
       heading: '3. No investment advice',
       paragraphs: [
-        'DOMINUS produces estimates, not advice and not an appraisal. Valuations, buy ceilings, list prices, keep/drop verdicts and carry-cost verdicts are heuristic outputs computed from public data and from the data you provide. They can be wrong, and they are not a substitute for your own analysis. You are solely responsible for your investment decisions and for any loss resulting from them.',
+        'DOMINUS produces estimates, not advice and not an appraisal. Comparable-sales ranges, buy ceilings, list prices, keep/drop verdicts and carry-cost verdicts are heuristic outputs computed from public data and from the data you provide. They can be wrong, and they are not a substitute for your own analysis. You are solely responsible for your investment decisions and for any loss resulting from them.',
         'The scoring engine is deliberately conservative: when the data is missing or a provider cannot be verified, the engine lowers the estimate or refuses to answer rather than guessing.',
       ],
     });
@@ -444,7 +444,7 @@ function termsOfService(
     sections.push({
       heading: '5. No investment advice',
       paragraphs: [
-        'DOMINUS produces estimates, not advice and not an appraisal. Valuations, buy ceilings, list prices, keep/drop verdicts and carry-cost verdicts are heuristic outputs computed from public data and from the data you provide. They can be wrong, and they are not a substitute for your own analysis. You are solely responsible for your investment decisions and for any loss resulting from them.',
+        'DOMINUS produces estimates, not advice and not an appraisal. Comparable-sales ranges, buy ceilings, list prices, keep/drop verdicts and carry-cost verdicts are heuristic outputs computed from public data and from the data you provide. They can be wrong, and they are not a substitute for your own analysis. You are solely responsible for your investment decisions and for any loss resulting from them.',
         'The scoring engine is deliberately conservative: when the data is missing or a provider cannot be verified, the engine lowers the estimate or refuses to answer rather than guessing.',
       ],
     });
@@ -585,7 +585,7 @@ function termsOfService(
   sections.push({
     heading: '4. No investment advice',
     paragraphs: [
-      'DOMINUS produces estimates, not advice and not an appraisal. Valuations, buy ceilings, list prices and keep/drop verdicts are heuristic outputs computed from public data and from the data you provide. They can be wrong. You are solely responsible for your investment decisions.',
+      'DOMINUS produces estimates, not advice and not an appraisal. Comparable-sales ranges, buy ceilings, list prices and keep/drop verdicts are heuristic outputs computed from public data and from the data you provide. They can be wrong. You are solely responsible for your investment decisions.',
     ],
   });
   sections.push({
@@ -747,7 +747,7 @@ function privacyPolicy(
     sections.push({
       heading: '7. Automated decisions',
       paragraphs: [
-        'The scoring engine evaluates domains automatically and produces valuations and verdicts. Those outputs have no legal effect and are not decisions about you: they are estimates you read and act on yourself. No decision producing legal or similarly significant effects is taken by automated means.',
+        'The scoring engine evaluates domains automatically and produces scores and verdicts. Those outputs have no legal effect and are not decisions about you: they are estimates you read and act on yourself. No decision producing legal or similarly significant effects is taken by automated means.',
       ],
     });
     sections.push({

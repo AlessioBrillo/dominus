@@ -515,7 +515,11 @@ export function OnboardingPage() {
                     >
                       <span className="text-text-primary">{sample.domain}</span>
                       <span className="font-mono text-xs text-accent">
-                        {euro(sample.score.expectedValue)} estimate
+                        {hasComparableSales(sample.score) ? (
+                          `${euro(sample.score.expectedValue)} estimate`
+                        ) : (
+                          <span className="text-text-muted">not calculable (no comps)</span>
+                        )}
                       </span>
                     </div>
                   ))}

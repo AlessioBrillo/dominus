@@ -1041,6 +1041,24 @@ describe('Public Router — /public', () => {
   });
 
   describe('Rate Limiting', () => {
+    it('gives the 10-row renewal check a smaller budget than a single score', async () => {
+      const app = express();
+      app.use(express.json());
+      app.use('/public', createPublicRouter(anonScoring));
+      app.use(errorHandler);
+      const body = { rows: [{ domain: 'example.com', renewalCost: 12 }] };
+
+      for (let i = 0; i < 3; i++) {
+        const ok = await request(app).post('/public/renewal-check').send(body);
+        expect(ok.status).toBe(200);
+      }
+      const limited = await request(app).post('/public/renewal-check').send(body);
+      expect(limited.status).toBe(429);
+      // The single-score POST budget is untouched.
+      const score = await request(app).post('/public/scores').send({ domain: 'example.com' });
+      expect(score.status).toBe(201);
+    });
+
     it('applies rate limiting headers', async () => {
       const app = express();
       app.use('/public', createPublicRouter(anonScoring));

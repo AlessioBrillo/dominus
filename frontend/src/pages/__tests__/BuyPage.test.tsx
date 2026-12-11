@@ -119,7 +119,7 @@ describe('BuyPage', () => {
 
   it('blocks purchase and warns when the trademark gate fails', async () => {
     vi.mocked(preflightPurchase).mockResolvedValueOnce({
-      check: { ...availableCheck.check, trademarkClear: false },
+      check: { ...availableCheck.check, trademarkClear: false, trademarkVerdict: 'blocked' },
     });
     renderPage();
 
@@ -131,6 +131,18 @@ describe('BuyPage', () => {
 
     expect(screen.getByText('TM Blocked')).toBeInTheDocument();
     expect(screen.getByText('Blocked')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Purchase example.com' })).toBeDisabled();
+  });
+
+  it('does not call an unanswered trademark screen a match', async () => {
+    vi.mocked(preflightPurchase).mockResolvedValueOnce({
+      check: { ...availableCheck.check, trademarkClear: false, trademarkVerdict: 'partial' },
+    });
+    renderPage();
+    await waitFor(() => {
+      expect(screen.getByText('TM Not verified')).toBeInTheDocument();
+    });
+    expect(screen.queryByText(/matches a registered trademark/)).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Purchase example.com' })).toBeDisabled();
   });
 

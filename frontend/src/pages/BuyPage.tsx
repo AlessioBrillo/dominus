@@ -88,7 +88,12 @@ export function BuyPage() {
           <CardTitle className="flex items-center gap-3">
             <span className="font-mono">{domain}</span>
             {check?.available === false && <Badge variant="danger">Unavailable</Badge>}
-            {check?.trademarkClear === false && <Badge variant="danger">TM Blocked</Badge>}
+            {check?.trademarkClear === false &&
+              (check.trademarkVerdict === 'blocked' ? (
+                <Badge variant="danger">TM Blocked</Badge>
+              ) : (
+                <Badge variant="warning">TM Not verified</Badge>
+              ))}
           </CardTitle>
         </CardHeader>
         <CardContent>
@@ -177,10 +182,16 @@ export function BuyPage() {
                     className={
                       check.trademarkClear
                         ? 'text-success font-semibold'
-                        : 'text-danger font-semibold'
+                        : check.trademarkVerdict === 'blocked'
+                          ? 'text-danger font-semibold'
+                          : 'text-warning font-semibold'
                     }
                   >
-                    {check.trademarkClear ? 'Yes' : 'Blocked'}
+                    {check.trademarkClear
+                      ? 'Yes'
+                      : check.trademarkVerdict === 'blocked'
+                        ? 'Blocked'
+                        : 'Not verified — retry'}
                   </span>
                 </div>
                 {check.operatorApprovalRequired && (
@@ -198,7 +209,9 @@ export function BuyPage() {
               {check.trademarkClear === false && (
                 <div className="flex items-center gap-2 p-3 rounded-lg bg-danger/10 text-danger text-sm">
                   <AlertTriangle className="h-4 w-4 shrink-0" />
-                  Trademark check blocked — this domain matches a registered trademark.
+                  {check.trademarkVerdict === 'blocked'
+                    ? 'Trademark check blocked — this domain matches a registered trademark.'
+                    : 'Trademark check incomplete — a source did not answer. Purchase stays blocked until a full screen clears it.'}
                 </div>
               )}
 

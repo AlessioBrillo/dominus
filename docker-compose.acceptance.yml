@@ -117,6 +117,12 @@ services:
       - SMTP_URL=smtp://mailpit:1025
       - PUBLIC_APP_URL=http://127.0.0.1:${ACCEPTANCE_PORT:-3210}
       - USAGE_ENFORCEMENT_ENABLED=true
+      # The launch state of the hosted service: free signup open, checkout
+      # closed (cloud_free). Without it a Cloud instance only runs a waitlist.
+      - CLOUD_FREE_SIGNUP_ENABLED=true
+      - MAGIC_LINK_ENABLED=true
+      # Sign-in links need a session secret; a placeholder, not a key.
+      - SESSION_SECRET=acceptance-session-secret-placeholder-0001
       - METRICS_TOKEN=acceptance-metrics-token
       # Stripe is configured with test-shaped values: the webhook route is
       # only mounted when billing is configured, and the suite signs its
@@ -140,6 +146,9 @@ services:
       - LEGAL_REGISTERED_ADDRESS=Acceptance Lab, Via Test 1, 00100 Roma
       - LEGAL_VAT_ID=IT00000000000
       - LEGAL_REA_NUMBER=PR-000000
+      - LEGAL_LEGAL_FORM=S.r.l.
+      - LEGAL_REGISTRO_IMPRESE=Acceptance Register
+      - LEGAL_SHARE_CAPITAL=EUR 10000
       - LEGAL_PEC=acceptance@example.invalid
       - LEGAL_CONTACT_EMAIL=acceptance@example.invalid
       - LEGAL_PRIVACY_EMAIL=privacy@example.invalid
@@ -188,6 +197,12 @@ services:
       - AUTH_PROVIDER=db
       - AUTO_PROVISION_TENANTS=true
       - USAGE_ENFORCEMENT_ENABLED=true
+      # The launch state of the hosted service: free signup open, checkout
+      # closed (cloud_free). Without it a Cloud instance only runs a waitlist.
+      - CLOUD_FREE_SIGNUP_ENABLED=true
+      - MAGIC_LINK_ENABLED=true
+      # Sign-in links need a session secret; a placeholder, not a key.
+      - SESSION_SECRET=acceptance-session-secret-placeholder-0001
       - WORKER_ENABLED=true
       - SCHEDULER_ENABLED=false
       - WORKER_CONCURRENCY=2
@@ -221,6 +236,12 @@ services:
       - AUTH_PROVIDER=db
       - AUTO_PROVISION_TENANTS=true
       - USAGE_ENFORCEMENT_ENABLED=true
+      # The launch state of the hosted service: free signup open, checkout
+      # closed (cloud_free). Without it a Cloud instance only runs a waitlist.
+      - CLOUD_FREE_SIGNUP_ENABLED=true
+      - MAGIC_LINK_ENABLED=true
+      # Sign-in links need a session secret; a placeholder, not a key.
+      - SESSION_SECRET=acceptance-session-secret-placeholder-0001
       - WORKER_ENABLED=false
       - SCHEDULER_ENABLED=true
       - BACKUP_DIR=/backups

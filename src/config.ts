@@ -2655,6 +2655,11 @@ const configSchema = z
     message:
       'STRIPE_SECRET_KEY requires STRIPE_WEBHOOK_SECRET, otherwise subscription events are acknowledged and dropped.',
     path: ['STRIPE_WEBHOOK_SECRET'],
+  })
+  .refine((data) => !data.CLOUD_FREE_SIGNUP_ENABLED || data.MAGIC_LINK_ENABLED, {
+    message:
+      'CLOUD_FREE_SIGNUP_ENABLED requires MAGIC_LINK_ENABLED=true, otherwise a verified user gets no session and cannot sign in.',
+    path: ['MAGIC_LINK_ENABLED'],
   });
 
 export type Config = z.infer<typeof configSchema> & {

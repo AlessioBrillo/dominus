@@ -17,6 +17,13 @@ const fixtures = loadCloudFixtures();
 /** Authenticates through the real login form, as a user would. */
 async function login(page: Page, apiKey: string): Promise<void> {
   await page.goto('/');
+  // With sign-in links on (the cloud_free launch state) the key field is one click away.
+  const useKey = page.getByRole('button', { name: 'Use an API key instead' });
+  // isVisible() does not wait; the button appears once the sign-in options load.
+  await useKey
+    .waitFor({ state: 'visible', timeout: 5_000 })
+    .then(() => useKey.click())
+    .catch(() => undefined);
   const input = page.getByPlaceholder('API Key');
   await input.waitFor({ state: 'visible' });
   await input.fill(apiKey);

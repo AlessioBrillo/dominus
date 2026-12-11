@@ -406,7 +406,9 @@ export function PortfolioPage() {
         header: 'Cost',
         cell: (info) => (
           <span className="font-mono text-sm text-text-secondary">
-            €{info.getValue()?.toFixed(2) ?? '—'}
+            {info.getValue() != null
+              ? money(info.getValue()!, info.row.original.renewalCurrency)
+              : '—'}
           </span>
         ),
       }),
@@ -437,7 +439,7 @@ export function PortfolioPage() {
         header: 'Score',
         cell: (info) => (
           <span className="font-mono text-sm text-text-primary">
-            {info.getValue() != null ? `${(info.getValue()! * 100).toFixed(0)}` : '—'}
+            {info.getValue() != null ? `${info.getValue()!.toFixed(0)}` : '—'}
           </span>
         ),
       }),
@@ -721,9 +723,8 @@ export function PortfolioPage() {
                           {entry.domain}
                         </p>
                         <p className="mt-1 text-xs text-text-muted">
-                          Score{' '}
-                          {entry.currentScore != null ? (entry.currentScore * 100).toFixed(0) : '—'}{' '}
-                          · List (estimate){' '}
+                          Score {entry.currentScore != null ? entry.currentScore.toFixed(0) : '—'} ·
+                          List (estimate){' '}
                           {entry.suggestedListPrice != null
                             ? `€${entry.suggestedListPrice.toFixed(0)}`
                             : '—'}

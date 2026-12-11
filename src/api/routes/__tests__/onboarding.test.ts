@@ -141,14 +141,23 @@ describe('API: /api/v1/onboarding', () => {
       ]);
     });
 
-    it('records the first_score activation milestone', async () => {
+    it('does not count the canned sample as the first score', async () => {
       const eventRepo = { recordOnce: vi.fn().mockResolvedValue(true) };
       await request(buildApp({ eventRepo })).post('/api/v1/onboarding/sample-run');
-      expect(eventRepo.recordOnce).toHaveBeenCalledWith({
-        tenantId: 'default',
-        type: 'first_score',
-        props: { source: 'sample' },
+      expect(eventRepo.recordOnce).not.toHaveBeenCalledWith(
+        expect.objectContaining({ type: 'first_score' }),
+      );
+    });
+
+    it('serves no money for a sample without comparable sales', async () => {
+      const engine = makeEngine();
+      (engine.score as ReturnType<typeof vi.fn>).mockResolvedValue({
+        ...makeScoreResult(),
+        valueRange: { basis: 'unavailable', compsCount: 0, lowEur: 0, likelyEur: 0, highEur: 0 },
       });
+      const res = await request(buildApp({ engine })).post('/api/v1/onboarding/sample-run');
+      expect(res.body.results[0].score.expectedValue).toBeUndefined();
+      expect(res.body.results[0].score.suggestedBuyMax).toBeUndefined();
     });
 
     it('does not fail the step when funnel telemetry is unavailable', async () => {
