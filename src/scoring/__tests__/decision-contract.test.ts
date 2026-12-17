@@ -90,6 +90,55 @@ describe('decision contract', () => {
     expect(text).toContain('market=synthetic');
   });
 
+  it('shows the native amount alongside the converted EUR and the ECB rate date', () => {
+    const converted: ScoreResult = {
+      ...BASE,
+      valueRange: { basis: 'comps', compsCount: 3, lowEur: 100, likelyEur: 200, highEur: 300 },
+      comps: [
+        {
+          domain: 'cloud.com',
+          priceEur: 100,
+          priceOriginal: 117.45,
+          currency: 'USD',
+          fxRate: 1.1745,
+          fxRateDate: '2026-12-16',
+          saleDate: '2026-01-10',
+          venue: 'NameBio',
+          reasons: ['Same .com extension'],
+          source: 'namebio',
+        },
+      ],
+    };
+
+    const text = formatDecisionText(converted, { verdict: 'clear', sources: ['USPTO'] });
+
+    expect(text).toContain('US$117 (€100 at ECB 1.1745 (2026-12-16))');
+  });
+
+  it('formats a EUR comparable once, without a conversion annotation', () => {
+    const eur: ScoreResult = {
+      ...BASE,
+      valueRange: { basis: 'comps', compsCount: 3, lowEur: 100, likelyEur: 200, highEur: 300 },
+      comps: [
+        {
+          domain: 'cloud.com',
+          priceEur: 250,
+          priceOriginal: 250,
+          currency: 'EUR',
+          saleDate: '2026-01-10',
+          venue: 'Sedo',
+          reasons: ['Same .com extension'],
+          source: 'manual-csv',
+        },
+      ],
+    };
+
+    const text = formatDecisionText(eur, { verdict: 'clear', sources: ['USPTO'] });
+
+    expect(text).toContain('cloud.com: €250');
+    expect(text).not.toContain('at ECB');
+  });
+
   it('never recommends a domain whose trademark source did not answer', () => {
     const promising: ScoreResult = { ...BASE, recommended: true, valueRange: buildValueRange([]) };
 

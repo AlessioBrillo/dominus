@@ -123,6 +123,7 @@ describe('ScoringStage parallelism', () => {
           salePrice: price,
           saleDate: '2026-01-01',
           venue: 'public-report',
+          currency: 'EUR',
         })),
       ),
     });

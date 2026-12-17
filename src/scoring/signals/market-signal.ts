@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import type { CompsProvider, ComparableSale } from '../../providers/comps/comps-provider.js';
+import type { FxRateProvider } from '../../providers/fx/ecb-fx-rate-provider.js';
 import type { ComparableEvidence, SignalOutput, ScoringInput } from '../../types/score.js';
 import type { MarketSignalConfig } from '../scoring-config.js';
 import { DEFAULT_MARKET_CONFIG } from '../scoring-config.js';
@@ -46,12 +47,22 @@ export function comparisonReasons(candidateDomain: string, saleDomain: string): 
   return reasons.slice(0, 3);
 }
 
+interface PricedSale {
+  sale: ComparableSale;
+  currency: string;
+  priceOriginal: number;
+  priceEur: number;
+  fxRate?: number;
+  fxRateDate?: string;
+}
+
 export async function computeMarketScore(
   input: ScoringInput,
   provider: CompsProvider,
   weight: number,
   config: MarketSignalConfig = DEFAULT_MARKET_CONFIG,
   signal?: AbortSignal,
+  fxProvider?: FxRateProvider,
 ): Promise<SignalOutput & MarketSignalDetails> {
   // Engine always sets sld before calling signal functions;
   // non-null assertion is safe here (see ScoringEngine.score()).
@@ -73,27 +84,96 @@ export async function computeMarketScore(
   // silently redistributing the weight as if the market were empty.
   const sourceError = providerError ?? provider.lastError;
 
-  if (sales.length === 0) {
-    return {
-      score: 0,
-      weight,
-      dataAvailable: false,
-      providerError: sourceError,
-      details: {
-        comparables: 0,
-        medianSalePrice: 0,
-        dataDensity: 0,
-        ...(sourceError !== undefined ? { sourceUnavailable: true } : {}),
-        ...(provider.source !== undefined ? { source: provider.source } : {}),
-        ...(provider.provenance !== undefined ? { provenance: provider.provenance } : {}),
-        ...(provider.attribution !== undefined ? { attribution: provider.attribution } : {}),
-        ...(provider.sourceUrl !== undefined ? { sourceUrl: provider.sourceUrl } : {}),
-      },
-      medianSalePrice: 0,
+  const unavailable = (error: string | undefined): SignalOutput & MarketSignalDetails => ({
+    score: 0,
+    weight,
+    dataAvailable: false,
+    ...(error !== undefined ? { providerError: error } : {}),
+    details: {
       comparables: 0,
+      medianSalePrice: 0,
       dataDensity: 0,
-      comparableEvidence: [],
-    };
+      ...(error !== undefined ? { sourceUnavailable: true } : {}),
+      ...(provider.source !== undefined ? { source: provider.source } : {}),
+      ...(provider.provenance !== undefined ? { provenance: provider.provenance } : {}),
+      ...(provider.attribution !== undefined ? { attribution: provider.attribution } : {}),
+      ...(provider.sourceUrl !== undefined ? { sourceUrl: provider.sourceUrl } : {}),
+    },
+    medianSalePrice: 0,
+    comparables: 0,
+    dataDensity: 0,
+    comparableEvidence: [],
+  });
+
+  if (sales.length === 0) {
+    return unavailable(sourceError);
+  }
+
+  // Every comparable carries its own currency. Native evidence is preserved
+  // and converted to EUR only with a dated ECB reference rate; a missing
+  // currency or rate withholds the signal instead of assuming 1:1 parity
+  // (ADR-0123).
+  type RateResolution = { ok: true; rate: number; rateDate: string } | { ok: false; error: string };
+  const rateCache = new Map<string, RateResolution>();
+  const resolveRate = async (currency: string): Promise<RateResolution> => {
+    const cached = rateCache.get(currency);
+    if (cached !== undefined) return cached;
+    if (fxProvider === undefined) {
+      const missing: RateResolution = {
+        ok: false,
+        error: `No exchange-rate source available to convert ${currency} comparable sales to EUR`,
+      };
+      rateCache.set(currency, missing);
+      return missing;
+    }
+    let result: RateResolution;
+    try {
+      const quote = await fxProvider.getRate(currency, signal);
+      if (
+        quote === undefined ||
+        quote.currency.toUpperCase() !== currency ||
+        !Number.isFinite(quote.rate) ||
+        quote.rate <= 0
+      ) {
+        result = { ok: false, error: `No ECB reference rate available for ${currency}` };
+      } else {
+        result = { ok: true, rate: quote.rate, rateDate: quote.date };
+      }
+    } catch (err: unknown) {
+      result = {
+        ok: false,
+        error: `Exchange-rate lookup failed for ${currency}: ${err instanceof Error ? err.message : String(err)}`,
+      };
+    }
+    rateCache.set(currency, result);
+    return result;
+  };
+
+  const pricedSales: PricedSale[] = [];
+  for (const sale of sales) {
+    const currency = typeof sale.currency === 'string' ? sale.currency.trim().toUpperCase() : '';
+    if (!/^[A-Z]{3}$/u.test(currency)) {
+      return unavailable(`Comparable sale "${sale.domain}" carries no valid ISO 4217 currency`);
+    }
+    if (currency === 'EUR') {
+      pricedSales.push({
+        sale,
+        currency,
+        priceOriginal: sale.salePrice,
+        priceEur: sale.salePrice,
+      });
+      continue;
+    }
+    const resolved = await resolveRate(currency);
+    if (!resolved.ok) return unavailable(resolved.error);
+    pricedSales.push({
+      sale,
+      currency,
+      priceOriginal: sale.salePrice,
+      priceEur: Math.round((sale.salePrice / resolved.rate) * 100) / 100,
+      fxRate: resolved.rate,
+      fxRateDate: resolved.rateDate,
+    });
   }
 
   const now = Date.now();
@@ -109,8 +189,12 @@ export async function computeMarketScore(
     return 0.2;
   };
 
-  const weighted = sales
-    .map((s) => ({ price: s.salePrice, weight: recencyWeight(s.saleDate), saleDate: s.saleDate }))
+  const weighted = pricedSales
+    .map((s) => ({
+      price: s.priceEur,
+      weight: recencyWeight(s.sale.saleDate),
+      saleDate: s.sale.saleDate,
+    }))
     .sort((a, b) => a.price - b.price);
 
   const totalWeight = weighted.reduce((sum, w) => sum + w.weight, 0);
@@ -148,15 +232,20 @@ export async function computeMarketScore(
     Math.max(0, (median - config.floorValue) / (config.highValue - config.floorValue)),
   );
 
-  const comparableEvidence: ComparableEvidence[] = sales.map((sale) => ({
-    domain: sale.domain,
-    priceEur: sale.salePrice,
-    saleDate: sale.saleDate,
-    venue: sale.venue,
-    reasons: comparisonReasons(input.domain, sale.domain),
+  const comparableEvidence: ComparableEvidence[] = pricedSales.map((priced) => ({
+    domain: priced.sale.domain,
+    priceEur: priced.priceEur,
+    priceOriginal: priced.priceOriginal,
+    currency: priced.currency,
+    ...(priced.fxRate !== undefined && priced.fxRateDate !== undefined
+      ? { fxRate: priced.fxRate, fxRateDate: priced.fxRateDate }
+      : {}),
+    saleDate: priced.sale.saleDate,
+    venue: priced.sale.venue,
+    reasons: comparisonReasons(input.domain, priced.sale.domain),
     source: provider.source ?? 'comps-provider',
     ...(provider.attribution !== undefined ? { attribution: provider.attribution } : {}),
-    ...(sale.sourceUrl !== undefined ? { sourceUrl: sale.sourceUrl } : {}),
+    ...(priced.sale.sourceUrl !== undefined ? { sourceUrl: priced.sale.sourceUrl } : {}),
   }));
 
   return {

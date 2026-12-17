@@ -6,6 +6,12 @@ export interface ComparableSale {
   salePrice: number;
   saleDate: string;
   venue: string;
+  /**
+   * ISO 4217 code of `salePrice`, declared by the provider or the operator's
+   * file (never assumed or inferred from a venue). Non-EUR sales are converted
+   * to EUR only with a dated ECB reference rate (ADR-0123).
+   */
+  currency: string;
   /** Link to the public report the sale was read from, when available. */
   sourceUrl?: string | undefined;
 }

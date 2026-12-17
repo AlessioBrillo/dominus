@@ -128,7 +128,7 @@ const configSchema = z
     GOOGLE_ADS_CUSTOMER_ID: z.string().optional(),
     /**
      * Path to a CSV file of comparable domain sales.
-     * Columns: domain,price,date,venue
+     * Columns: domain,price,date,venue (optional currency column)
      * No default. Synthetic fixtures under examples/ are for the documented
      * zero-infrastructure demo only: they must be set explicitly. A Cloud
      * deployment refuses to boot on the sample file unless
@@ -136,6 +136,14 @@ const configSchema = z
      * to a non-existent file, ManualCompsProvider returns no comparables.
      */
     COMPS_DATA_PATH: z.string().default(''),
+    /**
+     * ISO 4217 currency declared for manual comparable-sales rows that carry
+     * no `currency` column. Default: EUR (the sample fixture is synthetic EUR).
+     */
+    COMPS_CURRENCY: z
+      .string()
+      .regex(/^[A-Z]{3}$/u)
+      .default('EUR'),
     /**
      * API key for the NameBio API (namebio.com/api).
      * When absent, NameBioProvider returns zero comparable sales (graceful degrade).
@@ -165,13 +173,22 @@ const configSchema = z
     /**
      * URL of a publicly reported sales CSV, read at runtime when
      * COMPS_PROVIDER=public-reports. No sales data is bundled in the repo.
-     * Expected columns: domain,price,date,venue,sourceUrl (last optional).
+     * Expected columns: domain,price,date,venue,currency (venue optional;
+     * currency may instead be declared with PUBLIC_COMPS_CURRENCY).
      */
     PUBLIC_COMPS_URL: z.string().default(''),
     /** Attribution text required by the chosen public source. */
     PUBLIC_COMPS_ATTRIBUTION: z.string().default(''),
     /** Link to the report or terms of the chosen public source. */
     PUBLIC_COMPS_SOURCE_URL: z.string().default(''),
+    /**
+     * ISO 4217 currency for public-report rows without a `currency` column.
+     * Empty by default: a report that declares no currency fails closed.
+     */
+    PUBLIC_COMPS_CURRENCY: z
+      .string()
+      .regex(/^([A-Z]{3})?$/u)
+      .default(''),
     /**
      * Provenance declared for a public report. A public report is an estimate
      * by default; only an operator who has verified the report may declare it

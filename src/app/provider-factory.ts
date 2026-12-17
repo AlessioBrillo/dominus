@@ -100,12 +100,14 @@ export function buildCompsProvider(
 ): { raw: CompsProvider; cached: CompsProvider } {
   const raw = createCompsProvider(config.COMPS_PROVIDER, {
     csvFilePath: config.COMPS_DATA_PATH,
+    manualCurrency: config.COMPS_CURRENCY,
     namebioApiKey: config.NAMEBIO_API_KEY,
     namebioEmail: config.NAMEBIO_EMAIL,
     publicCompsUrl: config.PUBLIC_COMPS_URL,
     publicCompsAttribution: config.PUBLIC_COMPS_ATTRIBUTION,
     publicCompsSourceUrl: config.PUBLIC_COMPS_SOURCE_URL,
     publicCompsProvenance: config.PUBLIC_COMPS_PROVENANCE,
+    publicCompsCurrency: config.PUBLIC_COMPS_CURRENCY,
   });
 
   const cache = CachedProvider.createJson<ComparableSale[]>(

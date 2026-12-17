@@ -19,6 +19,7 @@ import { DEFAULT_SCORING_CONFIG } from './scoring-config.js';
 import { resolveEffectiveWeights, computeEffectiveThresholds } from './weights-loader.js';
 import type { MetricsCollector } from '../app/metrics-collector.js';
 import { classifyEvidenceSource, qualityForProvenance } from '../providers/provenance.js';
+import type { FxRateProvider } from '../providers/fx/ecb-fx-rate-provider.js';
 
 /**
  * Turns provider provenance into a plain-language evidence class. A synthetic
@@ -61,6 +62,7 @@ export class ScoringEngine {
     private readonly scoringConfig: ScoringConfig = DEFAULT_SCORING_CONFIG,
     tldBonuses: Record<string, number> = DEFAULT_TLD_BONUS,
     private readonly metrics?: MetricsCollector,
+    private readonly fxProvider?: FxRateProvider,
   ) {
     this.#weights = weights;
     this.#tldBonuses = tldBonuses;
@@ -116,6 +118,7 @@ export class ScoringEngine {
         this.#weights.market,
         this.scoringConfig.market,
         signal,
+        this.fxProvider,
       ),
     ]);
 

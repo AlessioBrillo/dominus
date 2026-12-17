@@ -15,10 +15,24 @@ from the environment (`.env` file or process env).
 
 ## Data Sources
 
-| Variable            | Default | Description                                |
-| ------------------- | ------- | ------------------------------------------ |
-| `KEYWORD_DATA_PATH` | —       | Path to Google Keyword Planner JSON export |
-| `COMPS_DATA_PATH`   | —       | Path to NameBio comparable sales CSV       |
+| Variable                   | Default         | Description                                                                                 |
+| -------------------------- | --------------- | ------------------------------------------------------------------------------------------- |
+| `KEYWORD_DATA_PATH`        | -               | Path to Google Keyword Planner JSON export                                                  |
+| `COMPS_PROVIDER`           | `manual`        | Comparable-sales source: `manual`, `namebio` or `public-reports`                            |
+| `COMPS_DATA_PATH`          | -               | Path to comparable sales CSV (`domain,price,date,venue[,currency]`)                         |
+| `COMPS_CURRENCY`           | `EUR`           | ISO 4217 currency for manual rows without a `currency` column                               |
+| `PUBLIC_COMPS_URL`         | -               | Runtime URL of a public sales report CSV (`domain,price,date,venue[,currency][,sourceUrl]`) |
+| `PUBLIC_COMPS_ATTRIBUTION` | -               | Required attribution rendered with every receipt from the public report                     |
+| `PUBLIC_COMPS_SOURCE_URL`  | -               | Link to the public report or its terms                                                      |
+| `PUBLIC_COMPS_CURRENCY`    | -               | ISO 4217 currency for public-report rows without a `currency` column; empty fails closed    |
+| `PUBLIC_COMPS_PROVENANCE`  | `public-report` | Declared provenance (`measured` only when the operator verified the report)                 |
+| `NAMEBIO_EMAIL`            | -               | NameBio Paid API account email (BYOK; sales quote USD)                                      |
+| `NAMEBIO_API_KEY`          | -               | NameBio Paid API key (BYOK)                                                                 |
+
+Non-EUR comparable sales are converted to EUR with the ECB daily reference
+rate, cached six hours; every receipt keeps the native amount, the currency,
+the rate and the rate date (ADR-0123). A missing currency or rate withholds the
+market signal instead of assuming parity.
 
 ## Scoring Engine
 

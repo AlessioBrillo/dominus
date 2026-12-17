@@ -10,6 +10,12 @@ export interface PublicReportsCompsConfig {
   /** Link to the source's terms/report, rendered next to the receipts. */
   sourceUrl: string;
   /**
+   * ISO 4217 currency declared by the operator for reports that have no
+   * `currency` column. A row-level `currency` column wins. With neither, the
+   * provider fails closed instead of labelling the prices EUR (ADR-0123).
+   */
+  currency?: string | undefined;
+  /**
    * Declared provenance. A public report is an estimate by default: the
    * operator may declare `measured` here when they have verified the report
    * themselves (ADR-0120).
@@ -27,6 +33,7 @@ interface CsvRow {
   date: string;
   venue: string;
   sourceUrl: string;
+  currency: string;
 }
 
 /** Split one CSV line, honouring quoted fields and doubled quotes. */
@@ -72,6 +79,7 @@ function parseCsv(content: string): CsvRow[] {
       date: (parts[index('date')] ?? '').trim(),
       venue: (parts[index('venue')] ?? '').trim(),
       sourceUrl: (parts[index('sourceurl')] ?? '').trim(),
+      currency: index('currency') >= 0 ? (parts[index('currency')] ?? '').trim() : '',
     });
   }
   return rows;
@@ -106,6 +114,7 @@ export class PublicReportsCompsProvider implements CompsProvider {
   readonly #url: string;
   readonly #fetch: typeof fetch;
   readonly #cacheTtlMs: number;
+  readonly #defaultCurrency: string;
   #sales: ComparableSale[] | undefined;
   #loadedAt = 0;
 
@@ -113,6 +122,8 @@ export class PublicReportsCompsProvider implements CompsProvider {
     this.#url = config.url;
     this.attribution = config.attribution;
     this.sourceUrl = config.sourceUrl;
+    const declared = (config.currency ?? '').trim().toUpperCase();
+    this.#defaultCurrency = /^[A-Z]{3}$/u.test(declared) ? declared : '';
     this.provenance =
       classifyEvidenceSource(config.provenance) === 'measured' ? 'measured' : 'public-report';
     this.#fetch = config.fetchImpl ?? globalThis.fetch.bind(globalThis);
@@ -164,7 +175,13 @@ export class PublicReportsCompsProvider implements CompsProvider {
     for (const row of parseCsv(text)) {
       const price = Number(row.price);
       if (!Number.isFinite(price) || price <= 0) continue;
-      const key = `${row.domain.toLowerCase()}|${String(price)}|${row.date}`;
+      const rowCurrency = row.currency === '' ? this.#defaultCurrency : row.currency.toUpperCase();
+      if (rowCurrency === '' || !/^[A-Z]{3}$/u.test(rowCurrency)) {
+        throw new Error(
+          'Public comps report must declare a currency column or PUBLIC_COMPS_CURRENCY',
+        );
+      }
+      const key = `${row.domain.toLowerCase()}|${String(price)}|${row.date}|${rowCurrency}`;
       if (seen.has(key)) continue;
       seen.add(key);
       sales.push({
@@ -172,6 +189,7 @@ export class PublicReportsCompsProvider implements CompsProvider {
         salePrice: price,
         saleDate: row.date,
         venue: row.venue,
+        currency: rowCurrency,
         ...(row.sourceUrl !== '' ? { sourceUrl: row.sourceUrl } : {}),
       });
     }

@@ -8,20 +8,32 @@ interface CsvRow {
   price: string;
   date: string;
   venue: string;
+  currency: string;
 }
 
 function parseCsv(content: string): CsvRow[] {
-  const lines = content.trim().split('\n');
+  const lines = content.trim().split(/\r?\n/u);
   if (lines.length < 2) return [];
+  const header = (lines[0] ?? '').split(',').map((cell) => cell.trim().toLowerCase());
+  const column = (name: string, fallback: number): number => {
+    const index = header.indexOf(name);
+    return index >= 0 ? index : fallback;
+  };
+  const domainIndex = column('domain', 0);
+  const priceIndex = column('price', 1);
+  const dateIndex = column('date', 2);
+  const venueIndex = column('venue', 3);
+  const currencyIndex = header.indexOf('currency');
   const rows: CsvRow[] = [];
   for (const line of lines.slice(1)) {
     const parts = line.split(',');
     if (parts.length >= 4) {
       rows.push({
-        domain: (parts[0] ?? '').trim(),
-        price: (parts[1] ?? '').trim(),
-        date: (parts[2] ?? '').trim(),
-        venue: (parts[3] ?? '').trim(),
+        domain: (parts[domainIndex] ?? '').trim(),
+        price: (parts[priceIndex] ?? '').trim(),
+        date: (parts[dateIndex] ?? '').trim(),
+        venue: (parts[venueIndex] ?? '').trim(),
+        currency: currencyIndex >= 0 ? (parts[currencyIndex] ?? '').trim() : '',
       });
     }
   }
@@ -64,10 +76,12 @@ export class ManualCompsProvider implements CompsProvider {
   readonly provenance: ProviderProvenance;
   lastError: string | undefined;
 
-  constructor(csvFilePath?: string, declaredProvenance?: string) {
+  constructor(csvFilePath?: string, declaredProvenance?: string, defaultCurrency = 'EUR') {
     this.provenance = resolveProviderProvenance(declaredProvenance, csvFilePath);
     this.source = this.provenance === 'synthetic' ? 'synthetic-sample' : 'manual-csv';
     this.sales = [];
+    const declared = defaultCurrency.trim().toUpperCase();
+    const fallbackCurrency = /^[A-Z]{3}$/u.test(declared) ? declared : undefined;
     if (csvFilePath !== undefined && csvFilePath !== '' && !existsSync(csvFilePath)) {
       this.lastError = `Comparable sales file not found: ${csvFilePath}`;
     }
@@ -75,14 +89,19 @@ export class ManualCompsProvider implements CompsProvider {
       const content = readFileSync(csvFilePath, 'utf-8');
       for (const row of parseCsv(content)) {
         const price = parseFloat(row.price);
-        if (!isNaN(price)) {
-          this.sales.push({
-            domain: row.domain,
-            salePrice: price,
-            saleDate: row.date,
-            venue: row.venue,
-          });
+        if (isNaN(price)) continue;
+        const rowCurrency = row.currency === '' ? fallbackCurrency : row.currency.toUpperCase();
+        if (rowCurrency === undefined || !/^[A-Z]{3}$/u.test(rowCurrency)) {
+          // An invalid currency is a malformed row, not a reason to guess EUR.
+          continue;
         }
+        this.sales.push({
+          domain: row.domain,
+          salePrice: price,
+          saleDate: row.date,
+          venue: row.venue,
+          currency: rowCurrency,
+        });
       }
     }
   }

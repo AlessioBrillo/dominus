@@ -11,7 +11,7 @@ import { Input } from '@/components/ui/input';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Badge } from '@/components/ui/badge';
 import type { ScoreResponse } from '@/api/score';
-import { euro } from '@/lib/decision-evidence';
+import { comparablePrice, euro } from '@/lib/decision-evidence';
 
 export function ScorePage() {
   // A domain carried from a public page through signup arrives as ?domain=.
@@ -177,7 +177,7 @@ export function ScorePage() {
                 <ul className="space-y-1 text-xs text-text-secondary">
                   {(result.score.comps ?? []).slice(0, 5).map((comp) => (
                     <li key={`${comp.domain}-${comp.saleDate}`}>
-                      {comp.domain}: €{comp.priceEur.toFixed(0)} · {comp.saleDate} · {comp.venue} —{' '}
+                      {comp.domain}: {comparablePrice(comp)} · {comp.saleDate} · {comp.venue} —{' '}
                       {comp.reasons.join('; ')}
                       <span className="ml-1 text-text-muted">({comp.source})</span>
                       {comp.attribution !== undefined && comp.attribution !== '' && (

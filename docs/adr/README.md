@@ -128,6 +128,7 @@ re-running the original arguments.
 | [0120](0120-functional-release-is-not-the-paid-release.md)                     | Functional release is not the paid release                                                           | 2026-11-30 | Accepted                                                                     |
 | [0121](0121-plan-contract-and-limits.md)                                       | The plan contract — one source of limits, a stock for domains, no trial                              | 2026-12-07 | Accepted                                                                     |
 | [0122](0122-cadence-not-features.md)                                           | Cadence, not features — what Pro adds, and what a downgrade keeps                                    | 2026-12-10 | Accepted                                                                     |
+| [0123](0123-comparable-currency-and-ecb-reference-rates.md)                    | Honest money - comparable sales keep their currency and convert with a dated ECB rate                | 2026-12-17 | Accepted                                                                     |
 
 ## Conventions
 

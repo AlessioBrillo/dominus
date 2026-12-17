@@ -132,6 +132,10 @@ export class NameBioProvider implements CompsProvider {
         salePrice: price,
         saleDate: String(row[2]),
         venue: row[3] === undefined ? '' : String(row[3]),
+        // The NameBio Paid API quotes sale prices in US dollars. The code is
+        // explicit on every sale so the market signal converts it with a dated
+        // ECB reference rate instead of labelling dollars as euros.
+        currency: 'USD',
       });
     }
     return sales;

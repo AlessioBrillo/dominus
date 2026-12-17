@@ -73,6 +73,16 @@ describe('DropExecutor', () => {
     expect(h.portfolioRepo.delete).not.toHaveBeenCalled();
   });
 
+  it('never records a non-EUR renewal cost as euros', async () => {
+    const usdEntry = { ...entry('dollar.com'), renewalCurrency: 'USD', renewalCost: 20 };
+    const h = harness([usdEntry]);
+    const result = await h.make(false).executeAll();
+
+    expect(result.executed).toEqual(['dollar.com']);
+    expect(h.inserted).toHaveLength(1);
+    expect(h.inserted[0]).not.toHaveProperty('totalRenewalCostEur');
+  });
+
   it('executes nothing in dry-run, even when the default is to apply', async () => {
     const h = harness([entry('alpha.com')]);
     const result = await h.make(false).executeAll({ dryRun: true });

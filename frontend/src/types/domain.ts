@@ -36,6 +36,10 @@ export interface ScoreResult {
   comps?: Array<{
     domain: string;
     priceEur: number;
+    priceOriginal?: number;
+    currency?: string;
+    fxRate?: number;
+    fxRateDate?: string;
     saleDate: string;
     venue: string;
     reasons: string[];
