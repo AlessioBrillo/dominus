@@ -196,8 +196,9 @@ domain sales.
    with its date when converted.
 5. **Non-EUR renewals are not euros.** `DropExecutor` records
    `totalRenewalCostEur` only when the entry's `renewalCurrency` is EUR; for
-   any other currency the field is omitted, matching `RenewalSavingsService`,
-   which already excludes non-EUR renewals from the EUR total.
+   any other currency the field is omitted. `RenewalSavingsService` also
+   skips non-EUR entries regardless of any cost recorded on an older receipt,
+   so the realised-savings total stays in euros only.
 
 ## Consequences
 

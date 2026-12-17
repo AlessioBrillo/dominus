@@ -113,4 +113,17 @@ describe('RenewalSavingsService', () => {
 
     expect((await sut.getRealised()).count).toBe(0);
   });
+
+  it('excludes non-EUR renewals from the euro total even with a recorded cost', async () => {
+    const usdEntry = {
+      ...entry('dollar.com', '2027-01-01', 20),
+      renewalCurrency: 'USD',
+    };
+    const sut = service([usdEntry], [outcome('dollar.com', 'dropped', '2026-05-01', 20)]);
+
+    const result = await sut.getRealised();
+
+    expect(result.realisedAvoidedRenewalEur).toBe(0);
+    expect(result.count).toBe(0);
+  });
 });

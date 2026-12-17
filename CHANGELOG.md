@@ -12,8 +12,8 @@ All notable changes to this project will be documented in this file. See [standa
   non-EUR sale with no available rate withholds the market signal instead of
   aggregating a guessed number. Public reports need a `currency` column or
   `PUBLIC_COMPS_CURRENCY`; manual CSVs accept an optional `currency` column or
-  `COMPS_CURRENCY` (default EUR). Dropping a domain renews no euro total for
-  non-EUR renewal costs.
+  `COMPS_CURRENCY` (default EUR). Dropping a domain with a non-EUR renewal
+  cost no longer adds it to the euro realised-savings total.
 - **front door:** the landing page says where DOMINUS fits next to
   appraisals and sales databases, answers the plan questions (with
   FAQPage structured data) and has a `/pricing` address; it promises "the
