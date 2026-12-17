@@ -15,12 +15,14 @@ export interface CompsProviderConfig {
   publicCompsAttribution?: string | undefined;
   publicCompsSourceUrl?: string | undefined;
   publicCompsProvenance?: string | undefined;
+  publicCompsCurrency?: string | undefined;
+  manualCurrency?: string | undefined;
 }
 
 export function createCompsProvider(type: string, config: CompsProviderConfig): CompsProvider {
   switch (type) {
     case 'manual':
-      return new ManualCompsProvider(config.csvFilePath);
+      return new ManualCompsProvider(config.csvFilePath, undefined, config.manualCurrency ?? 'EUR');
     case 'namebio':
       return new NameBioProvider({
         apiKey: config.namebioApiKey,
@@ -31,6 +33,7 @@ export function createCompsProvider(type: string, config: CompsProviderConfig): 
         url: config.publicCompsUrl ?? '',
         attribution: config.publicCompsAttribution ?? '',
         sourceUrl: config.publicCompsSourceUrl ?? '',
+        currency: config.publicCompsCurrency ?? '',
         provenance: config.publicCompsProvenance ?? 'public-report',
       });
     default:

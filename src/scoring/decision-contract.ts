@@ -29,6 +29,39 @@ const EUR = new Intl.NumberFormat('en-IE', {
   maximumFractionDigits: 0,
 });
 
+const CURRENCY_FORMATTERS = new Map<string, Intl.NumberFormat>();
+
+function formatMoney(amount: number, currency: string): string {
+  if (currency === 'EUR') return EUR.format(amount);
+  let formatter = CURRENCY_FORMATTERS.get(currency);
+  if (formatter === undefined) {
+    formatter = new Intl.NumberFormat('en-IE', {
+      style: 'currency',
+      currency,
+      maximumFractionDigits: 0,
+    });
+    CURRENCY_FORMATTERS.set(currency, formatter);
+  }
+  return formatter.format(amount);
+}
+
+/**
+ * Native price first; converted EUR and the dated ECB rate alongside it when
+ * the sale was not already in EUR (ADR-0123).
+ */
+function formatComparablePrice(comp: ComparableEvidence): string {
+  const currency = (comp.currency ?? 'EUR').toUpperCase();
+  const safeCurrency = /^[A-Z]{3}$/u.test(currency) ? currency : 'EUR';
+  const native = formatMoney(comp.priceOriginal ?? comp.priceEur, safeCurrency);
+  if (safeCurrency === 'EUR') return native;
+  const eur = formatMoney(comp.priceEur, 'EUR');
+  const rate =
+    comp.fxRate !== undefined && comp.fxRateDate !== undefined
+      ? ` at ECB ${String(comp.fxRate)} (${comp.fxRateDate})`
+      : '';
+  return `${native} (${eur}${rate})`;
+}
+
 /** Linear-interpolated percentile of an already sorted numeric list. */
 function percentile(sorted: number[], fraction: number): number {
   if (sorted.length === 0) return 0;
@@ -218,7 +251,7 @@ export function formatDecisionText(result: ScoreResult, trademark?: TrademarkVie
     lines.push('  Comparable sales:');
     for (const comp of comps.slice(0, 5)) {
       lines.push(
-        `    ${comp.domain}: €${comp.priceEur.toFixed(0)} (${comp.saleDate}, ${comp.venue || 'venue unknown'}) — ${comp.reasons.join('; ')}`,
+        `    ${comp.domain}: ${formatComparablePrice(comp)} (${comp.saleDate}, ${comp.venue || 'venue unknown'}) — ${comp.reasons.join('; ')}`,
       );
       lines.push(`      provider: ${comp.source}`);
       if (comp.attribution !== undefined && comp.attribution !== '') {

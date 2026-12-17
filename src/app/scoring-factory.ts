@@ -10,6 +10,7 @@ import {
   type ScoringConfig,
 } from '../scoring/index.js';
 import type { MetricsCollector } from '../app/metrics-collector.js';
+import { EcbFxRateProvider } from '../providers/fx/ecb-fx-rate-provider.js';
 
 export function buildScoringEngine(
   keywordProvider: KeywordProvider,
@@ -61,6 +62,7 @@ export function buildScoringEngine(
     scoringConfig,
     tldBonuses,
     metrics,
+    new EcbFxRateProvider(),
   );
 
   return { currentWeights, engine };

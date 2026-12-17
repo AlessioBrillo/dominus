@@ -59,3 +59,28 @@ export function euro(value: number | null | undefined): string {
     ? `€${value.toFixed(0)}`
     : 'not calculable';
 }
+
+/**
+ * A comparable sale shows its native amount; when it was converted to EUR
+ * the EUR equivalent and the dated ECB rate follow it (ADR-0123).
+ */
+export function comparablePrice(comp: NonNullable<ScoreResult['comps']>[number]): string {
+  const currency = (comp.currency ?? 'EUR').toUpperCase();
+  const safeCurrency = /^[A-Z]{3}$/.test(currency) ? currency : 'EUR';
+  const native = (comp.priceOriginal ?? comp.priceEur).toLocaleString('en-IE', {
+    style: 'currency',
+    currency: safeCurrency,
+    maximumFractionDigits: 0,
+  });
+  if (safeCurrency === 'EUR') return native;
+  const eur = comp.priceEur.toLocaleString('en-IE', {
+    style: 'currency',
+    currency: 'EUR',
+    maximumFractionDigits: 0,
+  });
+  const rate =
+    comp.fxRate !== undefined && comp.fxRateDate !== undefined
+      ? ` at ECB ${String(comp.fxRate)} (${comp.fxRateDate})`
+      : '';
+  return `${native} (${eur}${rate})`;
+}

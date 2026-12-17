@@ -136,13 +136,16 @@ export class DropExecutor {
       return { executed: false, reason: 'dry-run' };
     }
 
-    // Record the drop outcome.
+    // Record the drop outcome. A non-EUR renewal is never stored in the
+    // EUR-named column: the recorded saving would inflate the euro total
+    // (ADR-0123). RenewalSavingsService excludes it from the euro figure.
+    const renewalCurrency = (entry.renewalCurrency ?? 'EUR').toUpperCase();
     await this.#outcomeRepo.insert({
       domain: entry.domain,
       type: 'dropped',
       occurredAt: new Date().toISOString(),
       acquisitionCostEur: entry.acquisitionCost,
-      totalRenewalCostEur: entry.renewalCost,
+      ...(renewalCurrency === 'EUR' ? { totalRenewalCostEur: entry.renewalCost } : {}),
       notes: `Drop verdict executed. Last score: ${entry.currentScore ?? 'N/A'}`,
     });
 

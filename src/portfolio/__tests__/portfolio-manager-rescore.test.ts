@@ -73,7 +73,13 @@ describe('PortfolioManager.rescoreAll', () => {
     // Make the scoring engine return a HIGH calibrated score so the
     // verdict becomes Keep.
     vi.mocked(deps.comps.getSales).mockResolvedValue([
-      { domain: 'alpha.com', salePrice: 3000, saleDate: '2024-01-01', venue: 'sedo' },
+      {
+        domain: 'alpha.com',
+        salePrice: 3000,
+        saleDate: '2024-01-01',
+        venue: 'sedo',
+        currency: 'EUR',
+      },
     ]);
     vi.mocked(deps.keyword.getMetrics).mockResolvedValue({
       term: 'alpha',

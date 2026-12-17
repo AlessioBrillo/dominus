@@ -168,7 +168,7 @@ describe('ManualCompsProvider — word-boundary matching', () => {
   });
 
   it('handles multi-label ccTLDs by tokenising the SLD only', async () => {
-    // Arrange — foo.co.uk → SLD = "foo"
+    // Arrange - foo.co.uk → SLD = "foo"
     const path = writeCsv(
       'domain,price,date,venue\nfoo.co.uk,1000,2025-01-01,sedo\nbar.co.uk,500,2025-01-01,dan\n',
     );
@@ -178,5 +178,53 @@ describe('ManualCompsProvider — word-boundary matching', () => {
     const out = await provider.getSales('foo');
     expect(out).toHaveLength(1);
     expect(out[0]?.domain).toBe('foo.co.uk');
+  });
+});
+
+describe('ManualCompsProvider - currency (ADR-0123)', () => {
+  let dir: string;
+
+  beforeEach(() => {
+    dir = mkdtempSync(join(tmpdir(), 'dominus-comps-'));
+  });
+
+  afterEach(() => {
+    rmSync(dir, { recursive: true, force: true });
+  });
+
+  it('labels rows without a currency column using the declared default', async () => {
+    const path = writeCsv('domain,price,date,venue\napp.com,500,2025-01-01,sedo\n');
+    const provider = new ManualCompsProvider(path, undefined, 'usd');
+
+    const sales = await provider.getSales('app');
+
+    expect(sales).toHaveLength(1);
+    expect(sales[0]?.currency).toBe('USD');
+    expect(sales[0]?.salePrice).toBe(500);
+  });
+
+  it('lets a row-level currency column override the default', async () => {
+    const path = writeCsv(
+      'domain,price,date,venue,currency\napp.com,500,2025-01-01,sedo,GBP\napp.org,300,2025-01-01,dan,EUR\n',
+    );
+    const provider = new ManualCompsProvider(path, undefined, 'USD');
+
+    const sales = await provider.getSales('app');
+
+    expect(sales.map((sale) => [sale.domain, sale.currency])).toEqual([
+      ['app.com', 'GBP'],
+      ['app.org', 'EUR'],
+    ]);
+  });
+
+  it('skips rows whose currency is malformed instead of assuming EUR', async () => {
+    const path = writeCsv(
+      'domain,price,date,venue,currency\napp.com,500,2025-01-01,sedo,dollars\napp.net,300,2025-01-01,dan,USD\n',
+    );
+    const provider = new ManualCompsProvider(path);
+
+    const sales = await provider.getSales('app');
+
+    expect(sales.map((sale) => sale.domain)).toEqual(['app.net']);
   });
 });

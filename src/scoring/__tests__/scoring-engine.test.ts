@@ -27,6 +27,7 @@ function makeProviders(
           salePrice: p,
           saleDate: date,
           venue: 'namebio',
+          currency: 'EUR',
         })),
       ),
     },

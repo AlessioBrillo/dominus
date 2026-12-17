@@ -66,7 +66,15 @@ export interface SignalOutput {
  */
 export interface ComparableEvidence {
   domain: string;
+  /** EUR value used in the range; converted from the native price when needed. */
   priceEur: number;
+  /** Native sale price as reported by the source. */
+  priceOriginal?: number | undefined;
+  /** ISO 4217 code of `priceOriginal` (new receipts always carry it). */
+  currency?: string | undefined;
+  /** ECB reference rate: units of `currency` per 1 EUR, and its date. */
+  fxRate?: number | undefined;
+  fxRateDate?: string | undefined;
   saleDate: string;
   venue: string;
   reasons: string[];

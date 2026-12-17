@@ -53,6 +53,7 @@ describe('NameBioProvider', () => {
         salePrice: 500,
         saleDate: '2024-01-15',
         venue: 'NameJet',
+        currency: 'USD',
       },
     ]);
     expect(provider.source).toBe('namebio-byok');

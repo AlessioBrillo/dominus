@@ -3,11 +3,11 @@ import { describe, it, expect, vi } from 'vitest';
 import { PublicReportsCompsProvider } from '../public-reports-comps-provider.js';
 
 const REPORT = [
-  'domain,price,date,venue,sourceUrl',
-  'cloud.com,4000,2026-01-10,Namecheap,https://example.org/report/1',
-  'cloud.com,4000,2026-01-10,Namecheap,https://example.org/report/1',
-  'my-cloud.net,900,2025-06-02,Dan,https://example.org/report/2',
-  'unrelated.com,12000,2026-02-01,Sedo,https://example.org/report/3',
+  'domain,price,date,venue,currency,sourceUrl',
+  'cloud.com,4000,2026-01-10,Namecheap,USD,https://example.org/report/1',
+  'cloud.com,4000,2026-01-10,Namecheap,USD,https://example.org/report/1',
+  'my-cloud.net,900,2025-06-02,Dan,EUR,https://example.org/report/2',
+  'unrelated.com,12000,2026-02-01,Sedo,USD,https://example.org/report/3',
 ].join('\n');
 
 function response(body: string, ok = true, status = 200): Response {
@@ -74,7 +74,7 @@ describe('PublicReportsCompsProvider', () => {
 
   it('parses quoted CSV fields and matches multi-word terms', async () => {
     const quoted =
-      'domain,price,date,venue,sourceUrl\n"cloud shop.com",1500,2026-01-10,"Sedo, EU",https://example.org/report/4';
+      'domain,price,date,venue,currency,sourceUrl\n"cloud shop.com",1500,2026-01-10,"Sedo, EU",EUR,https://example.org/report/4';
     const fetchImpl = vi.fn(() => Promise.resolve(response(quoted)));
     const provider = new PublicReportsCompsProvider({
       url: 'https://example.org/sales.csv',
@@ -131,5 +131,53 @@ describe('PublicReportsCompsProvider', () => {
 
     expect(sales).toEqual([]);
     expect(provider.lastError).toContain('No public comps report URL');
+  });
+
+  it('fails closed when neither a currency column nor a configured currency exists', async () => {
+    const noCurrency = REPORT.replace(',currency', '');
+    const fetchImpl = vi.fn(() => Promise.resolve(response(noCurrency)));
+    const provider = new PublicReportsCompsProvider({
+      url: 'https://example.org/sales.csv',
+      attribution: 'Public daily sales report',
+      sourceUrl: 'https://example.org/report',
+      fetchImpl,
+    });
+
+    const sales = await provider.getSales('cloud');
+
+    expect(sales).toEqual([]);
+    expect(provider.lastError).toContain('currency');
+  });
+
+  it('uses the configured currency for a report with no currency column', async () => {
+    const noCurrency = REPORT.replace(',currency', '');
+    const fetchImpl = vi.fn(() => Promise.resolve(response(noCurrency)));
+    const provider = new PublicReportsCompsProvider({
+      url: 'https://example.org/sales.csv',
+      attribution: 'Public daily sales report',
+      sourceUrl: 'https://example.org/report',
+      currency: 'usd',
+      fetchImpl,
+    });
+
+    const sales = await provider.getSales('cloud');
+
+    expect(sales).toHaveLength(2);
+    expect(sales.map((sale) => sale.currency)).toEqual(['USD', 'USD']);
+  });
+
+  it('parses the row-level currency column when present', async () => {
+    const fetchImpl = vi.fn(() => Promise.resolve(response(REPORT)));
+    const provider = new PublicReportsCompsProvider({
+      url: 'https://example.org/sales.csv',
+      attribution: 'Public daily sales report',
+      sourceUrl: 'https://example.org/report',
+      currency: 'GBP',
+      fetchImpl,
+    });
+
+    const sales = await provider.getSales('cloud');
+
+    expect(sales.map((sale) => sale.currency)).toEqual(['USD', 'EUR']);
   });
 });
