@@ -1,4 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+import type { FxRateProvider } from '../providers/fx/ecb-fx-rate-provider.js';
+import { loadRenewalToEur } from '../portfolio/renewal-cost.js';
 import { hasMonetaryEvidence, isTrademarkClear } from '../scoring/decision-contract.js';
 import type { ListingProvider } from '../providers/listing/listing-provider.js';
 import type { ListingRepository } from '../db/repositories/listing-repository.js';
@@ -45,6 +47,7 @@ export class ListingManager {
     listingSettingsRepo?: TenantListingSettingsRepository,
     outcomeRepo?: OutcomeRepository,
     portfolioRepo?: PortfolioRepository,
+    private readonly fx?: FxRateProvider,
   ) {
     this.#provider = provider;
     this.#repo = repo;
@@ -505,7 +508,7 @@ export class ListingManager {
       const entry = await this.#portfolioRepo.findByDomain(listing.domain);
       if (entry) {
         acquisitionCostEur = entry.acquisitionCost;
-        totalRenewalCostEur = entry.renewalCost;
+        totalRenewalCostEur = (await loadRenewalToEur([entry], this.fx))(entry)?.eur;
       }
     }
 

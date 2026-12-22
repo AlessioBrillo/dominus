@@ -108,6 +108,7 @@ import { RDAP_ORG_UNIVERSAL } from '../providers/rdap/rdap-bootstrap.js';
 import { rdapUrlOrigin } from '../providers/rdap/rdap-consensus-validator.js';
 import type { DnsProvider } from '../providers/dns/dns-provider.js';
 import { buildScoringEngine } from './scoring-factory.js';
+import { EcbFxRateProvider } from '../providers/fx/ecb-fx-rate-provider.js';
 import type { PurchaseService as PurchaseServiceType } from '../services/purchase-service.js';
 import { AcquisitionRepository } from '../db/repositories/acquisition-repository.js';
 import { AcquisitionService } from '../services/acquisition-service.js';
@@ -1186,11 +1187,14 @@ export async function createDependencies(config: Config): Promise<DominusDepende
     );
 
   // --- Scoring ---
+  // One source of dated euro rates for comparables and renewals (ADR-0123).
+  const fxProvider = new EcbFxRateProvider();
   const { currentWeights, engine } = buildScoringEngine(
     cachedKeywordProvider,
     cachedCompsProvider,
     config,
     metrics,
+    fxProvider,
   );
 
   // The onboarding sample must never call a rate-limited third-party API:
@@ -1470,6 +1474,7 @@ export async function createDependencies(config: Config): Promise<DominusDepende
     repos.tenantListingSettingsRepo,
     repos.outcomeRepo,
     repos.portfolioRepo,
+    fxProvider,
   );
   const autoListingRepo = new AutoListingRepository(repos.provider);
   const autoListingService = new AutoListingService(
@@ -1557,6 +1562,7 @@ export async function createDependencies(config: Config): Promise<DominusDepende
   const sustainabilityService = new PortfolioSustainabilityService({
     portfolioRepo: repos.portfolioRepo,
     revenueRepo: repos.monetizationRevenueRepo,
+    fx: fxProvider,
   });
 
   const jobQueueService = createJobQueueService(provider, {
@@ -1644,6 +1650,7 @@ export async function createDependencies(config: Config): Promise<DominusDepende
     },
     usageEnforcer,
   );
+  portfolioManager.setFxProvider(fxProvider);
 
   // The monthly digest reports realised savings only. It is the recurring
   // touchpoint that turns a one-off import into a renewal habit (ADR-0120).
@@ -1666,6 +1673,8 @@ export async function createDependencies(config: Config): Promise<DominusDepende
       repos.candidateRepo,
       repos.scoringRepo,
       config.RESCORE_BATCH_CONCURRENCY,
+      undefined,
+      fxProvider,
     ),
   );
   // Carry-cost signal (M5): refine Keep verdicts into Reprice when the ad
@@ -1694,17 +1703,24 @@ export async function createDependencies(config: Config): Promise<DominusDepende
   // scheduler job is registered only with DROP_EXECUTION_ENABLED=true and
   // execution is dry-run while DROP_EXECUTION_DRY_RUN=true. The CLI can be
   // used deliberately with `dominus portfolio execute-drops --apply`.
-  const dropExecutor = new DropExecutor(repos.portfolioRepo, repos.outcomeRepo, notifiers, {
-    dryRun: config.DROP_EXECUTION_DRY_RUN,
-    hardDelete: config.DROP_EXECUTION_HARD_DELETE,
-    cooldownDays: config.DROP_EXECUTION_COOLDOWN_DAYS,
-  });
+  const dropExecutor = new DropExecutor(
+    repos.portfolioRepo,
+    repos.outcomeRepo,
+    notifiers,
+    {
+      dryRun: config.DROP_EXECUTION_DRY_RUN,
+      hardDelete: config.DROP_EXECUTION_HARD_DELETE,
+      cooldownDays: config.DROP_EXECUTION_COOLDOWN_DAYS,
+    },
+    fxProvider,
+  );
   const accuracyAnalyzer = new PredictionAccuracyAnalyzer(repos.provider, repos.outcomeRepo);
   const reportService = new PortfolioReportService(
     repos.portfolioRepo,
     repos.outcomeRepo,
     config.DROP_SCORE_THRESHOLD,
     config.RENEWAL_WARNING_DAYS,
+    fxProvider,
   );
 
   // --- Watchlist ---
@@ -1805,7 +1821,11 @@ export async function createDependencies(config: Config): Promise<DominusDepende
   // The outcomes are read per request, inside the tenant context of the
   // request: a snapshot taken at boot belongs to no customer (and, under the
   // strict row-level-security policies, to nobody at all).
-  const pnlService = new PnlService(repos.portfolioRepo, () => repos.outcomeRepo.findAll());
+  const pnlService = new PnlService(
+    repos.portfolioRepo,
+    () => repos.outcomeRepo.findAll(),
+    fxProvider,
+  );
 
   // --- Backup (ADR-0054: onSuccess feeds the BackupStale alert metric) ---
   const backupService = new BackupService({

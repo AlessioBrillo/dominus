@@ -110,7 +110,7 @@ const FAQ = [
   },
   {
     q: 'Which registrars can I import from?',
-    a: 'GoDaddy, Namecheap and Cloudflare exports are recognised automatically, and any CSV with domain, renewal date and renewal cost works. Each price keeps its own currency; nothing is converted.',
+    a: 'GoDaddy, Namecheap and Cloudflare exports are recognised automatically, and any CSV with domain, renewal date and renewal cost works. Each price keeps its own currency; totals and verdicts use the dated ECB rate.',
   },
   {
     q: 'Can I leave, or run it myself?',

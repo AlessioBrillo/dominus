@@ -20,7 +20,7 @@ export interface PortfolioEntry {
   renewalDate: string;
   acquisitionCost: number;
   renewalCost: number;
-  /** ISO 4217 code the registrar billed in; amounts are never converted. */
+  /** ISO 4217 code the registrar billed in; euro figures are derived with a dated rate. */
   renewalCurrency?: string | undefined;
   registrar: string;
   currentScore?: number | undefined;

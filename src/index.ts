@@ -646,6 +646,7 @@ async function main(): Promise<void> {
         });
       },
       deps.eventRepo,
+      (domain) => deps.portfolioManager.dropReceipt(domain),
     ),
   );
   protectedRouter.use(

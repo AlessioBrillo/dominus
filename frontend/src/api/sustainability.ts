@@ -7,8 +7,9 @@ export interface CarryCostResult {
   domain: string;
   verdict: CarryCostVerdict;
   annualRevenueEur: number;
-  annualCarryCostEur: number;
-  netAnnualEur: number;
+  /** `null` when the renewal currency has no exchange rate to euro. */
+  annualCarryCostEur: number | null;
+  netAnnualEur: number | null;
   reason: string;
 }
 

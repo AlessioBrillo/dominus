@@ -43,7 +43,7 @@ const portfolioImportSchema = z.object({
         domain: z.string().min(1).max(255),
         renewalDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/u),
         renewalCost: z.number().nonnegative(),
-        // The currency the registrar billed in; nothing is converted.
+        // The currency the registrar billed in; the row keeps it.
         renewalCurrency: z
           .string()
           .regex(/^[A-Z]{3}$/u)
@@ -129,6 +129,7 @@ export function createPortfolioRouter(
           res.json({
             realisedAvoidedRenewalEur: 0,
             count: 0,
+            unconvertedCount: 0,
             events: [],
             available: false,
           });
@@ -477,6 +478,7 @@ export function createPortfolioRouter(
         }
 
         const outcome = await outcomeRepo.insert({
+          ...(parsed.data.type === 'dropped' ? await manager.dropReceipt(domain) : {}),
           domain,
           type: parsed.data.type,
           occurredAt: new Date(parsed.data.occurredAt).toISOString(),

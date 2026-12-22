@@ -10,13 +10,14 @@ import {
   type ScoringConfig,
 } from '../scoring/index.js';
 import type { MetricsCollector } from '../app/metrics-collector.js';
-import { EcbFxRateProvider } from '../providers/fx/ecb-fx-rate-provider.js';
+import { EcbFxRateProvider, type FxRateProvider } from '../providers/fx/ecb-fx-rate-provider.js';
 
 export function buildScoringEngine(
   keywordProvider: KeywordProvider,
   compsProvider: CompsProvider,
   config: Config,
   metrics?: MetricsCollector,
+  fx: FxRateProvider = new EcbFxRateProvider(),
 ): { currentWeights: ScoringWeights; engine: ScoringEngine } {
   const weightsOverridePath =
     config.SCORING_WEIGHTS_OVERRIDE ||
@@ -62,7 +63,7 @@ export function buildScoringEngine(
     scoringConfig,
     tldBonuses,
     metrics,
-    new EcbFxRateProvider(),
+    fx,
   );
 
   return { currentWeights, engine };

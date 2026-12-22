@@ -1,4 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+import type { FxRateProvider } from '../providers/fx/ecb-fx-rate-provider.js';
+import { loadRenewalToEur } from './renewal-cost.js';
 import { randomUUID } from 'node:crypto';
 import { toBatches } from '../utils/array.js';
 import type { PortfolioEntry } from '../types/portfolio.js';
@@ -43,6 +45,7 @@ export class PortfolioRescoreService {
     private readonly scoringRepo: ScoringRepository,
     private readonly concurrency: number = 5,
     private readonly retentionDays: number = RESCORE_RETENTION_DAYS,
+    private readonly fx?: FxRateProvider,
   ) {}
 
   async rescore(entries: PortfolioEntry[]): Promise<RescoreSummary> {
@@ -106,10 +109,11 @@ export class PortfolioRescoreService {
 
   private async rescoreOne(entry: PortfolioEntry, runId: string): Promise<RescoreOutcome> {
     try {
+      const renewal = (await loadRenewalToEur([entry], this.fx))(entry);
       const score = await this.engine.score({
         domain: entry.domain,
         isCloseout: false,
-        renewalCost: entry.renewalCost,
+        renewalCost: renewal?.eur,
       });
 
       // Collect provider errors from signal status for observability

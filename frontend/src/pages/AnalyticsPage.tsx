@@ -113,6 +113,13 @@ export function PnlSection() {
         <StatCard label="Holding Costs" value={`€${s.holdingCostsEur.toFixed(0)}`} />
       </div>
 
+      {(s.unconvertedRenewals ?? 0) > 0 && (
+        <p className="text-sm text-warning" role="note">
+          {String(s.unconvertedRenewals)} renewal(s) are billed in a currency with no exchange rate
+          to euro and are not in these totals.
+        </p>
+      )}
+
       {data.monthlyTrend.length > 0 && (
         <Card>
           <CardHeader>
