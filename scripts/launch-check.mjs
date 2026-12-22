@@ -824,13 +824,23 @@ if (baseUrl) {
     assert(html.status === 200, `HTML answered ${html.status}`);
     assert(json.json?.domain === 'example.com', 'the JSON does not name example.com');
     const expectedValue = json.json?.score?.expectedValue;
-    assert(typeof expectedValue === 'number', 'the JSON carries no expectedValue');
-    const rendered = `€${expectedValue.toFixed(0)}`;
+    if (expectedValue === undefined || expectedValue === null) {
+      // No comparable sales: the money is withheld (ADR-0119), and the page
+      // must say so too instead of showing a figure the JSON does not have.
+      assert(
+        /not calculable/i.test(html.text),
+        'the JSON withholds the expected value, but the HTML does not say it is not calculable',
+      );
+      return 'both withhold the value: fewer than 3 comparable sales';
+    }
+    assert(typeof expectedValue === 'number', 'the JSON expectedValue is not a number');
+    // The page shows the range; the expected value itself is in its JSON-LD.
+    const inJsonLd = [...html.text.matchAll(/"value":\s*(-?[\d.]+)/g)].map((m) => Number(m[1]));
     assert(
-      html.text.includes(rendered),
-      `the HTML does not carry the expected value the JSON reports (${rendered})`,
+      inJsonLd.includes(expectedValue),
+      `the HTML does not carry the expected value the JSON reports (${expectedValue})`,
     );
-    return `expected value ${rendered} in both representations`;
+    return `expected value ${expectedValue} in both representations`;
   });
 
   await check('live', 'sitemap and robots', async () => {

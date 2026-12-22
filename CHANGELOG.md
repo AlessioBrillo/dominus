@@ -12,7 +12,9 @@ All notable changes to this project will be documented in this file. See [standa
   windows in the privacy notice were never applied. Both are fixed;
   `check:sql-portability` now fails an `INSERT` into a row-level-security
   table that does not name `tenant_id`, and the Cloud acceptance waits for a
-  tenant's pipeline run to reach `completed`.
+  tenant's pipeline run to reach `completed`. `launch:check` no longer fails a
+  deployment whose public page correctly answers "not calculable" because it
+  has no comparable sales.
 - **honest money (ADR-0123):** comparable sales now carry an explicit ISO 4217
   currency; NameBio's USD prices are converted to EUR with the dated ECB daily
   reference rate (cached six hours, stale snapshot kept with its date) instead
