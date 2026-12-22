@@ -1045,6 +1045,37 @@ async function main() {
     }
   });
 
+  await check('a pipeline run of a tenant completes in the worker', async () => {
+    // A run that finished its stages but failed when it stored its metrics
+    // under row-level security was retried three times and reported failed.
+    const run = await api(keys[TENANT_A], '/api/v1/runs', {
+      method: 'POST',
+      body: { keywords: ['completes-in-worker'] },
+    });
+    assert(
+      run.status === 202 || run.status === 200,
+      `expected 202, got ${run.status}: ${run.text.slice(0, 200)}`,
+    );
+    const where = `job_type = 'PIPELINE_RUN' AND tenant_id = '${TENANT_A}'`;
+    const deadline = Date.now() + 90_000;
+    let status = '';
+    while (Date.now() < deadline) {
+      status = sqlOwner(`SELECT status FROM job_queue WHERE ${where} ORDER BY id DESC LIMIT 1`);
+      if (status === 'completed' || status === 'failed') break;
+      await sleep(1000);
+    }
+    if (status !== 'completed') {
+      const jobs = sqlOwner(
+        `SELECT status, attempts, coalesce(error, '') FROM job_queue WHERE ${where} ORDER BY id DESC LIMIT 3`,
+      );
+      throw new Error(`the PIPELINE_RUN job ended as '${status}'\n--- rows ---\n${jobs}`);
+    }
+    const metrics = Number(
+      sqlOwner(`SELECT count(*) FROM pipeline_metrics WHERE tenant_id = '${TENANT_A}'`),
+    );
+    assert(metrics > 0, 'the run stored no stage metrics for the tenant');
+  });
+
   await check('the worker and the scheduler are alive', async () => {
     // The API does not expose the worker route when the worker is a
     // separate process (WORKER_ENABLED=false on the api container): the
