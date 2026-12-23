@@ -3,6 +3,7 @@ import { PlanLimitBanner } from '@/components/PlanLimitBanner';
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useConfirmRenewal, usePortfolioList, useUpdateVerdict } from '@/hooks/usePortfolio';
+import { useLegalContent } from '@/hooks/useLegalContent';
 import { RenewalSavingsCard } from '@/components/RenewalSavingsCard';
 import { PageHeader } from '@/components/PageHeader';
 import { Badge } from '@/components/ui/badge';
@@ -40,6 +41,8 @@ function priority(entry: PortfolioEntry, days: number): number {
 export function RenewalReviewPage() {
   const { data: portfolio = [], isLoading } = usePortfolioList();
   const updateVerdict = useUpdateVerdict();
+  const status = useLegalContent().data?.status;
+  const hosted = status === 'cloud_free' || status === 'cloud_paid';
   const confirmRenewal = useConfirmRenewal();
   const [reasonPrompt, setReasonPrompt] = useState<{
     domain: string;
@@ -118,13 +121,15 @@ export function RenewalReviewPage() {
         <RenewalSavingsCard />
         <Card data-testid="digest-info">
           <CardHeader>
-            <h3 className="text-sm font-semibold text-text-primary">Monthly digest</h3>
+            <h3 className="text-sm font-semibold text-text-primary">Renewal digest</h3>
           </CardHeader>
           <CardContent>
             <p className="text-xs text-text-muted">
-              This review is emailed to you on the first day of the month. It reports only drops
-              already recorded before their renewal date — never a projected saving. Turn it off in
-              Settings → Notifications.
+              {hosted
+                ? 'This review is emailed to you on the first day of the month, or every Monday on Pro and Portfolio.'
+                : 'With email configured, this review is sent on the first day of the month.'}{' '}
+              It lists the domains still to decide and counts only drops already recorded, never a
+              projected saving. Turn it off in Settings → Notifications.
             </p>
           </CardContent>
         </Card>

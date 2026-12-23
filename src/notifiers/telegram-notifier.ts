@@ -12,11 +12,12 @@ export class TelegramNotifier implements Notifier {
 
   constructor(private readonly config: TelegramNotifierConfig) {}
 
-  async send(alert: Notification): Promise<void> {
+  async send(alert: Notification): Promise<void | false> {
     const emoji = alert.severity === 'critical' ? '🔴' : alert.severity === 'warning' ? '🟡' : '🟢';
+    // Plain text: legacy Markdown rejects the lone underscore of `renewal_critical`.
     const text =
-      `${emoji} *DOMINUS Alert* — ${alert.alertType}\n` +
-      `Domain: \`${alert.domain}\`\n` +
+      `${emoji} DOMINUS Alert — ${alert.alertType}\n` +
+      `Domain: ${alert.domain}\n` +
       `Severity: ${alert.severity}\n` +
       `Message: ${alert.message}` +
       (alert.details ? `\nDetails: ${alert.details}` : '');
@@ -30,7 +31,6 @@ export class TelegramNotifier implements Notifier {
           body: JSON.stringify({
             chat_id: this.config.chatId,
             text,
-            parse_mode: 'Markdown',
             disable_web_page_preview: true,
           }),
         },
@@ -38,11 +38,13 @@ export class TelegramNotifier implements Notifier {
       if (!response.ok) {
         const body = await response.text();
         process.stderr.write(`Telegram API error: ${response.status} ${body}\n`);
+        return false;
       }
     } catch (err) {
       process.stderr.write(
         `Telegram notification failed: ${err instanceof Error ? err.message : String(err)}\n`,
       );
+      return false;
     }
   }
 }
