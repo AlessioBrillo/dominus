@@ -232,8 +232,7 @@ app_env = {
   # (ADR-0107). Without SMTP_URL the signup refuses to create anything.
   SMTP_URL = "smtp://user:pass@smtp.example.com:587"
 
-  # The master key of the credential vault: it encrypts the provider
-  # credentials and the webhook URL of the notification channels.
+  # The master key that encrypts the tenants' notification webhook addresses.
   VAULT_ENCRYPTION_KEY = "<generated, 32+ bytes>"
 
   # Optional second trademark source.

@@ -316,6 +316,10 @@ estimates and subject to change.
 - [x] Free tier: rate-limited pipeline runs, single user
 - [x] Pro tier (€29/mo): 500 candidates scored/month, 3 team seats, email support
       (support channel is ops, deferred to v1.1.0)
+- [x] ~~Sample portfolio in the workspace~~ — decided against (2026-12-22): the
+      anonymous demo and the onboarding sample already show the value
+- [x] ~~`GET /plans` endpoint~~ — not needed: `published-limits.test.ts` ties the
+      published copy to the enforced limits
 - [x] Portfolio tier (€79/mo, internal id `team`): 2,500 domains, self-service
       (ADR-0124); Enterprise is arranged by agreement (ADR-0121)
 - [x] Stripe billing integration (subscriptions + customer portal)

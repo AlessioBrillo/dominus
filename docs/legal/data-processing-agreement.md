@@ -43,15 +43,15 @@ data has been deleted or returned, as described in section 6.
 The processor processes personal data on behalf of the controller solely to
 provide the service, on the controller's instructions:
 
-| Purpose | Data | Art. 6(1) basis |
-|---|---|---|
-| Authentication and access control | email address, API key metadata, session tokens, SSO identifiers | art. 6(1)(b) — the contract with the controller |
-| Team administration | team membership, seat allocation, invitation records | art. 6(1)(b) |
-| Usage metering and plan enforcement | number of pipeline runs and API calls per tenant | art. 6(1)(b) |
-| Billing and accounting | customer identifier, invoice and tax details, payment records | art. 6(1)(c) — legal obligation |
-| Service operation | the domains, candidates, scores, portfolio entries, listings, automation journals | art. 6(1)(b) |
-| Automated actions audit | the automation journal and audit trail | art. 6(1)(b) and (f) — legitimate interest in evidencing automated actions |
-| Security and diagnostics | IP address, request identifiers, user agent, error traces | art. 6(1)(f) — legitimate interest in operating and securing the service |
+| Purpose                             | Data                                                                              | Art. 6(1) basis                                                            |
+| ----------------------------------- | --------------------------------------------------------------------------------- | -------------------------------------------------------------------------- |
+| Authentication and access control   | email address, API key metadata, session tokens, SSO identifiers                  | art. 6(1)(b) — the contract with the controller                            |
+| Team administration                 | team membership, seat allocation, invitation records                              | art. 6(1)(b)                                                               |
+| Usage metering and plan enforcement | number of pipeline runs and API calls per tenant                                  | art. 6(1)(b)                                                               |
+| Billing and accounting              | customer identifier, invoice and tax details, payment records                     | art. 6(1)(c) — legal obligation                                            |
+| Service operation                   | the domains, candidates, scores, portfolio entries, listings, automation journals | art. 6(1)(b)                                                               |
+| Automated actions audit             | the automation journal and audit trail                                            | art. 6(1)(b) and (f) — legitimate interest in evidencing automated actions |
+| Security and diagnostics            | IP address, request identifiers, user agent, error traces                         | art. 6(1)(f) — legitimate interest in operating and securing the service   |
 
 ## 3. Categories of data subjects and personal data
 
@@ -73,13 +73,13 @@ The processor engages the following sub-processors, which are bound by
 written agreements that impose data protection obligations no less
 protective than those in this agreement:
 
-| Sub-processor | Purpose | Location |
-|---|---|---|
-| Hetzner Online GmbH | Hosting of the application and the database | Germany |
-| Backblaze Inc. | Off-host backup storage (when enabled) | United States |
-| Stripe Payments Europe Ltd. | Subscription billing and tax calculation | Ireland / United States |
-| Okta, Inc. (Auth0) | Single sign-on (when used) | United States |
-| The controller's SMTP provider | Delivery of the team invitations | As configured by the controller |
+| Sub-processor                  | Purpose                                     | Location                        |
+| ------------------------------ | ------------------------------------------- | ------------------------------- |
+| Hetzner Online GmbH            | Hosting of the application and the database | Germany                         |
+| Backblaze Inc.                 | Off-host backup storage (when enabled)      | United States                   |
+| Stripe Payments Europe Ltd.    | Subscription billing and tax calculation    | Ireland / United States         |
+| Okta, Inc. (Auth0)             | Single sign-on (when used)                  | United States                   |
+| The controller's SMTP provider | Delivery of the team invitations            | As configured by the controller |
 
 Transfers outside the European Union are covered by the European Commission's
 standard contractual clauses and, where the recipient is certified, the
@@ -93,8 +93,8 @@ in the privacy notice of the deployment.
 
 Technical and organisational measures, implemented in the service:
 
-- TLS for data in transit; encryption at rest for the provider credentials
-  held in the tenant credential vault;
+- TLS for data in transit; encryption at rest for the stored
+  notification webhook addresses;
 - tenant isolation enforced in the database with row-level security, not
   only in the application, with the application role separated from the
   database owner;
@@ -151,12 +151,12 @@ Italian law. The jurisdiction provisions of the Terms of Service apply.
 
 ## Appendix — configuration the operator may tighten
 
-| Setting | Default |
-|---|---|
-| `AUTOMATION_AUDIT_RETENTION_DAYS` | 90 |
-| `PUBLIC_SCORES_RETENTION_DAYS` | 90 |
-| `EVENTS_RETENTION_DAYS` | 180 |
-| `BACKUP_RETENTION_DAYS` | 30 |
+| Setting                           | Default |
+| --------------------------------- | ------- |
+| `AUTOMATION_AUDIT_RETENTION_DAYS` | 90      |
+| `PUBLIC_SCORES_RETENTION_DAYS`    | 90      |
+| `EVENTS_RETENTION_DAYS`           | 180     |
+| `BACKUP_RETENTION_DAYS`           | 30      |
 
 ## Appendix — records of processing activities (art. 30)
 

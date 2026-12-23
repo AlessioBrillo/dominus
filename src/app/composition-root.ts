@@ -142,8 +142,6 @@ import { PipelineUsageEnforcer } from '../services/pipeline-usage-enforcer.js';
 import { AcquisitionFunnelService } from '../services/acquisition-funnel-service.js';
 import { FunnelRepository } from '../db/repositories/funnel-repository.js';
 import { AnonScoringService } from '../services/anon-scoring-service.js';
-import { TenantCredentialRepository } from '../db/repositories/tenant-credential-repository.js';
-import { CredentialVaultService } from '../services/credential-vault-service.js';
 import { RegistrarCatalogService } from '../services/registrar-catalog-service.js';
 import { ListingRepository } from '../db/repositories/listing-repository.js';
 import { ApiKeyRepository } from '../db/repositories/api-key-repository.js';
@@ -285,8 +283,6 @@ export interface DominusDependencies {
   tenantListingSettingsRepo: TenantListingSettingsRepository;
   revenueIngestionService: RevenueIngestionService;
   sustainabilityService: PortfolioSustainabilityService;
-  /** Tenant credential vault (ADR-0085). Undefined when VAULT_ENCRYPTION_KEY is not set. */
-  credentialVault: CredentialVaultService;
   /** Registrar catalog service (ADR-0086): price matrix and TCO comparison. */
   registrarCatalog: RegistrarCatalogService;
 
@@ -344,7 +340,6 @@ interface BuiltRepositories {
   monetizationRevenueRepo: MonetizationRevenueRepository;
   tenantListingSettingsRepo: TenantListingSettingsRepository;
   domainSiteRepo: DomainSiteRepository;
-  tenantCredentialRepo: TenantCredentialRepository;
   signupVerificationRepo: SignupVerificationRepository;
   magicLinkTokenRepo: MagicLinkTokenRepository;
   tenantNotificationSettingsRepo: TenantNotificationSettingsRepository;
@@ -427,7 +422,6 @@ function buildMainRepositories(
   | 'monetizationRevenueRepo'
   | 'tenantListingSettingsRepo'
   | 'domainSiteRepo'
-  | 'tenantCredentialRepo'
   | 'signupVerificationRepo'
   | 'magicLinkTokenRepo'
   | 'tenantNotificationSettingsRepo'
@@ -442,7 +436,6 @@ function buildMainRepositories(
     monetizationRevenueRepo: new MonetizationRevenueRepository(provider),
     tenantListingSettingsRepo: new TenantListingSettingsRepository(provider),
     domainSiteRepo: new DomainSiteRepository(provider),
-    tenantCredentialRepo: new TenantCredentialRepository(provider),
     signupVerificationRepo: new SignupVerificationRepository(provider),
     magicLinkTokenRepo: new MagicLinkTokenRepository(provider),
     tenantNotificationSettingsRepo: new TenantNotificationSettingsRepository(provider),
@@ -839,15 +832,6 @@ export async function createDependencies(config: Config): Promise<DominusDepende
     mobileDeviceRepo,
     pushSubscriptionRepo,
   };
-
-  // --- Credential Vault (ADR-0085) ---
-  // Per-tenant encrypted provider credentials. Fail-closed when
-  // VAULT_ENCRYPTION_KEY is unset: writes refuse, reads return null.
-  const tenantCredentialRepo = new TenantCredentialRepository(repos.provider);
-  const credentialVault = new CredentialVaultService(
-    config.VAULT_ENCRYPTION_KEY,
-    tenantCredentialRepo,
-  );
 
   // --- Auth Provider ---
   // Selected via AUTH_PROVIDER (env/db/auth0) — see ADR-0032.
@@ -1926,7 +1910,6 @@ export async function createDependencies(config: Config): Promise<DominusDepende
     autoListingService,
     revenueIngestionService: revenueIngestion,
     sustainabilityService,
-    credentialVault,
     registrarCatalog,
     jobQueueService,
     worker,

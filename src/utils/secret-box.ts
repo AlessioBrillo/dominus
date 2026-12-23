@@ -2,7 +2,7 @@
 /**
  * Authenticated encryption for secrets that belong to a tenant.
  *
- * The format is the one the credential vault already uses, so a secret
+ * The format is the one the retired credential vault used (ADR-0125), so a secret
  * encrypted here and one encrypted by the vault share the same envelope:
  *
  *   base64( salt(16) || nonce(12) || ciphertext || tag(16) )
