@@ -11,7 +11,16 @@ function cell(value: string | number | undefined): string {
 
 /** The portfolio as a CSV a spreadsheet (or this tool's importer) can read back. */
 export function portfolioToCsv(entries: readonly PortfolioEntry[]): string {
-  const header = ['domain', 'renewal_date', 'renewal_cost', 'currency', 'registrar', 'verdict'];
+  const header = [
+    'domain',
+    'renewal_date',
+    'renewal_cost',
+    'currency',
+    'registrar',
+    'verdict',
+    'decision',
+    'archived_as',
+  ];
   const rows = entries.map((e) =>
     [
       e.domain,
@@ -20,6 +29,8 @@ export function portfolioToCsv(entries: readonly PortfolioEntry[]): string {
       e.renewalCurrency ?? 'EUR',
       e.registrar,
       e.verdict,
+      e.decision,
+      e.closedAs,
     ]
       .map(cell)
       .join(','),

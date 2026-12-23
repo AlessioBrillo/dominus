@@ -319,7 +319,7 @@ export class SchedulerService {
       this.#register(
         'drop-execution',
         this.config.SCHEDULER_DROP_EXECUTION_CRON,
-        'Execute confirmed drop verdicts (opt-in; dry-run until DROP_EXECUTION_DRY_RUN=false)',
+        'Execute the drops a person decided (opt-in; dry-run until DROP_EXECUTION_DRY_RUN=false)',
         async () => {
           const result = await this.dropExecutor!.executeAll();
           const msg = `Drop execution: ${result.executed.length} executed, ${result.skipped.length} skipped, ${result.errors.length} errors`;

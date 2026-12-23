@@ -134,8 +134,23 @@ export class PortfolioManager {
     await this.repo.updateCosts(domain, acquisitionCost, renewalCost);
   }
 
-  async updateVerdict(domain: string, verdict: Verdict, reason?: string): Promise<void> {
-    await this.repo.updateVerdict(domain, verdict, reason);
+  /** The person's decision: the engine never overwrites it (ADR-0126). */
+  async decide(domain: string, decision: Verdict, reason?: string): Promise<void> {
+    await this.repo.setDecision(domain, decision, reason);
+  }
+
+  async find(domain: string): Promise<PortfolioEntry | null> {
+    return this.repo.findByDomain(domain);
+  }
+
+  /**
+   * A `renewed` outcome on an archived domain puts it back under monitoring,
+   * so it has to fit the plan allowance like a new one.
+   */
+  async assertCanReopen(domain: string): Promise<void> {
+    if (!this.#usageEnforcer?.enabled) return;
+    const entry = await this.repo.findByDomain(domain);
+    if (entry?.closedAt !== undefined) await this.#usageEnforcer.checkAndRecordTracked(1);
   }
 
   async updateNotes(domain: string, notes: string): Promise<void> {
@@ -172,7 +187,7 @@ export class PortfolioManager {
   }
 
   async refreshVerdicts(): Promise<void> {
-    const entries = await this.repo.findAll();
+    const entries = await this.repo.findOpen();
     const toEur = await this.#toEur(entries);
     for (const entry of entries) {
       const result = computeDropVerdict(entry, this.#dropConfig, toEur);

@@ -85,6 +85,12 @@ export interface PortfolioEntry {
   suggestedListPrice?: number;
   verdict: string;
   verdictReason?: string;
+  /** What the person decided for this renewal; `verdict` is the engine's opinion. */
+  decision?: string;
+  decisionReason?: string;
+  /** Set when the domain was dropped, sold or expired: archived, not monitored. */
+  closedAt?: string;
+  closedAs?: 'dropped' | 'sold' | 'expired';
   notes?: string;
 }
 

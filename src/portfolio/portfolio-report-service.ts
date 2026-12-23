@@ -25,10 +25,13 @@ export class PortfolioReportService {
   ) {}
 
   async generate(): Promise<PortfolioReport> {
-    const entries = await this.portfolioRepo.findAll();
+    const all = await this.portfolioRepo.findAll();
+    // Archived domains cost nothing more: they count in the realised result
+    // (what was paid and earned), not in the burn, the verdicts or the risk.
+    const entries = all.filter((e) => e.closedAt === undefined);
     const totalDomains = entries.length;
 
-    if (totalDomains === 0) {
+    if (all.length === 0) {
       return {
         generatedAt: new Date().toISOString(),
         totalDomains: 0,
@@ -53,8 +56,8 @@ export class PortfolioReportService {
       };
     }
 
-    const totalAcquisitionCost = entries.reduce((s, e) => s + e.acquisitionCost, 0);
-    const toEur = await loadRenewalToEur(entries, this.fx);
+    const totalAcquisitionCost = all.reduce((s, e) => s + e.acquisitionCost, 0);
+    const toEur = await loadRenewalToEur(all, this.fx);
     const renewalEur = (e: PortfolioEntry): number => toEur(e)?.eur ?? 0;
     const totalAnnualRenewalCost = entries.reduce((s, e) => s + renewalEur(e), 0);
     const unconvertedRenewals = entries.filter((e) => toEur(e) === undefined).length;
@@ -97,7 +100,7 @@ export class PortfolioReportService {
     const totalRealisedRevenue = soldOutcomes.reduce((s, o) => s + (o.salePriceEur ?? 0), 0);
 
     const totalOutcomes = await this.outcomeRepo.findAll();
-    const totalRenewalCostPaid = entries.reduce((s, e) => {
+    const totalRenewalCostPaid = all.reduce((s, e) => {
       const renewals = totalOutcomes.filter(
         (o) => o.domain === e.domain && o.type === 'renewed',
       ).length;

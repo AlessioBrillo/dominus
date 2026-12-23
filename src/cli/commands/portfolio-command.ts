@@ -36,7 +36,7 @@ export function registerPortfolioCommand(program: Command, deps: PortfolioComman
       }
       for (const { entry, renewalClock } of summaries) {
         process.stdout.write(
-          `  ${entry.domain.padEnd(30)} verdict: ${entry.verdict.padEnd(8)} days: ${String(renewalClock.daysUntilRenewal).padStart(4)}  cost: ${entry.renewalCurrency ?? 'EUR'} ${entry.renewalCost}\n`,
+          `  ${entry.domain.padEnd(30)} verdict: ${entry.verdict.padEnd(8)} ${entry.closedAs ?? (entry.decision ? `decided: ${entry.decision}` : 'to decide')}  days: ${String(renewalClock.daysUntilRenewal).padStart(4)}  cost: ${entry.renewalCurrency ?? 'EUR'} ${entry.renewalCost}\n`,
         );
       }
     });
@@ -140,7 +140,7 @@ Imported ${String(imported)} of ${String(result.rows.length)} domains.
   portfolio
     .command('execute-drops')
     .description(
-      'Execute confirmed drop verdicts (dry-run by default; --apply needs DROP_EXECUTION_ENABLED=true)',
+      'Execute the drops you decided (dry-run by default; --apply needs DROP_EXECUTION_ENABLED=true)',
     )
     .option('--apply', 'Actually record drop outcomes and remove the domains', false)
     .action(async (options: { apply: boolean }) => {
@@ -151,8 +151,8 @@ Imported ${String(imported)} of ${String(result.rows.length)} domains.
       }
       if (options.apply && process.env['DROP_EXECUTION_ENABLED'] !== 'true') {
         process.stderr.write(
-          'Refused: set DROP_EXECUTION_ENABLED=true to execute drop verdicts. ' +
-            'The verdict itself is unchanged; this is the human gate before removal.\n',
+          'Refused: set DROP_EXECUTION_ENABLED=true to execute your drop decisions. ' +
+            'Nothing was changed; this is the human gate before removal.\n',
         );
         process.exit(1);
         return;

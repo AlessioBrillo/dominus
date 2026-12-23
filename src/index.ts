@@ -405,7 +405,11 @@ async function main(): Promise<void> {
         const tenantId = await deps.tenantNotificationService.tenantForCalendarToken(token);
         if (tenantId === undefined) return undefined;
         return runWithTenant(tenantId, async () =>
-          portfolioToIcs((await deps.portfolioManager.list()).map((item) => item.entry)),
+          portfolioToIcs(
+            (await deps.portfolioManager.list())
+              .map((item) => item.entry)
+              .filter((entry) => entry.closedAt === undefined),
+          ),
         );
       },
       dropVerdictConfig: {
@@ -646,6 +650,7 @@ async function main(): Promise<void> {
       },
       deps.eventRepo,
       (domain) => deps.portfolioManager.dropReceipt(domain),
+      (domain) => deps.portfolioManager.assertCanReopen(domain),
     ),
   );
   protectedRouter.use(
