@@ -10,14 +10,16 @@ vi.mock('@/hooks/useLegalContent', () => ({
 vi.mock('@/api/usage', () => ({
   fetchUsageHistory: vi
     .fn()
-    .mockResolvedValue([{ usage: { domains_tracked: { currentUsage: 15, limitValue: 15 } } }]),
+    .mockResolvedValue([
+      { plan: 'pro', usage: { domains_tracked: { currentUsage: 15, limitValue: 15 } } },
+    ]),
 }));
 
 import { PlanLimitBanner } from '../PlanLimitBanner';
 import { fetchUsageHistory } from '@/api/usage';
 
 describe('PlanLimitBanner', () => {
-  it('says the allowance is full and links to Pro', async () => {
+  it('says the allowance is full and links to the next plan', async () => {
     render(
       <QueryClientProvider client={new QueryClient()}>
         <MemoryRouter>
@@ -25,7 +27,7 @@ describe('PlanLimitBanner', () => {
         </MemoryRouter>
       </QueryClientProvider>,
     );
-    expect(await screen.findByRole('link', { name: 'See Pro' })).toHaveAttribute(
+    expect(await screen.findByRole('link', { name: 'See Portfolio' })).toHaveAttribute(
       'href',
       '/billing',
     );

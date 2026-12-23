@@ -2464,11 +2464,10 @@ const configSchema = z
     STRIPE_PRICE_ID_PRO_YEARLY: z.string().optional(),
 
     /**
-     * Stripe Price IDs for the legacy team plan (not sold self-service, ADR-0121). A pipeline run meters its candidate count (ADR-0038), so
+     * Stripe Price IDs for the `team` plan, sold as Portfolio (ADR-0124). A pipeline run meters its candidate count (ADR-0038), so
      * run throughput is bounded by the monthly candidate budget — enforcement
      * is per calendar month, not per day.
-     * Required to offer team checkout; when unset, team subscriptions are
-     * handled outside self-service checkout.
+     * Both are required to offer the plan; when unset it is not listed.
      */
     STRIPE_PRICE_ID_TEAM_MONTHLY: z.string().optional(),
     STRIPE_PRICE_ID_TEAM_YEARLY: z.string().optional(),
@@ -2485,7 +2484,7 @@ const configSchema = z
      * Default subscription plan for new tenants.
      * 'free' — community edition, no Stripe integration required.
      * 'pro' — DOMINUS Cloud with Stripe billing.
-     * 'team' — DOMINUS Cloud with team seats and Slack support.
+     * 'team' — sold as Portfolio: Pro with more capacity.
      * 'enterprise' — custom plan with dedicated support.
      */
     SUBSCRIPTION_DEFAULT_PLAN: z.enum(['free', 'pro', 'team', 'enterprise']).optional(),

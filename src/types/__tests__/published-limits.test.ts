@@ -7,20 +7,26 @@ import { TEAM_PLAN_LIMITS } from '../team.js';
 describe('published plan limits', () => {
   const page = (name: string): string =>
     readFileSync(new URL(`../../../frontend/src/pages/${name}`, import.meta.url), 'utf8');
-  const { free, pro } = TEAM_PLAN_LIMITS;
+  const { free, pro, team } = TEAM_PLAN_LIMITS;
+  const n = (value: number): string => value.toLocaleString('en-US');
 
   it('matches the landing page', () => {
     const landing = page('LandingPage.tsx');
-    for (const plan of [free, pro]) {
-      expect(landing).toContain(`${String(plan.candidatesScored)} candidates scored per month`);
-      expect(landing).toContain(`${String(plan.domainsTracked)} domains tracked`);
-      expect(landing).toContain(`${plan.apiCalls.toLocaleString('en-US')} API writes per month`);
+    for (const plan of [free, pro, team]) {
+      expect(landing).toContain(`${n(plan.candidatesScored)} candidates scored per month`);
+      expect(landing).toContain(`${n(plan.domainsTracked)} domains tracked`);
+      expect(landing).toContain(`${n(plan.apiCalls)} API writes per month`);
     }
   });
 
   it('matches the billing page', () => {
     const billing = page('BillingPage.tsx');
-    expect(billing).toContain(`${String(pro.candidatesScored)} candidates scored per month`);
-    expect(billing).toContain(`${String(pro.domainsTracked)} domains tracked`);
+    for (const plan of [pro, team]) {
+      expect(billing).toContain(`${n(plan.candidatesScored)} candidates scored per month`);
+      expect(billing).toContain(`${n(plan.domainsTracked)} domains tracked`);
+      expect(billing).toContain(
+        `${String(plan.seats)} people, ${String(plan.apiKeys)} machine keys, ${n(plan.apiCalls)} API writes per month`,
+      );
+    }
   });
 });

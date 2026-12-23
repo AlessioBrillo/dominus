@@ -63,7 +63,7 @@ describe('TeamService', () => {
       await subRepo.upsert({ tenantId: 'tenant-1', plan: 'team', status: 'active' });
       const summary = await service.getTeamSummary('tenant-1');
       expect(summary.plan).toBe('team');
-      expect(summary.seatLimit).toBe(10);
+      expect(summary.seatLimit).toBe(5);
     });
 
     it('returns enterprise plan limits (unlimited)', async () => {
@@ -184,7 +184,7 @@ describe('TeamService', () => {
       await subRepo.upsert({ tenantId: 'tenant-1', plan: 'team', status: 'trialing' });
       const summary = await service.getTeamSummary('tenant-1');
       expect(summary.plan).toBe('team');
-      expect(summary.seatLimit).toBe(10);
+      expect(summary.seatLimit).toBe(5);
     });
 
     it('blocks invites at the free seat cap when billing lapsed', async () => {
@@ -234,7 +234,7 @@ describe('TeamService', () => {
       expect(await overridden.canAddSeat('tenant-1')).toBe(true);
       const summary = await overridden.getTeamSummary('tenant-1');
       expect(summary.plan).toBe('team');
-      expect(summary.seatLimit).toBe(10);
+      expect(summary.seatLimit).toBe(5);
     });
 
     it('leaves other tenants on subscription-driven limits', async () => {

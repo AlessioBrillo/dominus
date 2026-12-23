@@ -38,10 +38,10 @@ import { createHash } from 'node:crypto';
 import type { LegalIdentity } from './legal-identity.js';
 
 /** Version of the documents below. Bumped with every substantive edit. */
-export const LEGAL_DOCUMENTS_VERSION = '2026-12-10';
+export const LEGAL_DOCUMENTS_VERSION = '2026-12-23';
 
 /** Date of the last substantive edit of the documents below. */
-export const LEGAL_DOCUMENTS_UPDATED_AT = '2026-12-10';
+export const LEGAL_DOCUMENTS_UPDATED_AT = '2026-12-23';
 
 /**
  * Where the corresponding source of the running version is published.
@@ -712,7 +712,7 @@ function privacyPolicy(
         'dominus_theme (localStorage) - your light or dark theme preference. It contains no identifier and no personal data.',
         'dominus_pending_invite (sessionStorage) - an invitation token kept only while an invitation link survives the sign-in round trip. It is removed when it is used.',
         'dominus_device_token (localStorage) - the sign-in of an installed app or device you chose to keep signed in. It is removed when you sign out or revoke the device under Account.',
-        'dominus_plan_intent (localStorage) - remembers that you chose the Pro plan at signup until your email is verified, so you land on the billing page. It is removed right after.',
+        'dominus_plan_intent (localStorage) - remembers that you chose a paid plan at signup until your email is verified, so you land on the billing page. It is removed right after.',
         'dominus_pending_domain (localStorage) - the domain you were looking at on a public page when you signed up, so it opens after your email is verified. It is removed right after.',
         'dominus_session (cookie) - a strictly necessary session cookie set when you sign in with an email link or with single sign-on. It is not used for advertising or analytics.',
       ],
