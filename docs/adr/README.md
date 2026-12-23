@@ -131,6 +131,7 @@ re-running the original arguments.
 | [0123](0123-comparable-currency-and-ecb-reference-rates.md)                    | Honest money - comparable sales keep their currency and convert with a dated ECB rate                | 2026-12-17 | Accepted                                                                     |
 | [0124](0124-portfolio-plan-for-large-holders.md)                               | Portfolio — a second self-service plan for large holders                                             | 2026-12-23 | Accepted                                                                     |
 | [0125](0125-remove-the-credential-vault.md)                                    | Remove the tenant credential vault                                                                   | 2026-12-23 | Accepted                                                                     |
+| [0126](0126-decisions-cycles-and-archive.md)                                   | The person decides, the engine advises, a closed domain is archived                                  | 2026-12-23 | Accepted                                                                     |
 
 ## Conventions
 

@@ -9,7 +9,7 @@ import type { EventRepository } from '../../db/repositories/event-repository.js'
 import { getLogger } from '../../logger.js';
 import { type Verdict } from '../../types/portfolio.js';
 import { isOutcomeType } from '../../types/outcome.js';
-import { ConfigError } from '../../types/errors.js';
+import { ConfigError, DomainNotFoundError } from '../../types/errors.js';
 import { getRouteParam } from '../route-utils.js';
 import {
   parseRegistrarImport,
@@ -272,9 +272,10 @@ export function createPortfolioRouter(
 
         // A decision that disagrees with the engine must say why. The reason
         // is the calibration signal for the design-partner cohort (ADR-0120).
-        const current = (await manager.list()).find((item) => item.entry.domain === domain)?.entry;
-        const toolVerdict = current?.verdict ?? 'unknown';
-        const disagreement = current !== undefined && current.verdict !== parsed.data.verdict;
+        const current = await manager.find(domain);
+        if (current === null) throw new DomainNotFoundError(domain);
+        const toolVerdict = current.verdict;
+        const disagreement = toolVerdict !== parsed.data.verdict;
         if (disagreement && (parsed.data.notes ?? '').trim() === '') {
           res.status(400).json({
             error: {
@@ -285,7 +286,7 @@ export function createPortfolioRouter(
           return;
         }
 
-        await manager.updateVerdict(domain, parsed.data.verdict as Verdict, parsed.data.notes);
+        await manager.decide(domain, parsed.data.verdict as Verdict, parsed.data.notes);
         if (eventRepo !== undefined) {
           try {
             await eventRepo.record({
@@ -477,6 +478,7 @@ export function createPortfolioRouter(
           return;
         }
 
+        if (parsed.data.type === 'renewed') await manager.assertCanReopen(domain);
         const outcome = await outcomeRepo.insert({
           ...(parsed.data.type === 'dropped' ? await manager.dropReceipt(domain) : {}),
           domain,

@@ -22,6 +22,8 @@ export function useRecordOutcome() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: queryKeys.outcomes.all });
       queryClient.invalidateQueries({ queryKey: queryKeys.analytics.all });
+      // An outcome archives or reopens the domain and changes the savings.
+      queryClient.invalidateQueries({ queryKey: queryKeys.portfolio.all });
     },
   });
 }

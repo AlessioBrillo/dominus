@@ -11,10 +11,8 @@ import { Card, CardContent, CardHeader } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
 import type { PortfolioEntry } from '@/types/domain';
 import { convertedNote, money } from '@/lib/money';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
-import { createOutcome } from '@/api/outcomes';
-import { queryKeys } from '@/hooks/query-keys';
+import { useRecordOutcome } from '@/hooks/useOutcomes';
 
 const VERDICT_VARIANT = {
   keep: 'success',
@@ -50,22 +48,24 @@ export function RenewalReviewPage() {
   const [reason, setReason] = useState('');
   // A drop saves money only once the registrar stops renewing: ask, then record it.
   const [dropToConfirm, setDropToConfirm] = useState<string | null>(null);
-  const queryClient = useQueryClient();
-  const recordDrop = useMutation({
-    mutationFn: (domain: string) =>
-      createOutcome({ domain, type: 'dropped', occurredAt: new Date().toISOString() }),
-    onSuccess: () => {
-      setDropToConfirm(null);
-      void queryClient.invalidateQueries({ queryKey: queryKeys.portfolio.renewalSavings() });
-      toast.success('Drop recorded: the avoided renewal now counts as saved');
-    },
-    onError: (err: Error) => toast.error(err.message),
-  });
+  const recordOutcome = useRecordOutcome();
+  const recordDrop = (domain: string): void =>
+    recordOutcome.mutate(
+      { domain, type: 'dropped', occurredAt: new Date().toISOString() },
+      {
+        onSuccess: () => {
+          setDropToConfirm(null);
+          toast.success('Drop recorded: the avoided renewal now counts as saved');
+        },
+        onError: (err: Error) => toast.error(err.message),
+      },
+    );
   const afterVerdict = (domain: string, verdict: string): void => {
     if (verdict === 'drop') setDropToConfirm(domain);
   };
 
   const soon = portfolio
+    .filter((entry) => !entry.closedAt)
     .map((entry) => ({ entry, days: daysUntil(entry.renewalDate) }))
     .filter((item): item is { entry: PortfolioEntry; days: number } => item.days !== undefined)
     .filter((item) => item.days >= 0 && item.days <= 60)
@@ -140,8 +140,8 @@ export function RenewalReviewPage() {
             <div className="flex flex-wrap gap-2">
               <Button
                 size="sm"
-                onClick={() => recordDrop.mutate(dropToConfirm)}
-                disabled={recordDrop.isPending}
+                onClick={() => recordDrop(dropToConfirm)}
+                disabled={recordOutcome.isPending}
               >
                 Auto-renew is off
               </Button>
@@ -244,6 +244,11 @@ export function RenewalReviewPage() {
                       >
                         {entry.verdict}
                       </Badge>
+                      {entry.decision && (
+                        <span className="mt-1 block text-xs text-text-secondary">
+                          You decided: {entry.decision}
+                        </span>
+                      )}
                     </td>
                     <td className="w-full py-2 sm:w-auto">
                       <div className="flex gap-1">

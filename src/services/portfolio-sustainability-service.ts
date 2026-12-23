@@ -65,7 +65,7 @@ export class PortfolioSustainabilityService implements CarryCostSignal {
 
   /** Carry-cost verdicts for the whole portfolio. */
   async getAllVerdicts(): Promise<CarryCostResult[]> {
-    const entries = await this.#portfolioRepo.findAll();
+    const entries = await this.#portfolioRepo.findOpen();
     const toEur = await loadRenewalToEur(entries, this.#fx);
     const verdicts: CarryCostResult[] = [];
     for (const entry of entries) {

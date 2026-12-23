@@ -35,6 +35,7 @@ export function createOutcomesRouter(
   onSaleRecorded?: (domain: string, salePriceEur: number) => void,
   eventRepo?: EventRepository,
   dropReceipt?: (domain: string) => Promise<Partial<RecordOutcomeInput>>,
+  assertCanReopen?: (domain: string) => Promise<void>,
 ): Router {
   const router = Router();
 
@@ -59,6 +60,7 @@ export function createOutcomesRouter(
         return;
       }
 
+      if (parsed.data.type === 'renewed') await assertCanReopen?.(parsed.data.domain);
       const outcome = await outcomeRepo.insert({
         ...(parsed.data.type === 'dropped' && dropReceipt
           ? await dropReceipt(parsed.data.domain)

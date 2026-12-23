@@ -63,7 +63,7 @@ export function createMobileRouter(deps: MobileRouterDeps): Router {
     try {
       const [alerts, portfolio, watchlist] = await Promise.all([
         deps.alertRepo.findAll(undefined, true),
-        deps.portfolioRepo.findAll(),
+        deps.portfolioRepo.findOpen(),
         deps.watchlistRepo.list(),
       ]);
       const now = Date.now();
@@ -99,7 +99,9 @@ export function createMobileRouter(deps: MobileRouterDeps): Router {
             type: 'renewal',
             domain: entry.domain,
             title: renewal <= now ? 'Renewal date passed' : 'Renewal coming up',
-            detail: `Current verdict: ${entry.verdict}`,
+            detail: entry.decision
+              ? `You decided: ${entry.decision}`
+              : `Current verdict: ${entry.verdict}`,
             severity: renewal <= now ? 'critical' : 'warning',
             href: '/portfolio',
           });

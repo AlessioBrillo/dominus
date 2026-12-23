@@ -4,6 +4,16 @@ All notable changes to this project will be documented in this file. See [standa
 
 ### Unreleased
 
+- **a decision that lasts (ADR-0126):** keep, drop and reprice chosen by a
+  person are stored apart from the engine's verdict (migration 0087). Before,
+  every rescore overwrote them, daily on the paid plans. A decision holds until
+  the domain enters its next renewal cycle; the engine's opinion stays visible
+  next to it. `portfolio execute-drops` and the opt-in drop job now act only on
+  drops a person decided, never on the engine's opinion alone.
+- **archive:** a domain recorded as dropped, sold or expired leaves the
+  monitoring, the allowance, the calendar and the Today list, and keeps its
+  history and its realised saving. Reactivating it records a renewal. Domains
+  whose latest outcome is one of the three are archived by the upgrade.
 - **credential vault removed (ADR-0125):** the Credentials page and
   `/api/v1/tenant/credentials` accepted provider keys that no provider ever
   read. They are gone; the `tenant_credentials` table stays, unused, until a

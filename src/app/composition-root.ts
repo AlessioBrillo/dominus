@@ -898,7 +898,7 @@ export async function createDependencies(config: Config): Promise<DominusDepende
     // `domains_tracked` is the live size of the portfolio + watchlist (ADR-0121).
     trackedCounter: async (tenantId: string): Promise<number> => {
       const row = await repos.provider.queryOne<{ n: number | string }>(
-        `SELECT (SELECT COUNT(*) FROM portfolio_entries WHERE tenant_id = ?) +
+        `SELECT (SELECT COUNT(*) FROM portfolio_entries WHERE tenant_id = ? AND closed_at IS NULL) +
                 (SELECT COUNT(*) FROM watchlist_entries WHERE tenant_id = ?) AS n`,
         [tenantId, tenantId],
       );

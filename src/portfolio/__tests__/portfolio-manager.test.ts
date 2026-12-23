@@ -205,13 +205,14 @@ describe('PortfolioManager (CRUD)', () => {
     });
   });
 
-  describe('updateVerdict', () => {
-    it('updates the verdict for a domain', async () => {
+  describe('decide', () => {
+    it('records the decision and leaves the verdict of the engine', async () => {
       await manager.add(makeAddInput('example.com'));
-      await manager.updateVerdict('example.com', Verdict.Drop, 'low score');
+      await manager.decide('example.com', Verdict.Drop, 'low score');
       const list = await manager.list();
-      expect(list[0]!.entry.verdict).toBe(Verdict.Drop);
-      expect(list[0]!.entry.verdictReason).toBe('low score');
+      expect(list[0]!.entry.decision).toBe(Verdict.Drop);
+      expect(list[0]!.entry.decisionReason).toBe('low score');
+      expect(list[0]!.entry.verdict).toBe(Verdict.Keep);
     });
   });
 

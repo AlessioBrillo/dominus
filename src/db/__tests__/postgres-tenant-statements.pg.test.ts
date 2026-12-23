@@ -3,6 +3,9 @@ import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { PostgresAdapter } from '../provider/postgres-adapter.js';
 import { JobQueueRepository } from '../repositories/job-queue-repository.js';
 import { TeamSeatsRepository } from '../repositories/team-seats-repository.js';
+import { PortfolioRepository } from '../repositories/portfolio-repository.js';
+import { OutcomeRepository } from '../repositories/outcome-repository.js';
+import { Verdict } from '../../types/portfolio.js';
 import { runWithTenant } from '../../utils/tenant-context.js';
 
 /**
@@ -141,5 +144,33 @@ describe.runIf(PG_URL)('the tenant statements on PostgreSQL', () => {
       'tenant-read-a',
       'tenant-read-b',
     ]);
+  });
+
+  it('records a decision and archives a dropped domain inside its tenant', async () => {
+    await runWithTenant('tenant-archive', async () => {
+      const repo = new PortfolioRepository(adapter);
+      const outcomes = new OutcomeRepository(adapter);
+      await repo.insert({
+        domain: 'archive-pg.com',
+        tld: 'com',
+        acquiredAt: '2026-01-01',
+        renewalDate: '2027-01-01',
+        acquisitionCost: 0,
+        renewalCost: 12,
+        registrar: 'manual',
+      });
+      await repo.setDecision('archive-pg.com', Verdict.Drop, 'unused');
+      expect((await repo.findByDomain('archive-pg.com'))?.decision).toBe(Verdict.Drop);
+
+      await outcomes.insert({
+        domain: 'archive-pg.com',
+        type: 'dropped',
+        occurredAt: '2026-12-01T00:00:00.000Z',
+      });
+      expect(await repo.findMonitored()).toEqual([]);
+      expect(await repo.getExpiringInDays(3650)).toEqual([]);
+      expect((await repo.findByDomain('archive-pg.com'))?.closedAs).toBe('dropped');
+      await repo.delete('archive-pg.com');
+    });
   });
 });

@@ -30,7 +30,11 @@ The scheduler rescores the portfolio weekly (`SCHEDULER_RESCORE_CRON`, Mondays
 09:00 by default), checks renewals daily (`SCHEDULER_RENEWAL_CHECK_CRON`) and
 verifies renewal dates with RDAP/WHOIS weekly
 (`SCHEDULER_PORTFOLIO_HEALTHCHECK_CRON`); run the commands above to do it on
-demand. You can override a verdict on the Portfolio page.
+demand.
+
+The verdict is the engine's opinion. What you choose on the Portfolio or the
+Renewal review page is **your decision**: it is stored separately, no rescore
+changes it, and it holds until the domain enters its next renewal cycle.
 
 ## Renewal alerts
 
@@ -52,6 +56,10 @@ Record what actually happened so the engine can learn from it:
 dominus outcome record ...        # sold, expired, dropped, ...
 dominus outcome stats
 ```
+
+A domain recorded as dropped, sold or expired moves to the **archive**: no more
+alerts, no slot used, history and realised saving kept. A `renewed` outcome (or
+**Reactivate** in the archive) puts it back under monitoring.
 
 Then open **Backtest**: it compares predictions with outcomes and suggests
 weight changes. Review them before applying. The score engine stays

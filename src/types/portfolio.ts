@@ -5,6 +5,9 @@ export enum Verdict {
   Reprice = 'reprice',
 }
 
+/** How a domain left the portfolio. The row stays, archived. */
+export type ClosedAs = 'dropped' | 'sold' | 'expired';
+
 export interface RenewalClockData {
   domain: string;
   renewalDate: string;
@@ -25,9 +28,17 @@ export interface PortfolioEntry {
   registrar: string;
   currentScore?: number | undefined;
   suggestedListPrice?: number | undefined;
+  /** The engine's opinion, recomputed by every rescore. */
   verdict: Verdict;
   verdictReason?: string | undefined;
   verdictUpdatedAt?: string | undefined;
+  /** What the person decided for the current renewal; never touched by the engine. */
+  decision?: Verdict | undefined;
+  decisionReason?: string | undefined;
+  decidedAt?: string | undefined;
+  /** Set when the domain was dropped, sold or expired: archived, not monitored. */
+  closedAt?: string | undefined;
+  closedAs?: ClosedAs | undefined;
   notes?: string | undefined;
   lastRdapVerifiedAt?: string | undefined;
   lastWhoisRenewalDate?: string | undefined;

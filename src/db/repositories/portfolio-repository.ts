@@ -1,6 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import type { DatabaseProvider } from '../provider/interface.js';
-import type { PortfolioEntry, AddPortfolioEntryInput, Verdict } from '../../types/portfolio.js';
+import type {
+  PortfolioEntry,
+  AddPortfolioEntryInput,
+  ClosedAs,
+  Verdict,
+} from '../../types/portfolio.js';
 import { DuplicateDomainError, DomainNotFoundError } from '../../types/errors.js';
 import { resolveTenantId } from '../../utils/tenant-context.js';
 import { sqlTimestampAgo } from '../sql-timestamp.js';
@@ -20,11 +25,27 @@ interface PortfolioRow {
   verdict: string;
   verdict_reason: string | null;
   verdict_updated_at: string | null;
+  decision?: string | null;
+  decision_reason?: string | null;
+  decided_at?: string | null;
+  decided_for_renewal?: string | null;
+  closed_at?: string | null;
+  closed_as?: string | null;
   notes: string | null;
   last_rdap_verified_at: string | null;
   last_whois_renewal_date: string | null;
   created_at: string;
   updated_at: string;
+}
+
+/**
+ * A decision answers one renewal. It survives a corrected date and lapses when
+ * the renewal moves on to the next cycle (registrations renew by whole years).
+ */
+function decisionIsCurrent(row: PortfolioRow): boolean {
+  if (!row.decision || !row.decided_for_renewal) return false;
+  const moved = Date.parse(row.renewal_date) - Date.parse(row.decided_for_renewal);
+  return !(moved > 180 * 86_400_000);
 }
 
 function rowToEntry(row: PortfolioRow): PortfolioEntry {
@@ -43,6 +64,15 @@ function rowToEntry(row: PortfolioRow): PortfolioEntry {
     verdict: row.verdict as Verdict,
     verdictReason: row.verdict_reason ?? undefined,
     verdictUpdatedAt: row.verdict_updated_at ?? undefined,
+    ...(decisionIsCurrent(row)
+      ? {
+          decision: row.decision as Verdict,
+          decisionReason: row.decision_reason ?? undefined,
+          decidedAt: row.decided_at ?? undefined,
+        }
+      : {}),
+    closedAt: row.closed_at ?? undefined,
+    closedAs: (row.closed_as as ClosedAs | null) ?? undefined,
     notes: row.notes ?? undefined,
     lastRdapVerifiedAt: row.last_rdap_verified_at ?? undefined,
     lastWhoisRenewalDate: row.last_whois_renewal_date ?? undefined,
@@ -68,7 +98,7 @@ export class PortfolioRepository {
    * allowance is monitored (ADR-0122).
    */
   async findMonitored(): Promise<PortfolioEntry[]> {
-    const all = await this.findAll();
+    const all = await this.findOpen();
     const limit = await this.#monitoredLimit?.();
     return limit === undefined ? all : all.slice(0, Math.max(0, limit));
   }
@@ -119,6 +149,23 @@ export class PortfolioRepository {
       [resolveTenantId()],
     );
     return rows.map(rowToEntry);
+  }
+
+  /** Without the archive (dropped, sold, expired). */
+  async findOpen(): Promise<PortfolioEntry[]> {
+    return (await this.findAll()).filter((entry) => entry.closedAt === undefined);
+  }
+
+  /** Record what the person decided for the current renewal of the domain. */
+  async setDecision(domain: string, decision: Verdict, reason?: string): Promise<void> {
+    const result = await this.db.exec(
+      `UPDATE portfolio_entries
+       SET decision = ?, decision_reason = ?, decided_at = ?, decided_for_renewal = renewal_date,
+           updated_at = CURRENT_TIMESTAMP
+       WHERE domain = ? AND tenant_id = ?`,
+      [decision, reason ?? null, new Date().toISOString(), domain, resolveTenantId()],
+    );
+    if (result.changes === 0) throw new DomainNotFoundError(domain);
   }
 
   async updateVerdict(domain: string, verdict: Verdict, reason?: string): Promise<void> {
@@ -228,6 +275,7 @@ export class PortfolioRepository {
     const rows = await this.db.query<PortfolioRow>(
       `SELECT * FROM portfolio_entries
        WHERE tenant_id = ?
+         AND closed_at IS NULL
          AND renewal_date <= ?
          AND (last_rdap_verified_at IS NULL OR last_rdap_verified_at < ?)
        ORDER BY last_rdap_verified_at ASC NULLS FIRST

@@ -48,6 +48,8 @@ function rowToOutcome(row: OutcomeRow): Outcome {
   };
 }
 
+const CLOSING_TYPES: readonly OutcomeType[] = ['dropped', 'sold', 'expired'];
+
 /**
  * CRUD over the `outcomes` table. Outcomes are append-only at the
  * application level: there is no `update` method. If the operator
@@ -62,7 +64,11 @@ function rowToOutcome(row: OutcomeRow): Outcome {
 export class OutcomeRepository {
   constructor(private readonly db: DatabaseProvider) {}
 
-  /** Insert a new outcome. Throws if `domain` is not in the portfolio. */
+  /**
+   * Insert a new outcome. Throws if `domain` is not in the portfolio.
+   * It also archives or reopens the entry, here rather than in the callers
+   * (routes, CLI, drop executor, marketplace sync) so that none can forget.
+   */
   async insert(input: RecordOutcomeInput): Promise<Outcome> {
     const tid = resolveTenantId();
     const exists = await this.db.queryOne<{ 1: number }>(
@@ -105,6 +111,7 @@ export class OutcomeRepository {
         'SELECT * FROM outcomes WHERE id = ? AND tenant_id = ?',
         [row.id, tid],
       ))!;
+      await this.#syncArchive(input.domain, tid);
       return rowToOutcome(inserted);
     } catch (err: unknown) {
       // SQLite FK violation as safety net — should not trigger since we
@@ -115,6 +122,26 @@ export class OutcomeRepository {
       }
       throw err;
     }
+  }
+
+  /** The latest outcome says whether the domain is still held. */
+  async #syncArchive(domain: string, tenantId: string): Promise<void> {
+    const latest = (await this.findByDomain(domain))[0];
+    if (latest !== undefined && CLOSING_TYPES.includes(latest.type)) {
+      await this.db.exec(
+        `UPDATE portfolio_entries SET closed_at = ?, closed_as = ?, updated_at = CURRENT_TIMESTAMP
+         WHERE domain = ? AND tenant_id = ?`,
+        [latest.occurredAt, latest.type, domain, tenantId],
+      );
+      return;
+    }
+    // Reopened: the decision that closed it must not close it again.
+    await this.db.exec(
+      `UPDATE portfolio_entries SET closed_at = NULL, closed_as = NULL, decision = NULL,
+         updated_at = CURRENT_TIMESTAMP
+       WHERE domain = ? AND tenant_id = ? AND closed_at IS NOT NULL`,
+      [domain, tenantId],
+    );
   }
 
   async findById(id: number): Promise<Outcome | null> {
