@@ -4,6 +4,11 @@ All notable changes to this project will be documented in this file. See [standa
 
 ### Unreleased
 
+- **Portfolio plan (ADR-0124):** a second self-service plan for holders of more
+  than 500 domains: 2,500 domains and candidates, 5 people, the cadence of Pro,
+  €79/month or €790/year. It is the former `team` plan (migration 0086 raises
+  its allowance) and is offered only when both of its Stripe prices are
+  configured. The limit banner points a full Pro workspace to it.
 - **renewals in euro (ADR-0123 amended):** a renewal billed in another
   currency is converted with the dated ECB rate in the P&L, the report, the
   savings and the verdicts. Before, dollar renewals were missing from the

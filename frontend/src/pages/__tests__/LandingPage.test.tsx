@@ -238,14 +238,15 @@ describe('LandingPage', () => {
 });
 
 describe('LandingPage on a free hosted instance', () => {
-  it('opens signup, labels the Pro price as planned and offers no purchase', async () => {
+  it('opens signup, labels the paid prices as planned and offers no purchase', async () => {
     const base = await vi.mocked(getLegalContent)();
     vi.mocked(getLegalContent).mockResolvedValue({ ...base, status: 'cloud_free' });
     renderLanding();
 
-    expect(await screen.findByText('Planned price, not on sale yet')).toBeInTheDocument();
+    expect(await screen.findAllByText('Planned price, not on sale yet')).toHaveLength(2);
     expect(screen.getAllByRole('link', { name: /Create a workspace/ }).length).toBeGreaterThan(0);
     expect(screen.queryByRole('link', { name: 'Get Pro' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Get Portfolio' })).not.toBeInTheDocument();
     expect(screen.queryByText(/may withdraw within 14 days/)).not.toBeInTheDocument();
   });
 });

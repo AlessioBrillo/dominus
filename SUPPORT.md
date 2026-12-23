@@ -23,13 +23,13 @@ offering. Here's how to get help.
 
 ### Response expectations
 
-| Plan                        | Channel                          | First response                                                                        |
-| --------------------------- | -------------------------------- | ------------------------------------------------------------------------------------- |
-| Community (self-hosted)     | GitHub Issues and Discussions    | best effort, no commitment                                                            |
-| DOMINUS Cloud — free hosted | Email and in-app feedback        | best effort                                                                           |
-| DOMINUS Cloud — Pro         | Email                            | within two business days, from the day Pro is on sale                                 |
-| DOMINUS Cloud — Team        | Email + Slack                    | best effort — no staffed queue yet                                                    |
-| DOMINUS Cloud — Enterprise  | named address in your order form | best effort — the figures in the draft [SLA](docs/operations/sla.md) are not in force |
+| Plan                           | Channel                          | First response                                                                        |
+| ------------------------------ | -------------------------------- | ------------------------------------------------------------------------------------- |
+| Community (self-hosted)        | GitHub Issues and Discussions    | best effort, no commitment                                                            |
+| DOMINUS Cloud — free hosted    | Email and in-app feedback        | best effort                                                                           |
+| DOMINUS Cloud — Pro, Portfolio | Email                            | within two business days, from the day Pro is on sale                                 |
+| DOMINUS Cloud — Team           | Email + Slack                    | best effort — no staffed queue yet                                                    |
+| DOMINUS Cloud — Enterprise     | named address in your order form | best effort — the figures in the draft [SLA](docs/operations/sla.md) are not in force |
 
 There is no paid support tier for the community edition, and no SLA attaches
 to it. Community support is what maintainers and users volunteer.
