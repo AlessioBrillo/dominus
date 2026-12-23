@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import type { Mailer } from '../providers/email/mailer.js';
 import { getLogger } from '../logger.js';
-import type { PortfolioManager } from '../portfolio/portfolio-manager.js';
+import type { PortfolioManager, PortfolioSummary } from '../portfolio/portfolio-manager.js';
+import { describeConversion } from '../portfolio/renewal-cost.js';
 import type { EmailRecipient } from './tenant-notification-service.js';
 
 const logger = getLogger();
@@ -16,7 +17,11 @@ export interface RenewalDigestSummary {
 interface RenewalDigestDeps {
   portfolioManager: PortfolioManager;
   savings: {
-    getRealised(): Promise<{ realisedAvoidedRenewalEur: number; count: number }>;
+    getRealised(): Promise<{
+      realisedAvoidedRenewalEur: number;
+      count: number;
+      unconvertedCount?: number;
+    }>;
   };
   mailer: Mailer | undefined;
   /** Product-event sink for the validation evidence (ADR-0120). */
@@ -29,6 +34,14 @@ interface RenewalDigestDeps {
   sender?: string | undefined;
   /** Look-ahead window in days. Default 60. */
   horizonDays?: number;
+}
+
+function costText({ entry, renewalEur }: PortfolioSummary): string {
+  if (!(entry.renewalCost > 0)) return '';
+  const converted = renewalEur ? describeConversion(renewalEur) : '';
+  return converted
+    ? ` at ${converted}`
+    : ` at ${entry.renewalCurrency ?? 'EUR'} ${entry.renewalCost.toFixed(2)}`;
 }
 
 function daysUntil(renewalDate: string): number | undefined {
@@ -50,8 +63,8 @@ export class RenewalDigestService {
     const entries = await this.deps.portfolioManager.listMonitored();
     const horizon = this.deps.horizonDays ?? 60;
     const soon = entries
-      .map((item) => ({ entry: item.entry, days: daysUntil(item.entry.renewalDate) }))
-      .filter((item): item is { entry: typeof item.entry; days: number } => item.days !== undefined)
+      .map((item) => ({ ...item, days: daysUntil(item.entry.renewalDate) }))
+      .filter((item): item is typeof item & { days: number } => item.days !== undefined)
       .filter((item) => item.days >= 0 && item.days <= horizon)
       .sort((a, b) => a.days - b.days);
 
@@ -81,11 +94,16 @@ export class RenewalDigestService {
       'Domains needing a decision:',
       ...soon.map(
         (item) =>
-          `- ${item.entry.domain} — renews in ${String(item.days)} day(s), verdict: ${item.entry.verdict}`,
+          `- ${item.entry.domain} — renews in ${String(item.days)} day(s)${costText(item)}, verdict: ${item.entry.verdict}`,
       ),
       '',
       `Renewal money already saved: €${savings.realisedAvoidedRenewalEur.toFixed(2)} (${String(savings.count)} recorded drop(s)).`,
       'This is realised money, not a projection.',
+      ...(savings.unconvertedCount
+        ? [
+            `${String(savings.unconvertedCount)} more drop(s) are not counted: no exchange rate to euro when they were recorded.`,
+          ]
+        : []),
       ...(this.deps.appUrl
         ? ['', `Review and decide: ${this.deps.appUrl.replace(/\/$/, '')}/renewal-review`]
         : []),

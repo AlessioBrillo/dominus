@@ -68,6 +68,12 @@ export interface Outcome {
   /** Total renewal costs paid for this domain up to this outcome, in EUR.
    *  Combined with acquisitionCostEur, gives the total cost basis. */
   totalRenewalCostEur?: number | undefined;
+  /** What the registrar billed when the drop was recorded, in `renewalCurrency`. */
+  renewalCostNative?: number | undefined;
+  renewalCurrency?: string | undefined;
+  /** ECB rate (units per 1 EUR) and its date, when the cost was converted. */
+  renewalFxRate?: number | undefined;
+  renewalFxDate?: string | undefined;
   notes?: string | undefined;
   createdAt?: string | undefined;
 }
@@ -83,5 +89,11 @@ export interface RecordOutcomeInput {
   commissionPct?: number | undefined;
   acquisitionCostEur?: number | undefined;
   totalRenewalCostEur?: number | undefined;
+  /** What the registrar billed when the drop was recorded, in `renewalCurrency`. */
+  renewalCostNative?: number | undefined;
+  renewalCurrency?: string | undefined;
+  /** ECB rate (units per 1 EUR) and its date, when the cost was converted. */
+  renewalFxRate?: number | undefined;
+  renewalFxDate?: string | undefined;
   notes?: string | undefined;
 }

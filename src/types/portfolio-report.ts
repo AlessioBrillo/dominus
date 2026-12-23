@@ -20,7 +20,9 @@ export interface DomainRiskItem {
   currentScore: number | undefined;
   suggestedListPrice: number | undefined;
   acquisitionCost: number;
+  /** As billed, in `renewalCurrency`. */
   renewalCost: number;
+  renewalCurrency: string;
   verdict: string;
 }
 
@@ -60,6 +62,8 @@ export interface PortfolioReport {
   totalDomains: number;
   totalAcquisitionCost: number;
   totalAnnualRenewalCost: number;
+  /** Domains whose renewal has no exchange rate and is not in the totals. */
+  unconvertedRenewals: number;
   monthlyBurnRate: number;
   domainsWithScore: number;
   domainsWithListPrice: number;

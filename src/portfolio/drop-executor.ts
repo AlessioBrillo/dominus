@@ -1,4 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+import type { FxRateProvider } from '../providers/fx/ecb-fx-rate-provider.js';
+import { dropReceipt, loadRenewalToEur } from './renewal-cost.js';
 import type { PortfolioRepository } from '../db/repositories/portfolio-repository.js';
 import type { OutcomeRepository } from '../db/repositories/outcome-repository.js';
 import type { PortfolioEntry } from '../types/portfolio.js';
@@ -70,6 +72,7 @@ export class DropExecutor {
     outcomeRepo: OutcomeRepository,
     notifiers: Notifier[],
     config: Partial<DropExecutorConfig> = {},
+    private readonly fx?: FxRateProvider,
   ) {
     this.#portfolioRepo = portfolioRepo;
     this.#outcomeRepo = outcomeRepo;
@@ -136,16 +139,15 @@ export class DropExecutor {
       return { executed: false, reason: 'dry-run' };
     }
 
-    // Record the drop outcome. A non-EUR renewal is never stored in the
-    // EUR-named column: the recorded saving would inflate the euro total
-    // (ADR-0123). RenewalSavingsService excludes it from the euro figure.
-    const renewalCurrency = (entry.renewalCurrency ?? 'EUR').toUpperCase();
+    // The receipt keeps the billed amount and the dated rate; without a rate
+    // the euro amount is omitted, never assumed (ADR-0123).
+    const receipt = dropReceipt(entry, await loadRenewalToEur([entry], this.fx));
     await this.#outcomeRepo.insert({
       domain: entry.domain,
       type: 'dropped',
       occurredAt: new Date().toISOString(),
       acquisitionCostEur: entry.acquisitionCost,
-      ...(renewalCurrency === 'EUR' ? { totalRenewalCostEur: entry.renewalCost } : {}),
+      ...receipt,
       notes: `Drop verdict executed. Last score: ${entry.currentScore ?? 'N/A'}`,
     });
 

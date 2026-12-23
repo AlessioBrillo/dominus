@@ -17,8 +17,10 @@ export interface CarryCostInput {
   revenueEur: number;
   /** Days between the first revenue record and now. 0 = not monetizing. */
   daysMonetized: number;
-  /** Renewal cost per year, EUR. */
-  renewalCostEur: number;
+  /** Renewal cost per year, EUR. `null`: billed in a currency with no published rate. */
+  renewalCostEur: number | null;
+  /** How the cost was converted, for the reason; empty when it was not. */
+  conversion?: string;
 }
 
 export interface CarryCostResult {
@@ -26,10 +28,10 @@ export interface CarryCostResult {
   verdict: CarryCostVerdict;
   /** Annualised revenue, EUR/year. */
   annualRevenueEur: number;
-  /** Annual carry cost (renewal), EUR/year. */
-  annualCarryCostEur: number;
-  /** annualRevenue − annualCarryCost, EUR/year. */
-  netAnnualEur: number;
+  /** Annual carry cost (renewal), EUR/year. `null` when it cannot be converted. */
+  annualCarryCostEur: number | null;
+  /** annualRevenue − annualCarryCost, EUR/year. `null` with the cost. */
+  netAnnualEur: number | null;
   reason: string;
 }
 
@@ -41,7 +43,20 @@ export function computeCarryCostVerdict(input: CarryCostInput): CarryCostResult 
 
   const annualise = (amount: number): number => (amount * 365) / Math.max(1, daysMonetized);
   const annualRevenueEur = daysMonetized > 0 ? annualise(revenueEur) : 0;
+
+  if (renewalCostEur === null) {
+    return {
+      domain,
+      verdict: 'insufficient_data',
+      annualRevenueEur,
+      annualCarryCostEur: null,
+      netAnnualEur: null,
+      reason:
+        'The renewal is billed in a currency with no exchange rate to euro, so the carry cost cannot be judged',
+    };
+  }
   const netAnnualEur = annualRevenueEur - renewalCostEur;
+  const note = input.conversion ? ` (${input.conversion})` : '';
 
   if (daysMonetized < MIN_MONETIZED_DAYS) {
     return {
@@ -78,7 +93,7 @@ export function computeCarryCostVerdict(input: CarryCostInput): CarryCostResult 
       annualRevenueEur,
       annualCarryCostEur: renewalCostEur,
       netAnnualEur,
-      reason: `Annualised revenue €${annualRevenueEur.toFixed(2)} covers the €${renewalCostEur.toFixed(2)}/yr renewal (net €${netAnnualEur.toFixed(2)}/yr)`,
+      reason: `Annualised revenue €${annualRevenueEur.toFixed(2)} covers the €${renewalCostEur.toFixed(2)}/yr renewal${note} (net €${netAnnualEur.toFixed(2)}/yr)`,
     };
   }
 
@@ -89,7 +104,7 @@ export function computeCarryCostVerdict(input: CarryCostInput): CarryCostResult 
       annualRevenueEur,
       annualCarryCostEur: renewalCostEur,
       netAnnualEur,
-      reason: `Annualised revenue €${annualRevenueEur.toFixed(2)} covers part of the €${renewalCostEur.toFixed(2)}/yr renewal (net €${netAnnualEur.toFixed(2)}/yr) — consider repricing or parking better`,
+      reason: `Annualised revenue €${annualRevenueEur.toFixed(2)} covers part of the €${renewalCostEur.toFixed(2)}/yr renewal${note} (net €${netAnnualEur.toFixed(2)}/yr) — consider repricing or parking better`,
     };
   }
 
@@ -99,6 +114,6 @@ export function computeCarryCostVerdict(input: CarryCostInput): CarryCostResult 
     annualRevenueEur,
     annualCarryCostEur: renewalCostEur,
     netAnnualEur,
-    reason: `Annualised revenue €${annualRevenueEur.toFixed(2)} does not cover the €${renewalCostEur.toFixed(2)}/yr renewal (net €${netAnnualEur.toFixed(2)}/yr) — a drop candidate at the next renewal`,
+    reason: `Annualised revenue €${annualRevenueEur.toFixed(2)} does not cover the €${renewalCostEur.toFixed(2)}/yr renewal${note} (net €${netAnnualEur.toFixed(2)}/yr) — a drop candidate at the next renewal`,
   };
 }

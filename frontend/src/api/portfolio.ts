@@ -9,11 +9,18 @@ export interface PortfolioListResponse {
 /** The API wraps each entry in a renewal-clock envelope: `{ entry, renewalClock }`. */
 export function fetchPortfolioEntries(signal?: AbortSignal): Promise<PortfolioEntry[]> {
   return api
-    .get<{ portfolio: Array<{ entry: PortfolioEntry; renewalClock: unknown }> }>(
-      '/portfolio',
-      signal,
-    )
-    .then((data) => data.portfolio.map((item) => item.entry));
+    .get<{
+      portfolio: Array<{
+        entry: PortfolioEntry;
+        renewalClock: unknown;
+        renewalEur?: NonNullable<PortfolioEntry['renewalEur']>;
+      }>;
+    }>('/portfolio', signal)
+    .then((data) =>
+      data.portfolio.map(({ entry, renewalEur }) =>
+        renewalEur ? { ...entry, renewalEur } : entry,
+      ),
+    );
 }
 
 export function fetchPortfolio(): Promise<PortfolioListResponse> {
@@ -114,12 +121,15 @@ export interface RenewalSavingsResponse {
   /** Money actually avoided. Never a projection. */
   realisedAvoidedRenewalEur: number;
   count: number;
+  /** Avoided renewals with no exchange rate when recorded: not in the total. */
+  unconvertedCount?: number;
   available: boolean;
   events: Array<{
     domain: string;
     occurredAt: string;
     renewalDate: string;
     amountEur: number;
+    native?: { amount: number; currency: string; rate: number; rateDate: string };
   }>;
 }
 

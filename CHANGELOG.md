@@ -4,6 +4,13 @@ All notable changes to this project will be documented in this file. See [standa
 
 ### Unreleased
 
+- **renewals in euro (ADR-0123 amended):** a renewal billed in another
+  currency is converted with the dated ECB rate in the P&L, the report, the
+  savings and the verdicts. Before, dollar renewals were missing from the
+  totals and were read as euros by the NPV, the break-even and the carry cost.
+  The renewal review and the digest show the billed amount with its euro
+  value and rate date; a renewal with no rate is counted as not converted. A
+  recorded drop keeps its amount, currency, rate and date (migration 0085).
 - **a Cloud run that completes:** storing the stage metrics of a pipeline run
   did not name the tenant, so PostgreSQL's row-level security refused the row
   after the run had finished: the job failed and was retried three times, and

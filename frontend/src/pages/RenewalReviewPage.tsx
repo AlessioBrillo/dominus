@@ -10,7 +10,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
 import type { PortfolioEntry } from '@/types/domain';
-import { money } from '@/lib/money';
+import { convertedNote, money } from '@/lib/money';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { createOutcome } from '@/api/outcomes';
@@ -27,6 +27,11 @@ function daysUntil(renewalDate: string): number | undefined {
   if (Number.isNaN(value)) return undefined;
   const today = Date.parse(`${new Date().toISOString().slice(0, 10)}T00:00:00.000Z`);
   return Math.ceil((value - today) / 86_400_000);
+}
+
+/** Cost at stake per day left, in euro when a rate exists so currencies compare. */
+function priority(entry: PortfolioEntry, days: number): number {
+  return (entry.renewalEur?.eur ?? entry.renewalCost) / (days + 1);
 }
 
 /**
@@ -65,9 +70,7 @@ export function RenewalReviewPage() {
     .filter((item): item is { entry: PortfolioEntry; days: number } => item.days !== undefined)
     .filter((item) => item.days >= 0 && item.days <= 60)
     .sort((a, b) => {
-      const priorityA = a.entry.renewalCost / (a.days + 1);
-      const priorityB = b.entry.renewalCost / (b.days + 1);
-      return priorityB - priorityA; // Descending order of priority
+      return priority(b.entry, b.days) - priority(a.entry, a.days); // Descending order of priority
     });
 
   const requestVerdict = (domain: string, verdict: 'keep' | 'drop' | 'reprice'): void => {
@@ -223,9 +226,14 @@ export function RenewalReviewPage() {
                     <td className="py-2 text-text-secondary">{days} day(s)</td>
                     <td className="py-2 text-text-secondary">
                       {money(entry.renewalCost, entry.renewalCurrency)}
+                      {convertedNote(entry.renewalEur) !== undefined && (
+                        <span className="block text-xs text-text-muted">
+                          {convertedNote(entry.renewalEur)}
+                        </span>
+                      )}
                     </td>
                     <td className="hidden py-2 text-text-secondary sm:table-cell">
-                      {(entry.renewalCost / (days + 1)).toFixed(1)}
+                      {priority(entry, days).toFixed(1)}
                     </td>
                     <td className="py-2">
                       <Badge

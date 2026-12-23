@@ -12,11 +12,21 @@ import type { DropVerdictConfig } from './drop-verdict-engine.js';
 import { computeRenewalClock } from './renewal-clock.js';
 import type { PortfolioRescoreService, RescoreSummary } from './portfolio-rescore-service.js';
 import type { PipelineUsageEnforcer } from '../services/pipeline-usage-enforcer.js';
+import type { FxRateProvider } from '../providers/fx/ecb-fx-rate-provider.js';
+import {
+  dropReceipt,
+  loadRenewalToEur,
+  type RenewalCostEur,
+  type RenewalToEur,
+} from './renewal-cost.js';
+import type { RecordOutcomeInput } from '../types/outcome.js';
 import type { CarryCostSignal } from '../services/portfolio-sustainability-service.js';
 
 export interface PortfolioSummary {
   entry: PortfolioEntry;
   renewalClock: RenewalClockData;
+  /** The renewal in euro with its dated rate; absent when no rate is published. */
+  renewalEur?: RenewalCostEur | undefined;
 }
 
 export interface PortfolioAddOptions {
@@ -33,6 +43,7 @@ export interface PortfolioAddOptions {
 export class PortfolioManager {
   #rescoreService: PortfolioRescoreService | null = null;
   #carryCostSignal: CarryCostSignal | null = null;
+  #fx: FxRateProvider | undefined;
   readonly #dropConfig: DropVerdictConfig;
   readonly #usageEnforcer: PipelineUsageEnforcer | undefined;
 
@@ -66,6 +77,22 @@ export class PortfolioManager {
    */
   setRescoreService(service: PortfolioRescoreService): void {
     this.#rescoreService = service;
+  }
+
+  /** Without a rate source only EUR renewals are compared with euro values. */
+  setFxProvider(fx: FxRateProvider): void {
+    this.#fx = fx;
+  }
+
+  #toEur(entries: PortfolioEntry[]): Promise<RenewalToEur> {
+    return loadRenewalToEur(entries, this.#fx);
+  }
+
+  /** The dated renewal cost to store with a `dropped` outcome (ADR-0123). */
+  async dropReceipt(domain: string): Promise<Partial<RecordOutcomeInput>> {
+    const entry = await this.repo.findByDomain(domain);
+    if (entry === null || entry === undefined) return {};
+    return dropReceipt(entry, await this.#toEur([entry]));
   }
 
   getRescoreService(): PortfolioRescoreService | null {
@@ -125,22 +152,30 @@ export class PortfolioManager {
 
   async list(): Promise<PortfolioSummary[]> {
     const entries = await this.repo.findAll();
+    const toEur = await this.#toEur(entries);
     return entries.map((entry) => ({
       entry,
       renewalClock: computeRenewalClock(entry),
+      renewalEur: toEur(entry),
     }));
   }
 
   /** The domains the scheduled jobs watch: the plan allowance, renewing first. */
   async listMonitored(): Promise<PortfolioSummary[]> {
     const entries = await this.repo.findMonitored();
-    return entries.map((entry) => ({ entry, renewalClock: computeRenewalClock(entry) }));
+    const toEur = await this.#toEur(entries);
+    return entries.map((entry) => ({
+      entry,
+      renewalClock: computeRenewalClock(entry),
+      renewalEur: toEur(entry),
+    }));
   }
 
   async refreshVerdicts(): Promise<void> {
     const entries = await this.repo.findAll();
+    const toEur = await this.#toEur(entries);
     for (const entry of entries) {
-      const result = computeDropVerdict(entry, this.#dropConfig);
+      const result = computeDropVerdict(entry, this.#dropConfig, toEur);
 
       // Carry-cost signal (M5): a domain whose ad revenue does not cover
       // its renewal is a Reprice candidate — never an automatic drop,
@@ -155,7 +190,7 @@ export class PortfolioManager {
           reason =
             `Carry cost negative (net €${signal.netAnnualEur.toFixed(2)}/yr: ` +
             `annualised revenue €${signal.annualRevenueEur.toFixed(2)} vs renewal ` +
-            `€${signal.renewalCostEur.toFixed(2)}) — reprice or drop at the next renewal`;
+            `€${signal.renewalCostEur.toFixed(2)}${signal.conversion ? `, ${signal.conversion}` : ''}) — reprice or drop at the next renewal`;
         }
       }
 
@@ -184,7 +219,7 @@ export class PortfolioManager {
     await this.repo.updateScore(domain, score, listPrice);
     const entry = await this.repo.findByDomain(domain);
     if (entry === null || entry === undefined) throw new DomainNotFoundError(domain);
-    const result = computeDropVerdict(entry, this.#dropConfig);
+    const result = computeDropVerdict(entry, this.#dropConfig, await this.#toEur([entry]));
     await this.repo.updateVerdict(domain, result.verdict, result.reason);
     return { verdict: result.verdict, reason: result.reason };
   }
