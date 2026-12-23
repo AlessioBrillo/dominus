@@ -10,6 +10,25 @@ All notable changes to this project will be documented in this file. See [standa
   the domain enters its next renewal cycle; the engine's opinion stays visible
   next to it. `portfolio execute-drops` and the opt-in drop job now act only on
   drops a person decided, never on the engine's opinion alone.
+- **a renewal clock that moves:** a domain renewed at the registrar advances to
+  its new date when the registry shows it before the old one; once the date has
+  passed, the renewal review asks "did you renew it?", because a registry can
+  extend an expired name by itself. Before, the date never moved: every renewed
+  domain became "past due" and left the review. The registry check now covers
+  the renewals of the next 45 days every week (up to 1,000 per workspace, was
+  100 a month apart).
+- **dates on PostgreSQL:** the driver returned date objects where the code
+  expects text, so on a PostgreSQL deployment the renewal digest and the
+  calendar feed failed for any workspace with a domain. The adapter now returns
+  ISO 8601 dates in UTC, whatever the time zone of the server.
+- **import again:** importing the same registrar list updates dates, prices and
+  registrar instead of failing on every known domain, uses no allowance and
+  keeps your decisions. The preview shows what is new, what changes and which
+  domains of that registrar the file no longer lists; nothing is removed. A file
+  without prices never replaces a known cost with the default.
+- **large portfolios:** a list of 2,500 domains now imports (it stopped at about
+  550). Onboarding answers the 25 domains renewing first and queues the rest;
+  the Portfolio import queues the verdicts too.
 - **archive:** a domain recorded as dropped, sold or expired leaves the
   monitoring, the allowance, the calendar and the Today list, and keeps its
   history and its realised saving. Reactivating it records a renewal. Domains

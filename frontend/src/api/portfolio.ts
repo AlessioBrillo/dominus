@@ -37,6 +37,22 @@ export interface PortfolioImportRow {
   renewalCost: number;
   renewalCurrency?: string;
   registrar?: string;
+  /** The file had no price: the cost is the declared default. */
+  costIsDefault?: boolean;
+}
+
+interface RenewalFacts {
+  renewalDate: string;
+  renewalCost: number;
+  renewalCurrency: string;
+}
+
+/** What the import would do to the domains already tracked. */
+export interface ImportComparison {
+  added: number;
+  changed: Array<{ domain: string; from: RenewalFacts; to: RenewalFacts }>;
+  missing: string[];
+  archived: string[];
 }
 
 export interface PortfolioImportPreviewResponse {
@@ -45,6 +61,7 @@ export interface PortfolioImportPreviewResponse {
   rows: PortfolioImportRow[];
   warnings: string[];
   error?: string;
+  comparison?: ImportComparison;
 }
 
 /** Dry-run: normalise a registrar export without writing anything. */
@@ -60,12 +77,19 @@ export function previewPortfolioImport(input: {
 
 export interface PortfolioImportResponse {
   imported: number;
+  updated?: number;
+  overLimit?: { count: number; limitValue: number | null };
   errors: Array<{ domain: string; error: string }>;
 }
 
 /** Import registrar renewal dates: never guess a date or a cost. */
 export function importPortfolio(domains: PortfolioImportRow[]): Promise<PortfolioImportResponse> {
   return api.post<PortfolioImportResponse>('/portfolio/import', { domains });
+}
+
+/** The answer to "did you renew it?" once the renewal date has passed. */
+export function confirmRenewal(domain: string, renewed: boolean): Promise<{ ok: boolean }> {
+  return api.post<{ ok: boolean }>(`/portfolio/${encodeURIComponent(domain)}/renewal`, { renewed });
 }
 
 export interface RescoreResponse {

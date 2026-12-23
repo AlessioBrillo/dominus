@@ -31,6 +31,10 @@ const portfolioInputSchema = z.object({
   notes: z.string().optional(),
 });
 
+/** The largest self-service plan (ADR-0124), in one file. */
+export const MAX_IMPORT_ROWS = 2500;
+export const IMPORT_TOO_LARGE = `Import at most ${String(MAX_IMPORT_ROWS)} domains at a time: split the file`;
+
 /**
  * The renewal-clock import contract: only the fields the registrar actually
  * knows are required. Missing or invalid renewal dates are refused, never
@@ -56,9 +60,11 @@ const portfolioImportSchema = z.object({
           .optional(),
         acquisitionCost: z.number().nonnegative().optional(),
         registrar: z.string().min(1).max(255).optional(),
+        costIsDefault: z.boolean().optional(),
       }),
     )
-    .min(1),
+    .min(1)
+    .max(MAX_IMPORT_ROWS, IMPORT_TOO_LARGE),
 });
 
 /**
@@ -94,7 +100,9 @@ const outcomeInputSchema = z.object({
 function parseZodError(err: z.ZodError): { code: string; message: string; issues: unknown } {
   return {
     code: 'VALIDATION_ERROR',
-    message: 'Request body failed validation',
+    message:
+      err.issues.find((issue) => issue.message === IMPORT_TOO_LARGE)?.message ??
+      'Request body failed validation',
     issues: err.issues,
   };
 }
@@ -104,6 +112,8 @@ export function createPortfolioRouter(
   outcomeRepo: OutcomeRepository,
   renewalSavingsService?: RenewalSavingsService,
   eventRepo?: EventRepository,
+  /** Queue a rescore, so that imported domains get a verdict without waiting for the cron. */
+  enqueueRescore?: () => Promise<string>,
 ): Router {
   const router = Router();
 
@@ -169,13 +179,14 @@ export function createPortfolioRouter(
           res.status(400).json({ error: parseZodError(parsed.error) });
           return;
         }
+        const result = parseRegistrarImport(
+          parsed.data.csv,
+          parsed.data.registrar as RegistrarImportKind,
+          parsed.data.defaultRenewalCost,
+          { dateFormat: parsed.data.dateFormat, defaultCurrency: parsed.data.defaultCurrency },
+        );
         res.json(
-          parseRegistrarImport(
-            parsed.data.csv,
-            parsed.data.registrar as RegistrarImportKind,
-            parsed.data.defaultRenewalCost,
-            { dateFormat: parsed.data.dateFormat, defaultCurrency: parsed.data.defaultCurrency },
-          ),
+          result.ok ? { ...result, comparison: await manager.compareImport(result.rows) } : result,
         );
       } catch (err: unknown) {
         next(err);
@@ -205,31 +216,12 @@ export function createPortfolioRouter(
         return;
       }
 
-      const errors: Array<{ domain: string; error: string }> = [];
-      let imported = 0;
-      // Like the onboarding import: the allowance keeps the domains renewing first.
-      const byRenewal = [...parsed.data.domains].sort((a, b) =>
-        a.renewalDate.localeCompare(b.renewalDate),
-      );
-      for (const item of byRenewal) {
-        try {
-          await manager.add({
-            domain: item.domain,
-            tld: item.domain.split('.').at(-1) ?? '',
-            acquiredAt: item.acquiredAt ?? new Date().toISOString().slice(0, 10),
-            renewalDate: item.renewalDate,
-            acquisitionCost: item.acquisitionCost ?? 0,
-            renewalCost: item.renewalCost,
-            renewalCurrency: item.renewalCurrency,
-            registrar: item.registrar ?? 'manual',
-          });
-          imported++;
-        } catch (err: unknown) {
-          errors.push({
-            domain: item.domain,
-            error: err instanceof Error ? err.message : String(err),
-          });
-        }
+      const result = await manager.importRows(parsed.data.domains);
+      const imported = result.added.length;
+      if (imported > 0) {
+        await enqueueRescore?.().catch((err: unknown) => {
+          getLogger().warn({ err }, 'Rescore after the import could not be queued');
+        });
       }
       if (imported > 0 && eventRepo !== undefined) {
         // The browser import is an activation milestone too, not just the
@@ -244,7 +236,14 @@ export function createPortfolioRouter(
           getLogger().warn({ err }, 'Funnel event portfolio_import could not be recorded');
         }
       }
-      res.status(201).json({ imported, errors });
+      res.status(201).json({
+        imported,
+        updated: result.updated.length,
+        unchanged: result.unchanged,
+        archived: result.archived,
+        overLimit: result.overLimit,
+        errors: result.invalid.map((domain) => ({ domain, error: 'Invalid domain format' })),
+      });
     } catch (err: unknown) {
       next(err);
     }
@@ -316,6 +315,27 @@ export function createPortfolioRouter(
             getLogger().warn({ err }, 'Funnel event first_keep_drop could not be recorded');
           }
         }
+        res.json({ ok: true });
+      } catch (err: unknown) {
+        next(err);
+      }
+    },
+  );
+
+  /** "Did you renew it?", asked once the renewal date has passed. */
+  router.post(
+    '/:domain/renewal',
+    async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+      try {
+        const domain = getRouteParam(req, 'domain');
+        const parsed = z.object({ renewed: z.boolean() }).safeParse(req.body);
+        if (domain === undefined || !parsed.success) {
+          res.status(400).json({
+            error: { code: 'VALIDATION_ERROR', message: 'renewed must be true or false' },
+          });
+          return;
+        }
+        await manager.confirmRenewal(domain, parsed.data.renewed, outcomeRepo);
         res.json({ ok: true });
       } catch (err: unknown) {
         next(err);

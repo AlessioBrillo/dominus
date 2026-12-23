@@ -102,30 +102,18 @@ ${String(result.rows.length)} domains parsed (dry run). Re-run with --apply to i
 `);
           return;
         }
-        const addedAt = new Date().toISOString();
-        let imported = 0;
-        for (const row of result.rows) {
-          try {
-            await manager.add({
-              domain: row.domain,
-              tld: '.' + (row.domain.split('.').pop() ?? 'com'),
-              acquiredAt: addedAt,
-              renewalDate: row.renewalDate,
-              acquisitionCost: 0,
-              renewalCost: row.renewalCost,
-              renewalCurrency: row.renewalCurrency,
-              registrar: row.registrar,
-            });
-            imported++;
-          } catch (err) {
-            process.stderr
-              .write(`  ${row.domain}: ${err instanceof Error ? err.message : String(err)}
-`);
-          }
+        const imported = await manager.importRows(result.rows);
+        for (const domain of imported.invalid) {
+          process.stderr.write(`  ${domain}: not a valid domain\n`);
         }
-        process.stdout.write(`
-Imported ${String(imported)} of ${String(result.rows.length)} domains.
-`);
+        process.stdout.write(
+          `\nAdded ${String(imported.added.length)}, updated ${String(imported.updated.length)}, unchanged ${String(imported.unchanged)}, archived and left alone ${String(imported.archived.length)}.\n`,
+        );
+        if (imported.overLimit) {
+          process.stderr.write(
+            `${String(imported.overLimit.count)} domain(s) left out: the plan allowance is full.\n`,
+          );
+        }
       },
     );
 

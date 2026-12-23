@@ -85,6 +85,21 @@ export class PipelineUsageEnforcer {
   }
 
   /**
+   * How many more domains fit, for an import that adds many at once; the
+   * allowance is a live count, so nothing has to be recorded (ADR-0121).
+   */
+  async remainingTracked(): Promise<{ remaining: number; limitValue: number | null }> {
+    const tenantId = getTenantId() ?? 'default';
+    await this.#assertNotSuspended(tenantId);
+    const usage = await this.#usageService.getUsageForPeriod(
+      tenantId,
+      'domains_tracked',
+      UsageMeterService.periodStart(new Date().toISOString()),
+    );
+    return { remaining: usage.remaining ?? Infinity, limitValue: usage.limitValue };
+  }
+
+  /**
    * Refund a domains_tracked unit (floor 0) when the tracked insert failed
    * after the meter ran (duplicate, invalid domain, FK violation). Must only
    * be called for units this enforcer already consumed; a no-op when

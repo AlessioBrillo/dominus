@@ -8,6 +8,9 @@ export enum Verdict {
 /** How a domain left the portfolio. The row stays, archived. */
 export type ClosedAs = 'dropped' | 'sold' | 'expired';
 
+/** Registrations renew by whole years: a larger move is a new cycle, not a correction. */
+export const NEW_CYCLE_MS = 180 * 86_400_000;
+
 export interface RenewalClockData {
   domain: string;
   renewalDate: string;

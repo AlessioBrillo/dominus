@@ -36,8 +36,8 @@ export class PortfolioHealthcheckHandler implements JobHandler<
     );
 
     const result = await this.deps.healthcheckService.checkExpiring(
-      payload.horizonDays ?? 90,
-      payload.batchSize ?? 100,
+      payload.horizonDays,
+      payload.batchSize,
       signal,
     );
 

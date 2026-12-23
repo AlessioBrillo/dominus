@@ -14,6 +14,12 @@ dominus portfolio list             # domains with renewal status
 dominus portfolio update-costs <domain> --renewal-cost 12.5
 ```
 
+Import your registrar's export again whenever you like (Portfolio → Import
+domains, or `dominus portfolio import <file> --apply`): dates and prices are
+updated, decisions stay, nothing is removed. The weekly registry check moves the
+date of a domain you renewed; if the date has already passed, the **Renewal
+review** asks whether you renewed it.
+
 ## Verdicts
 
 ```bash

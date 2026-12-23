@@ -6,6 +6,8 @@ import type {
   ClosedAs,
   Verdict,
 } from '../../types/portfolio.js';
+import { NEW_CYCLE_MS } from '../../types/portfolio.js';
+import { toBatches } from '../../utils/array.js';
 import { DuplicateDomainError, DomainNotFoundError } from '../../types/errors.js';
 import { resolveTenantId } from '../../utils/tenant-context.js';
 import { sqlTimestampAgo } from '../sql-timestamp.js';
@@ -45,7 +47,7 @@ interface PortfolioRow {
 function decisionIsCurrent(row: PortfolioRow): boolean {
   if (!row.decision || !row.decided_for_renewal) return false;
   const moved = Date.parse(row.renewal_date) - Date.parse(row.decided_for_renewal);
-  return !(moved > 180 * 86_400_000);
+  return !(moved > NEW_CYCLE_MS);
 }
 
 function rowToEntry(row: PortfolioRow): PortfolioEntry {
@@ -133,6 +135,39 @@ export class PortfolioRepository {
       [id, tid],
     );
     return rowToEntry(row!);
+  }
+
+  /**
+   * Write a registrar list in few statements: new domains are inserted, known
+   * ones get the facts a registrar knows and keep everything else.
+   */
+  async upsertRenewals(inputs: readonly AddPortfolioEntryInput[]): Promise<void> {
+    const tid = resolveTenantId();
+    for (const batch of toBatches([...inputs], 100)) {
+      await this.db.exec(
+        `INSERT INTO portfolio_entries
+         (domain, tld, acquired_at, renewal_date, acquisition_cost, renewal_cost, renewal_currency, registrar, notes, tenant_id)
+         VALUES ${batch.map(() => '(?, ?, ?, ?, ?, ?, ?, ?, ?, ?)').join(', ')}
+         ON CONFLICT (tenant_id, domain) DO UPDATE SET
+           renewal_date = excluded.renewal_date,
+           renewal_cost = excluded.renewal_cost,
+           renewal_currency = excluded.renewal_currency,
+           registrar = excluded.registrar,
+           updated_at = CURRENT_TIMESTAMP`,
+        batch.flatMap((input) => [
+          input.domain,
+          input.tld,
+          input.acquiredAt,
+          input.renewalDate,
+          input.acquisitionCost,
+          input.renewalCost,
+          (input.renewalCurrency ?? 'EUR').toUpperCase(),
+          input.registrar,
+          input.notes ?? null,
+          tid,
+        ]),
+      );
+    }
   }
 
   async findByDomain(domain: string): Promise<PortfolioEntry | null> {
@@ -266,7 +301,8 @@ export class PortfolioRepository {
 
   /**
    * Find portfolio entries with renewal within the given number of days
-   * and no recent RDAP verification, sorted by oldest verification first.
+   * and no RDAP verification in the last six days (the check runs weekly),
+   * sorted by oldest verification first.
    * Used by the portfolio healthcheck worker to prioritise domains that
    * are both due for renewal and have stale verification data.
    */
@@ -283,7 +319,7 @@ export class PortfolioRepository {
       [
         tid,
         new Date(Date.now() + days * 86_400_000).toISOString(),
-        sqlTimestampAgo(30 * 86_400_000),
+        sqlTimestampAgo(6 * 86_400_000),
         limit,
       ],
     );

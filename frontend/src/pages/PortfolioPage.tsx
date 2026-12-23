@@ -27,6 +27,7 @@ import {
 } from '@/hooks/usePortfolio';
 import {
   previewPortfolioImport,
+  type ImportComparison,
   type PortfolioImportRow,
   type RegistrarImportKind,
   type UpdatePortfolioEntryInput,
@@ -208,6 +209,35 @@ function RenewalEditor({
   );
 }
 
+/** What a second import changes, before it is confirmed. */
+function ComparisonSummary({ comparison }: { comparison: ImportComparison }) {
+  const { added, changed, missing, archived } = comparison;
+  const list = (names: string[]): string =>
+    names.slice(0, 10).join(', ') +
+    (names.length > 10 ? ` and ${String(names.length - 10)} more` : '');
+  return (
+    <div className="space-y-1 text-xs text-text-secondary" data-testid="import-comparison">
+      <p>
+        {added} new, {changed.length} to update.
+      </p>
+      {changed.slice(0, 10).map(({ domain, from, to }) => (
+        <p key={domain} className="text-text-muted">
+          {domain}: {from.renewalDate} at {money(from.renewalCost, from.renewalCurrency)} →{' '}
+          {to.renewalDate} at {money(to.renewalCost, to.renewalCurrency)}
+        </p>
+      ))}
+      {changed.length > 10 && <p>…and {changed.length - 10} more to update</p>}
+      {missing.length > 0 && (
+        <p className="text-warning">
+          Not in this file: {list(missing)}. Nothing happens to them: if you no longer hold them,
+          archive them from the portfolio.
+        </p>
+      )}
+      {archived.length > 0 && <p>Archived, left as they are: {list(archived)}.</p>}
+    </div>
+  );
+}
+
 /**
  * Import on-ramps belong on the Portfolio page, not only inside onboarding.
  * The contract is the registrar's own data: domain, renewal date, cost.
@@ -219,6 +249,7 @@ function ImportPanel({ onClose }: { onClose: () => void }) {
   const [error, setError] = useState<string | null>(null);
   const [rows, setRows] = useState<PortfolioImportRow[] | null>(null);
   const [warnings, setWarnings] = useState<string[]>([]);
+  const [comparison, setComparison] = useState<ImportComparison | undefined>();
   const importMutation = useImportPortfolio();
 
   const handlePreview = async () => {
@@ -238,6 +269,7 @@ function ImportPanel({ onClose }: { onClose: () => void }) {
       }
       setRows(result.rows);
       setWarnings(result.warnings);
+      setComparison(result.comparison);
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : 'The preview could not be loaded.');
     }
@@ -256,7 +288,8 @@ function ImportPanel({ onClose }: { onClose: () => void }) {
       <CardContent className="space-y-3">
         <p className="text-xs text-text-muted">
           Paste a registrar export. Dates and domains come from your registrar; the renewal cost is
-          the default you declare below, shown here before anything is saved.
+          the default you declare below, shown here before anything is saved. Import the same
+          registrar again at any time to refresh dates and prices.
         </p>
         <div className="flex flex-wrap gap-3">
           <div className="flex flex-col gap-1 text-xs text-text-muted">
@@ -341,6 +374,7 @@ function ImportPanel({ onClose }: { onClose: () => void }) {
             {rows.length > 25 && (
               <p className="text-xs text-text-muted">...and {rows.length - 25} more</p>
             )}
+            {comparison && <ComparisonSummary comparison={comparison} />}
             {warnings.map((warning) => (
               <p key={warning} className="text-xs text-warning">
                 {warning}

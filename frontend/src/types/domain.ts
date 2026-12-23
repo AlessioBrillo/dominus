@@ -83,6 +83,8 @@ export interface PortfolioEntry {
   registrar: string;
   currentScore?: number;
   suggestedListPrice?: number;
+  /** The latest expiry the registry shows; may be ahead of `renewalDate`. */
+  lastWhoisRenewalDate?: string;
   verdict: string;
   verdictReason?: string;
   /** What the person decided for this renewal; `verdict` is the engine's opinion. */

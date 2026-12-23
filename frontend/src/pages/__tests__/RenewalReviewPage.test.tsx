@@ -3,9 +3,12 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
+const confirmRenewal = vi.hoisted(() => vi.fn());
+
 vi.mock('@/hooks/usePortfolio', () => ({
   usePortfolioList: vi.fn(),
   useUpdateVerdict: vi.fn(),
+  useConfirmRenewal: vi.fn(() => ({ mutate: confirmRenewal, isPending: false })),
 }));
 
 vi.mock('@/api/portfolio', () => ({
@@ -112,5 +115,17 @@ describe('RenewalReviewPage', () => {
         expect.objectContaining({ domain: 'alpha.com', type: 'dropped' }),
       );
     });
+  });
+
+  it('asks about a domain whose date has passed instead of hiding it', async () => {
+    vi.mocked(usePortfolioList).mockReturnValue({
+      data: [{ ...entry('2020-01-01'), lastWhoisRenewalDate: '2021-01-01' }],
+      isLoading: false,
+    } as never);
+    render(<RenewalReviewPage />, { wrapper: createWrapper() });
+    await userEvent.click(await screen.findByRole('button', { name: 'Yes, I renewed alpha.com' }));
+    expect(confirmRenewal).toHaveBeenCalledWith({ domain: 'alpha.com', renewed: true });
+    await userEvent.click(screen.getByRole('button', { name: 'No, alpha.com was not renewed' }));
+    expect(confirmRenewal).toHaveBeenCalledWith({ domain: 'alpha.com', renewed: false });
   });
 });
