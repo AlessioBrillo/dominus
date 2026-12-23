@@ -567,7 +567,6 @@ export function buildJobHandlers(deps: JobHandlerDeps): JobHandler<JobPayload, J
   const pipelineRunHandler = new PipelineRunHandler({ runService: deps.runService });
   const portfolioRescoreHandler = new PortfolioRescoreHandler({
     portfolioManager: deps.portfolioManager,
-    rescoreService: deps.portfolioManager.getRescoreService()!,
   });
   const backtestSignalsRepo = new BacktestSignalsRepository(deps.provider);
   const backtestEngine = new BacktestEngine(deps.provider, deps.outcomeRepo, backtestSignalsRepo);

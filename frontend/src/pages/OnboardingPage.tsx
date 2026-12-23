@@ -167,6 +167,7 @@ export function OnboardingPage() {
                     renewalCost: row.renewalCost,
                     renewalCurrency: row.renewalCurrency ?? importData.currency,
                     registrar: row.registrar ?? result.registrar ?? 'manual',
+                    ...(row.costIsDefault ? { costIsDefault: true } : {}),
                   })),
                 }
               : { status: 'error', error: result.error ?? 'The file could not be read.' },
@@ -771,6 +772,13 @@ export function OnboardingPage() {
                         See plans <ArrowRight className="h-4 w-4" aria-hidden="true" />
                       </Link>
                     </div>
+                  )}
+                  {(importResult.pending ?? 0) > 0 && (
+                    <p role="status" className="text-sm text-text-muted">
+                      The {String(importResult.verdicts.length)} domains renewing first are below.{' '}
+                      {String(importResult.pending)} more are being analysed in the background and
+                      will appear in your portfolio.
+                    </p>
                   )}
                   <div className="max-h-64 space-y-2 overflow-y-auto">
                     {importResult.verdicts.map((verdict) => (

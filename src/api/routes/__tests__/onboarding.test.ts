@@ -11,7 +11,7 @@ import type { ScoringEngine } from '../../../scoring/scoring-engine.js';
 import type { PortfolioManager } from '../../../portfolio/portfolio-manager.js';
 import type { TrademarkGate } from '../../../trademark/trademark-gate.js';
 import type { EventRepository } from '../../../db/repositories/event-repository.js';
-import { UsageLimitExceededError } from '../../../types/errors.js';
+import { isValidDomain } from '../../../utils/domain.js';
 
 function makeScoreResult(
   overrides: Partial<Record<string, unknown>> = {},
@@ -62,7 +62,16 @@ function makeEngine(): ScoringEngine {
 
 function makePortfolioManager(): PortfolioManager {
   return {
-    add: vi.fn().mockResolvedValue({ domain: 'oldmaproom.net', verdict: 'keep' }),
+    importRows: vi.fn(async (rows: Array<{ domain: string }>) => {
+      const names = rows.map((r) => r.domain);
+      return {
+        added: names.filter(isValidDomain),
+        updated: [],
+        unchanged: 0,
+        archived: [],
+        invalid: names.filter((name) => !isValidDomain(name)),
+      };
+    }),
     applyScore: vi.fn().mockResolvedValue({ verdict: 'keep', reason: 'No action required' }),
   } as unknown as PortfolioManager;
 }
@@ -84,6 +93,7 @@ function buildApp(
     trademarkGate?: TrademarkGate | undefined;
     portfolioManager?: PortfolioManager;
     eventRepo?: { recordOnce: ReturnType<typeof vi.fn> };
+    enqueueRescore?: () => Promise<string>;
   } = {},
 ): Application {
   const app = express();
@@ -96,6 +106,8 @@ function buildApp(
       overrides.trademarkGate === undefined ? undefined : overrides.trademarkGate,
       overrides.portfolioManager ?? makePortfolioManager(),
       overrides.eventRepo as unknown as EventRepository | undefined,
+      undefined,
+      overrides.enqueueRescore,
     ),
   );
   app.use(errorHandler);
@@ -299,9 +311,6 @@ describe('API: /api/v1/onboarding', () => {
 
     it('takes the verdict from the engine on the persisted score, not from the column default', async () => {
       const pm = makePortfolioManager();
-      // The row was inserted as Keep (the column default); only the verdict
-      // computed after scoring may turn it into a Drop.
-      (pm.add as ReturnType<typeof vi.fn>).mockResolvedValue({ domain: 'x.com', verdict: 'keep' });
       (pm.applyScore as ReturnType<typeof vi.fn>).mockResolvedValue({
         verdict: 'drop',
         reason: 'Score 12 < threshold 25 and renewal in 20 days',
@@ -333,9 +342,14 @@ describe('API: /api/v1/onboarding', () => {
 
     it('reports rows over the plan allowance and never scores them', async () => {
       const pm = makePortfolioManager();
-      (pm.add as ReturnType<typeof vi.fn>).mockRejectedValue(
-        new UsageLimitExceededError('domains_tracked', 15, 1, 15),
-      );
+      (pm.importRows as ReturnType<typeof vi.fn>).mockResolvedValue({
+        added: [],
+        updated: [],
+        unchanged: 0,
+        archived: [],
+        invalid: [],
+        overLimit: { count: 1, limitValue: 15 },
+      });
       const engine = makeEngine();
       const res = await request(buildApp({ portfolioManager: pm, engine }))
         .post('/api/v1/onboarding/portfolio/import')
@@ -347,30 +361,23 @@ describe('API: /api/v1/onboarding', () => {
     });
   });
 
-  describe('POST /portfolio/import ordering', () => {
-    it('fills the allowance with the domains that renew first, not the first rows', async () => {
-      const pm = makePortfolioManager();
-      const added: string[] = [];
-      (pm.add as ReturnType<typeof vi.fn>).mockImplementation(({ domain }: { domain: string }) => {
-        if (added.length >= 1) {
-          return Promise.reject(new UsageLimitExceededError('domains_tracked', 1, 1, 1));
-        }
-        added.push(domain);
-        return Promise.resolve({ domain, verdict: 'keep' });
-      });
-      const row = (domain: string, renewalDate: string): Record<string, unknown> => ({
-        domain,
+  describe('POST /portfolio/import with a long list', () => {
+    it('answers 25 verdicts now and queues the rest', async () => {
+      const engine = makeEngine();
+      const enqueueRescore = vi.fn().mockResolvedValue('1');
+      const domains = Array.from({ length: 600 }, (_, i) => ({
+        domain: `d${String(i)}.com`,
         tld: '.com',
         acquiredAt: '2024-01-01',
-        renewalDate,
-        acquisitionCost: 10,
-        renewalCost: 12,
-        registrar: 'manual',
-      });
-      await request(buildApp({ portfolioManager: pm }))
+        renewalDate: '2027-01-05',
+      }));
+      const res = await request(buildApp({ engine, enqueueRescore }))
         .post('/api/v1/onboarding/portfolio/import')
-        .send({ domains: [row('later.com', '2028-01-01'), row('sooner.com', '2027-01-05')] });
-      expect(added).toEqual(['sooner.com']);
+        .send({ domains });
+      expect(res.status).toBe(201);
+      expect(res.body).toMatchObject({ imported: 600, pending: 575 });
+      expect(engine.score).toHaveBeenCalledTimes(25);
+      expect(enqueueRescore).toHaveBeenCalledTimes(1);
     });
   });
 

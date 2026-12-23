@@ -1,18 +1,17 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import type { PortfolioManager } from '../../portfolio/portfolio-manager.js';
-import type { PortfolioRescoreService } from '../../portfolio/portfolio-rescore-service.js';
 import type {
   PortfolioRescorePayload,
   PortfolioRescoreResult,
   JobHandler,
 } from '../../types/job-queue.js';
+import { DomainNotFoundError } from '../../types/errors.js';
 import { getLogger } from '../../logger.js';
 
 const logger = getLogger();
 
 export interface PortfolioRescoreHandlerDeps {
   portfolioManager: PortfolioManager;
-  rescoreService: PortfolioRescoreService;
 }
 
 export class PortfolioRescoreHandler implements JobHandler<
@@ -27,19 +26,15 @@ export class PortfolioRescoreHandler implements JobHandler<
     logger.info({ domain: payload.domain }, 'PortfolioRescoreHandler: starting rescore');
 
     let result;
-    if (payload.domain) {
-      const summaries = await this.deps.portfolioManager.list();
-      const summary = summaries.find((s) => s.entry.domain === payload.domain);
-      if (!summary) {
-        return {
-          rescored: 0,
-          totalDurationMs: 0,
-          errors: [{ domain: payload.domain, error: 'Not found in portfolio' }],
-        };
-      }
-      result = await this.deps.rescoreService.rescore([summary.entry]);
-    } else {
-      result = await this.deps.portfolioManager.rescoreAll();
+    try {
+      result = await this.deps.portfolioManager.rescoreAll(payload.domain);
+    } catch (err: unknown) {
+      if (!(err instanceof DomainNotFoundError)) throw err;
+      return {
+        rescored: 0,
+        totalDurationMs: 0,
+        errors: [{ domain: err.domain, error: 'Not found in portfolio' }],
+      };
     }
 
     const errors = result.results

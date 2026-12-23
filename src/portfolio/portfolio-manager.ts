@@ -5,10 +5,13 @@ import type {
   RenewalClockData,
 } from '../types/portfolio.js';
 import { Verdict } from '../types/portfolio.js';
-import { DomainNotFoundError } from '../types/errors.js';
+import { NEW_CYCLE_MS } from '../types/portfolio.js';
+import { DomainNotFoundError, RenewalDateUnknownError } from '../types/errors.js';
+import type { OutcomeRepository } from '../db/repositories/outcome-repository.js';
 import type { PortfolioRepository } from '../db/repositories/portfolio-repository.js';
 import { computeDropVerdict, DEFAULT_DROP_VERDICT_CONFIG } from './drop-verdict-engine.js';
 import type { DropVerdictConfig } from './drop-verdict-engine.js';
+import { isValidDomain } from '../utils/domain.js';
 import { computeRenewalClock } from './renewal-clock.js';
 import type { PortfolioRescoreService, RescoreSummary } from './portfolio-rescore-service.js';
 import type { PipelineUsageEnforcer } from '../services/pipeline-usage-enforcer.js';
@@ -27,6 +30,69 @@ export interface PortfolioSummary {
   renewalClock: RenewalClockData;
   /** The renewal in euro with its dated rate; absent when no rate is published. */
   renewalEur?: RenewalCostEur | undefined;
+}
+
+/** One row of a registrar list, as the import parser produces it. */
+export interface ImportRow {
+  domain: string;
+  renewalDate: string;
+  renewalCost: number;
+  renewalCurrency?: string | undefined;
+  registrar?: string | undefined;
+  acquiredAt?: string | undefined;
+  acquisitionCost?: number | undefined;
+  /** The file had no price: the cost is the declared default, not a fact. */
+  costIsDefault?: boolean | undefined;
+}
+
+interface RenewalFacts {
+  renewalDate: string;
+  renewalCost: number;
+  renewalCurrency: string;
+  registrar: string;
+}
+
+export interface ImportResult {
+  added: string[];
+  updated: string[];
+  unchanged: number;
+  /** Rows of archived domains: a registrar lists a dropped name until it lapses. */
+  archived: string[];
+  invalid: string[];
+  overLimit?: { count: number; limitValue: number | null };
+}
+
+export interface ImportComparison {
+  added: number;
+  changed: Array<{ domain: string; from: RenewalFacts; to: RenewalFacts }>;
+  /** Active domains of the same registrar that the file does not list. */
+  missing: string[];
+  archived: string[];
+}
+
+function factsOf(entry: PortfolioEntry): RenewalFacts {
+  return {
+    renewalDate: entry.renewalDate.slice(0, 10),
+    renewalCost: entry.renewalCost,
+    renewalCurrency: entry.renewalCurrency ?? 'EUR',
+    registrar: entry.registrar,
+  };
+}
+
+/** What the row changes, or undefined. A default never replaces a known value. */
+function changedFacts(entry: PortfolioEntry, row: ImportRow): RenewalFacts | undefined {
+  const from = factsOf(entry);
+  const to: RenewalFacts = {
+    renewalDate: row.renewalDate.slice(0, 10),
+    ...(row.costIsDefault
+      ? { renewalCost: from.renewalCost, renewalCurrency: from.renewalCurrency }
+      : {
+          renewalCost: row.renewalCost,
+          renewalCurrency: (row.renewalCurrency ?? from.renewalCurrency).toUpperCase(),
+        }),
+    registrar: row.registrar && row.registrar !== 'manual' ? row.registrar : from.registrar,
+  };
+  return JSON.stringify(from) === JSON.stringify(to) ? undefined : to;
 }
 
 export interface PortfolioAddOptions {
@@ -128,6 +194,124 @@ export class PortfolioManager {
       }
       throw err;
     }
+  }
+
+  /**
+   * Import a registrar list, or import it again: new domains are added while
+   * they fit the allowance (the ones renewing first), known ones are updated
+   * for free. Nothing is ever removed.
+   */
+  async importRows(rows: readonly ImportRow[]): Promise<ImportResult> {
+    const known = new Map((await this.repo.findAll()).map((entry) => [entry.domain, entry]));
+    const result: ImportResult = {
+      added: [],
+      updated: [],
+      unchanged: 0,
+      archived: [],
+      invalid: [],
+    };
+    const fresh = new Map<string, ImportRow>();
+    const writes = new Map<string, AddPortfolioEntryInput>();
+    for (const row of rows) {
+      const entry = known.get(row.domain);
+      if (entry === undefined) {
+        if (isValidDomain(row.domain)) fresh.set(row.domain, row);
+        else result.invalid.push(row.domain);
+      } else if (entry.closedAt !== undefined) {
+        result.archived.push(row.domain);
+      } else {
+        const facts = changedFacts(entry, row);
+        if (facts === undefined) result.unchanged++;
+        else {
+          writes.set(row.domain, { ...entry, ...facts });
+        }
+      }
+    }
+
+    const byRenewal = [...fresh.values()].sort((a, b) =>
+      a.renewalDate.localeCompare(b.renewalDate),
+    );
+    const allowance =
+      byRenewal.length > 0 && this.#usageEnforcer?.enabled
+        ? await this.#usageEnforcer.remainingTracked()
+        : { remaining: Infinity, limitValue: null };
+    const accepted = byRenewal.slice(0, allowance.remaining);
+    const today = new Date().toISOString().slice(0, 10);
+    result.updated = [...writes.keys()];
+    for (const row of accepted) {
+      writes.set(row.domain, {
+        domain: row.domain,
+        tld: row.domain.split('.').at(-1) ?? '',
+        acquiredAt: row.acquiredAt ?? today,
+        renewalDate: row.renewalDate,
+        acquisitionCost: row.acquisitionCost ?? 0,
+        renewalCost: row.renewalCost,
+        renewalCurrency: row.renewalCurrency,
+        registrar: row.registrar ?? 'manual',
+      });
+    }
+    await this.repo.upsertRenewals([...writes.values()]);
+    result.added = accepted.map((row) => row.domain);
+    if (accepted.length < byRenewal.length) {
+      result.overLimit = {
+        count: byRenewal.length - accepted.length,
+        limitValue: allowance.limitValue,
+      };
+    }
+    return result;
+  }
+
+  /** What `importRows` would do, for the preview. Writes nothing. */
+  async compareImport(rows: readonly ImportRow[]): Promise<ImportComparison> {
+    const entries = await this.repo.findAll();
+    const known = new Map(entries.map((entry) => [entry.domain, entry]));
+    const listed = new Set(rows.map((row) => row.domain));
+    const registrars = new Set(rows.map((row) => row.registrar ?? 'manual'));
+    const comparison: ImportComparison = { added: 0, changed: [], missing: [], archived: [] };
+    for (const row of rows) {
+      const entry = known.get(row.domain);
+      if (entry === undefined) comparison.added++;
+      else if (entry.closedAt !== undefined) comparison.archived.push(row.domain);
+      else {
+        const to = changedFacts(entry, row);
+        if (to) comparison.changed.push({ domain: row.domain, from: factsOf(entry), to });
+      }
+    }
+    comparison.missing = entries
+      .filter((e) => !e.closedAt && registrars.has(e.registrar) && !listed.has(e.domain))
+      .map((e) => e.domain);
+    return comparison;
+  }
+
+  /**
+   * The answer to "did you renew it?" once the date has passed. A registry
+   * extends an expired name by itself, so only the person knows (ADR-0126).
+   */
+  async confirmRenewal(
+    domain: string,
+    renewed: boolean,
+    outcomes: Pick<OutcomeRepository, 'insert'>,
+  ): Promise<void> {
+    const entry = await this.repo.findByDomain(domain);
+    if (entry === null) throw new DomainNotFoundError(domain);
+    const now = new Date().toISOString();
+    if (renewed) {
+      const next = entry.lastWhoisRenewalDate;
+      if (!next || !(Date.parse(next) - Date.parse(entry.renewalDate) > NEW_CYCLE_MS)) {
+        throw new RenewalDateUnknownError(domain);
+      }
+      await outcomes.insert({ domain, type: 'renewed', occurredAt: now });
+      await this.repo.updateRenewalDate(domain, next.slice(0, 10));
+      return;
+    }
+    // A drop decided before the date is the saving it was meant to be.
+    const dropped = entry.decision === Verdict.Drop;
+    await outcomes.insert({
+      ...(dropped ? await this.dropReceipt(domain) : {}),
+      domain,
+      type: dropped ? 'dropped' : 'expired',
+      occurredAt: dropped ? (entry.decidedAt ?? now) : now,
+    });
   }
 
   async updateCosts(domain: string, acquisitionCost?: number, renewalCost?: number): Promise<void> {
@@ -249,12 +433,14 @@ export class PortfolioManager {
    * Returns the per-domain RescoreSummary from the service so callers
    * (CLI, API) can show the operator exactly what changed.
    */
-  async rescoreAll(): Promise<RescoreSummary> {
+  async rescoreAll(domain?: string): Promise<RescoreSummary> {
     if (this.#rescoreService === null) {
       throw new Error('PortfolioRescoreService not configured: call setRescoreService() first');
     }
 
-    const entries = await this.repo.findMonitored();
+    const one = domain === undefined ? null : await this.repo.findByDomain(domain);
+    if (domain !== undefined && one === null) throw new DomainNotFoundError(domain);
+    const entries = one ? [one] : await this.repo.findMonitored();
     const summary = await this.#rescoreService.rescore(entries);
 
     for (const r of summary.results) {

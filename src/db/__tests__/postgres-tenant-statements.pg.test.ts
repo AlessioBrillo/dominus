@@ -1,10 +1,14 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-import { describe, it, expect, beforeAll, afterAll } from 'vitest';
+import { describe, it, expect, beforeAll, afterAll, vi } from 'vitest';
 import { PostgresAdapter } from '../provider/postgres-adapter.js';
 import { JobQueueRepository } from '../repositories/job-queue-repository.js';
 import { TeamSeatsRepository } from '../repositories/team-seats-repository.js';
 import { PortfolioRepository } from '../repositories/portfolio-repository.js';
+import { PortfolioManager, type ImportRow } from '../../portfolio/portfolio-manager.js';
 import { OutcomeRepository } from '../repositories/outcome-repository.js';
+import { portfolioToIcs } from '../../portfolio/renewal-calendar.js';
+import { RenewalDigestService } from '../../services/renewal-digest-service.js';
+import { RenewalSavingsService } from '../../services/renewal-savings-service.js';
 import { Verdict } from '../../types/portfolio.js';
 import { runWithTenant } from '../../utils/tenant-context.js';
 
@@ -171,6 +175,48 @@ describe.runIf(PG_URL)('the tenant statements on PostgreSQL', () => {
       expect(await repo.getExpiringInDays(3650)).toEqual([]);
       expect((await repo.findByDomain('archive-pg.com'))?.closedAs).toBe('dropped');
       await repo.delete('archive-pg.com');
+    });
+  });
+
+  it('imports 2,500 domains, and the same list again a year later, within a request', async () => {
+    await runWithTenant('tenant-import', async () => {
+      await adapter.exec('DELETE FROM portfolio_entries WHERE tenant_id = ?', ['tenant-import']);
+      const manager = new PortfolioManager(new PortfolioRepository(adapter));
+      const rows = (year: number): ImportRow[] =>
+        Array.from({ length: 2500 }, (_, i) => ({
+          domain: `pg-${String(i)}.com`,
+          renewalDate: `${String(year)}-06-01`,
+          renewalCost: 12,
+        }));
+      expect((await manager.importRows(rows(2027))).added).toHaveLength(2500);
+      expect((await manager.importRows(rows(2028))).updated).toHaveLength(2500);
+      await adapter.exec('DELETE FROM portfolio_entries WHERE tenant_id = ?', ['tenant-import']);
+    });
+  }, 10_000);
+
+  it('returns dates as ISO strings, so the digest and the calendar can read them', async () => {
+    await runWithTenant('tenant-dates', async () => {
+      await adapter.exec('DELETE FROM portfolio_entries WHERE tenant_id = ?', ['tenant-dates']);
+      const manager = new PortfolioManager(new PortfolioRepository(adapter));
+      const renewalDate = new Date(Date.now() + 10 * 86_400_000).toISOString().slice(0, 10);
+      await manager.importRows([{ domain: 'dates-pg.com', renewalDate, renewalCost: 12 }]);
+      const outcomes = new OutcomeRepository(adapter);
+      const savings = new RenewalSavingsService(outcomes, new PortfolioRepository(adapter));
+      const send = vi.fn(async () => undefined);
+      const digest = new RenewalDigestService({
+        portfolioManager: manager,
+        savings,
+        mailer: { configured: true, send } as never,
+        recipient: vi.fn(async () => ({ to: 'owner@example.com' })),
+      });
+
+      expect((await manager.list())[0]?.entry.renewalDate.slice(0, 10)).toBe(renewalDate);
+      expect(portfolioToIcs((await manager.list()).map((item) => item.entry))).toContain(
+        renewalDate.replace(/-/g, ''),
+      );
+      expect((await digest.sendForTenant('tenant-dates')).sent).toBe(true);
+      expect(send).toHaveBeenCalledTimes(1);
+      await adapter.exec('DELETE FROM portfolio_entries WHERE tenant_id = ?', ['tenant-dates']);
     });
   });
 });

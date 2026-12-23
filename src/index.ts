@@ -380,6 +380,11 @@ async function main(): Promise<void> {
     );
   }
 
+  // A registrar list of 2,500 domains does not fit the default body limit.
+  app.use(
+    ['/api/v1/portfolio/import', '/api/v1/onboarding/portfolio/import'],
+    express.json({ limit: '2mb' }),
+  );
   app.use(express.json({ limit: '100kb' }));
   app.use(createRequestLogger(logger));
 
@@ -665,7 +670,13 @@ async function main(): Promise<void> {
   const renewalSavings = new RenewalSavingsService(deps.outcomeRepo, deps.portfolioRepo);
   protectedRouter.use(
     '/portfolio',
-    createPortfolioRouter(deps.portfolioManager, deps.outcomeRepo, renewalSavings, deps.eventRepo),
+    createPortfolioRouter(
+      deps.portfolioManager,
+      deps.outcomeRepo,
+      renewalSavings,
+      deps.eventRepo,
+      () => deps.jobQueueService.enqueuePortfolioRescore(),
+    ),
   );
   protectedRouter.use(
     '/runs',
@@ -721,6 +732,7 @@ async function main(): Promise<void> {
       deps.portfolioManager,
       deps.eventRepo,
       deps.sampleEngine,
+      () => deps.jobQueueService.enqueuePortfolioRescore(),
     ),
   );
   protectedRouter.use('/purchase', createPurchaseRouter(deps.purchaseService));

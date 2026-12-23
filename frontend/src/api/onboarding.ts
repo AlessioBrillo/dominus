@@ -25,6 +25,7 @@ export interface PortfolioImportDomain {
   renewalCost: number;
   renewalCurrency?: string;
   registrar?: string;
+  costIsDefault?: boolean;
 }
 
 export interface ImportVerdict {
@@ -45,6 +46,10 @@ export interface ImportVerdict {
 
 export interface PortfolioImportResponse {
   imported: number;
+  /** Domains already tracked whose renewal facts changed. */
+  updated?: number;
+  /** Added domains whose verdict the worker is still computing. */
+  pending?: number;
   errors?: Array<{ domain: string; error: string }>;
   verdicts: ImportVerdict[];
   summary: {

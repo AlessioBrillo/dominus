@@ -7,9 +7,10 @@ import type { ScoringEngine } from '../../scoring/scoring-engine.js';
 import { buildDecisionView, sanitizeScoreForDecision } from '../../scoring/decision-contract.js';
 import { GateVerdict, type TrademarkGate } from '../../trademark/trademark-gate.js';
 import type { PortfolioManager } from '../../portfolio/portfolio-manager.js';
-import { parseDomain, isValidDomain } from '../../utils/domain.js';
+import { IMPORT_TOO_LARGE, MAX_IMPORT_ROWS } from './portfolio.js';
+import { parseDomain } from '../../utils/domain.js';
+import { toBatches } from '../../utils/array.js';
 import { getLogger } from '../../logger.js';
-import { UsageLimitExceededError } from '../../types/errors.js';
 import type { EventRepository } from '../../db/repositories/event-repository.js';
 
 const logger = getLogger();
@@ -53,6 +54,9 @@ const SAMPLE_DOMAINS = [
   },
 ] as const;
 
+/** Verdicts computed while the person waits; the rest is queued. */
+const INLINE_VERDICTS = 25;
+
 const portfolioImportSchema = z.object({
   domains: z
     .array(
@@ -68,10 +72,11 @@ const portfolioImportSchema = z.object({
           .regex(/^[A-Za-z]{3}$/)
           .default('EUR'),
         registrar: z.string().min(1).default('manual'),
+        costIsDefault: z.boolean().optional(),
       }),
     )
     .min(1)
-    .max(500),
+    .max(MAX_IMPORT_ROWS, IMPORT_TOO_LARGE),
 });
 
 const wizardStateSchema = z.object({
@@ -90,6 +95,8 @@ export function createOnboardingRouter(
    * demo must never wait on a rate-limited third-party API (ADR-0115).
    */
   sampleEngine: ScoringEngine = engine,
+  /** Queue the rescore of what the import did not score inline. */
+  enqueueRescore?: () => Promise<string>,
 ): Router {
   const router = Router();
 
@@ -163,7 +170,9 @@ export function createOnboardingRouter(
           res.status(400).json({
             error: {
               code: 'VALIDATION_ERROR',
-              message: 'Invalid portfolio import payload',
+              message:
+                parsed.error.issues.find((issue) => issue.message === IMPORT_TOO_LARGE)?.message ??
+                'Invalid portfolio import payload',
               issues: parsed.error.issues,
             },
           });
@@ -191,42 +200,17 @@ export function createOnboardingRouter(
         // Never add dollars to euros: savings are kept per currency.
         const savingsByCurrency: Record<string, number> = {};
         const errors: Array<{ domain: string; error: string }> = [];
-        const overLimit: string[] = [];
-        let limitValue: number | null = null;
-
-        // When the allowance runs out, the domains kept are the ones that
-        // renew first: they are the decisions due soonest, whatever the file order.
-        const byRenewal = [...domains].sort((a, b) => a.renewalDate.localeCompare(b.renewalDate));
-        for (const item of byRenewal) {
-          if (!isValidDomain(item.domain)) {
-            errors.push({ domain: item.domain, error: 'Invalid domain format' });
-            continue;
-          }
-
+        const imported = await portfolioManager.importRows(domains);
+        for (const domain of imported.invalid) {
+          errors.push({ domain, error: 'Invalid domain format' });
+        }
+        // The decisions due soonest are answered now; a long list is finished
+        // by the worker, because scoring it here would outlive the request.
+        const byDomain = new Map(domains.map((item) => [item.domain, item]));
+        const inline = imported.added.slice(0, INLINE_VERDICTS);
+        const pending = imported.added.length - inline.length;
+        const scoreOne = async (item: (typeof domains)[number]): Promise<void> => {
           try {
-            // The add meters the plan allowance first: a row over the limit is
-            // reported as such and never scored (no wasted compute, no silent
-            // failure, and the upgrade prompt knows how many were left out).
-            try {
-              await portfolioManager.add({
-                domain: item.domain,
-                tld: item.tld,
-                acquiredAt: item.acquiredAt,
-                renewalDate: item.renewalDate,
-                acquisitionCost: item.acquisitionCost,
-                renewalCost: item.renewalCost,
-                renewalCurrency: item.renewalCurrency,
-                registrar: item.registrar,
-              });
-            } catch (addErr) {
-              if (addErr instanceof UsageLimitExceededError) {
-                overLimit.push(item.domain);
-                limitValue = addErr.limitValue;
-                continue;
-              }
-              throw addErr;
-            }
-
             const parsedDomain = parseDomain(item.domain);
             const scoreResult = await engine.score({
               domain: item.domain,
@@ -294,23 +278,33 @@ export function createOnboardingRouter(
             logger.warn({ domain: item.domain, err }, 'Portfolio import failed for domain');
             errors.push({ domain: item.domain, error: message });
           }
+        };
+        for (const batch of toBatches(inline, 5)) {
+          await Promise.all(batch.map((domain) => scoreOne(byDomain.get(domain)!)));
+        }
+        if (pending > 0) {
+          await enqueueRescore?.().catch((err: unknown) => {
+            logger.warn({ err }, 'Rescore after the onboarding import could not be queued');
+          });
         }
 
         await db.exec('INSERT INTO events (tenant_id, type, props) VALUES (?, ?, ?)', [
           req.tenantId ?? 'default',
           'portfolio_imported',
-          JSON.stringify({ imported: domains.length, errors: errors.length }),
+          JSON.stringify({ imported: imported.added.length, errors: errors.length }),
         ]);
         await recordMilestone(eventRepo, req.tenantId ?? 'default', 'portfolio_import', {
-          imported: domains.length,
+          imported: imported.added.length,
         });
 
         res.status(201).json({
-          imported: verdicts.length,
+          imported: imported.added.length,
+          updated: imported.updated.length,
+          pending,
           errors: errors.length > 0 ? errors : undefined,
           // Rows left out because the plan allowance is full: the client shows
           // the upgrade prompt from this, not from guessing.
-          overLimit: overLimit.length > 0 ? { count: overLimit.length, limitValue } : undefined,
+          overLimit: imported.overLimit,
           verdicts,
           summary: {
             keep,

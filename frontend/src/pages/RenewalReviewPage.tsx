@@ -2,7 +2,7 @@
 import { PlanLimitBanner } from '@/components/PlanLimitBanner';
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { usePortfolioList, useUpdateVerdict } from '@/hooks/usePortfolio';
+import { useConfirmRenewal, usePortfolioList, useUpdateVerdict } from '@/hooks/usePortfolio';
 import { RenewalSavingsCard } from '@/components/RenewalSavingsCard';
 import { PageHeader } from '@/components/PageHeader';
 import { Badge } from '@/components/ui/badge';
@@ -40,6 +40,7 @@ function priority(entry: PortfolioEntry, days: number): number {
 export function RenewalReviewPage() {
   const { data: portfolio = [], isLoading } = usePortfolioList();
   const updateVerdict = useUpdateVerdict();
+  const confirmRenewal = useConfirmRenewal();
   const [reasonPrompt, setReasonPrompt] = useState<{
     domain: string;
     verdict: 'keep' | 'drop' | 'reprice';
@@ -72,6 +73,10 @@ export function RenewalReviewPage() {
     .sort((a, b) => {
       return priority(b.entry, b.days) - priority(a.entry, a.days); // Descending order of priority
     });
+
+  const overdue = portfolio.filter(
+    (entry) => !entry.closedAt && (daysUntil(entry.renewalDate) ?? 0) < 0,
+  );
 
   const requestVerdict = (domain: string, verdict: 'keep' | 'drop' | 'reprice'): void => {
     const toolVerdict = portfolio.find((entry) => entry.domain === domain)?.verdict ?? 'unknown';
@@ -181,6 +186,63 @@ export function RenewalReviewPage() {
                 Cancel
               </Button>
             </div>
+          </CardContent>
+        </Card>
+      )}
+
+      {overdue.length > 0 && (
+        <Card data-testid="overdue-renewals">
+          <CardHeader>
+            <h3 className="text-sm font-semibold text-text-primary">Did you renew these?</h3>
+          </CardHeader>
+          <CardContent className="space-y-3">
+            <p className="text-xs text-text-muted">
+              Their renewal date has passed. A registry can extend an expired name by itself, so
+              only you know.
+            </p>
+            <ul className="space-y-2">
+              {overdue.map((entry) => {
+                const next = entry.lastWhoisRenewalDate?.slice(0, 10);
+                const known = next !== undefined && next > entry.renewalDate.slice(0, 10);
+                return (
+                  <li key={entry.domain} className="flex flex-wrap items-center gap-2 text-sm">
+                    <span className="break-all font-mono text-text-primary">{entry.domain}</span>
+                    <span className="text-xs text-text-muted">
+                      was due {entry.renewalDate.slice(0, 10)}
+                      {known && ` · registry shows ${next}`}
+                    </span>
+                    {known ? (
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        disabled={confirmRenewal.isPending}
+                        aria-label={`Yes, I renewed ${entry.domain}`}
+                        onClick={() =>
+                          confirmRenewal.mutate({ domain: entry.domain, renewed: true })
+                        }
+                      >
+                        Yes, until {next}
+                      </Button>
+                    ) : (
+                      <Link to="/portfolio" className="text-xs underline">
+                        Yes: enter the new date
+                      </Link>
+                    )}
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      disabled={confirmRenewal.isPending}
+                      aria-label={`No, ${entry.domain} was not renewed`}
+                      onClick={() =>
+                        confirmRenewal.mutate({ domain: entry.domain, renewed: false })
+                      }
+                    >
+                      No, archive it
+                    </Button>
+                  </li>
+                );
+              })}
+            </ul>
           </CardContent>
         </Card>
       )}

@@ -3,6 +3,7 @@ import type { RdapProvider } from '../providers/rdap/rdap-provider.js';
 import type { WhoisProvider } from '../providers/whois/whois-provider.js';
 import type { PortfolioRepository } from '../db/repositories/portfolio-repository.js';
 import type { PortfolioEntry } from '../types/portfolio.js';
+import { NEW_CYCLE_MS } from '../types/portfolio.js';
 import { getLogger } from '../logger.js';
 
 const logger = getLogger();
@@ -43,7 +44,7 @@ export class PortfolioRdapService {
 
   /**
    * Check a single portfolio entry against live RDAP/WHOIS data.
-   * Updates the entry's renewal date if the provider returns a more recent one.
+   * Moves the renewal date when the registry shows the domain was renewed.
    */
   async checkOne(
     entry: PortfolioEntry,
@@ -57,36 +58,15 @@ export class PortfolioRdapService {
       const rdap = await this.#rdapProvider.confirm(entry.domain, signal);
 
       if (rdap.status === 'registered' && rdap.expiresAt) {
-        const providerDate = rdap.expiresAt;
-        const storedDate = entry.lastWhoisRenewalDate ?? entry.renewalDate;
-
-        if (providerDate !== storedDate) {
-          await this.#portfolioRepo.updateVerificationTimestamp(entry.domain, providerDate);
-          return {
-            action: 'updated',
-            message: `RDAP expiry ${providerDate} differs from stored ${storedDate}`,
-          };
-        }
-
-        await this.#portfolioRepo.updateVerificationTimestamp(entry.domain);
-        return { action: 'unchanged', message: 'RDAP verified, no change' };
+        return await this.#apply(entry, rdap.expiresAt, 'RDAP');
       }
 
       // RDAP returned no expiry date — use WHOIS as fallback
       const whois = await this.#whoisProvider.checkAvailability(entry.domain, signal);
-      if (
-        whois.expiryDate &&
-        whois.expiryDate !== (entry.lastWhoisRenewalDate ?? entry.renewalDate)
-      ) {
-        await this.#portfolioRepo.updateVerificationTimestamp(entry.domain, whois.expiryDate);
-        return {
-          action: 'updated',
-          message: `WHOIS expiry ${whois.expiryDate} differs from stored (RDAP had no expiry)`,
-        };
-      }
+      if (whois.expiryDate) return await this.#apply(entry, whois.expiryDate, 'WHOIS');
 
       await this.#portfolioRepo.updateVerificationTimestamp(entry.domain);
-      return { action: 'unchanged', message: 'WHOIS verified, no change' };
+      return { action: 'unchanged', message: 'No expiry date published' };
     } catch (err: unknown) {
       const message = err instanceof Error ? err.message : String(err);
       logger.warn({ domain: entry.domain, err }, 'PortfolioRdapService: check failed');
@@ -95,12 +75,37 @@ export class PortfolioRdapService {
   }
 
   /**
+   * A new cycle seen before the stored date is a renewal somebody paid for:
+   * the clock moves. Seen after it, it may be the registry's own extension of
+   * an expired name, so it is only recorded and the person is asked. A smaller
+   * difference is a time zone or a registrar habit: the registrar's date stays.
+   */
+  async #apply(
+    entry: PortfolioEntry,
+    expiresAt: string,
+    source: 'RDAP' | 'WHOIS',
+  ): Promise<{ action: 'updated' | 'unchanged'; message: string }> {
+    const seen = expiresAt.slice(0, 10);
+    const stored = entry.renewalDate.slice(0, 10);
+    const known = seen === stored || seen === entry.lastWhoisRenewalDate?.slice(0, 10);
+    await this.#portfolioRepo.updateVerificationTimestamp(entry.domain, seen);
+    const newCycle = Date.parse(seen) - Date.parse(stored) > NEW_CYCLE_MS;
+    if (newCycle && stored >= new Date().toISOString().slice(0, 10)) {
+      await this.#portfolioRepo.updateRenewalDate(entry.domain, seen);
+      return { action: 'updated', message: `Renewed: ${source} shows ${seen}, was ${stored}` };
+    }
+    return known
+      ? { action: 'unchanged', message: `${source} verified, no change` }
+      : { action: 'updated', message: `${source} expiry ${seen} differs from stored ${stored}` };
+  }
+
+  /**
    * Batch check portfolio entries that are due for renewal verification.
-   * Defaults to checking entries expiring within 90 days with stale verification.
+   * Defaults to entries expiring within 45 days: renewals happen in that window.
    */
   async checkExpiring(
-    horizonDays: number = 90,
-    batchSize: number = 100,
+    horizonDays: number = 45,
+    batchSize: number = 1000,
     signal?: AbortSignal,
   ): Promise<HealthcheckResult> {
     const entries = await this.#portfolioRepo.getExpiringInDays(horizonDays, batchSize);

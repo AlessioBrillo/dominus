@@ -4,6 +4,7 @@ import {
   DominusError,
   ProviderError,
   PortfolioError,
+  RenewalDateUnknownError,
   DuplicateDomainError,
   UsageLimitExceededError,
   TenantSuspendedError,
@@ -28,7 +29,7 @@ interface ErrorResponse {
 }
 
 function statusFromError(err: DominusError): number {
-  if (err instanceof DuplicateDomainError) return 409;
+  if (err instanceof DuplicateDomainError || err instanceof RenewalDateUnknownError) return 409;
   if (err instanceof PortfolioError) return 404;
   if (err instanceof ProviderError) return 502;
   if (err instanceof UsageLimitExceededError) return 429;

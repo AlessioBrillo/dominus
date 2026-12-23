@@ -92,6 +92,44 @@ describe('Portfolio API', () => {
       expect(JSON.stringify(listed.body.portfolio)).toContain('2027-04-12');
     });
 
+    it('updates the renewal when the same list is imported again', async () => {
+      const { app } = buildApp(provider);
+      const send = (renewalDate: string): request.Test =>
+        request(app)
+          .post('/api/v1/portfolio/import')
+          .send({ domains: [{ domain: 'alpha.com', renewalDate, renewalCost: 10 }] });
+      await send('2027-04-12');
+      const again = await send('2028-04-12');
+      expect(again.body).toMatchObject({ imported: 0, updated: 1, errors: [] });
+    });
+
+    it('says how many domains fit when the list is too long', async () => {
+      const { app } = buildApp(provider);
+      const domains = Array.from({ length: 2501 }, () => ({
+        domain: 'a.com',
+        renewalDate: '2027-04-12',
+        renewalCost: 1,
+      }));
+      const res = await request(express().use(express.json({ limit: '2mb' }), app))
+        .post('/api/v1/portfolio/import')
+        .send({ domains });
+      expect(res.status).toBe(400);
+      expect(res.body.error.message).toContain('at most 2500 domains');
+    });
+
+    it('answers 409 to a renewal the registry does not show, and archives a lapsed one', async () => {
+      const { app } = buildApp(provider);
+      await request(app)
+        .post('/api/v1/portfolio/import')
+        .send({ domains: [{ domain: 'alpha.com', renewalDate: '2025-04-12', renewalCost: 10 }] });
+      const answer = (renewed: boolean): request.Test =>
+        request(app).post('/api/v1/portfolio/alpha.com/renewal').send({ renewed });
+      expect((await answer(true)).status).toBe(409);
+      expect((await answer(false)).status).toBe(200);
+      const listed = await request(app).get('/api/v1/portfolio');
+      expect(listed.body.portfolio[0].entry.closedAs).toBe('expired');
+    });
+
     it('refuses an impossible renewal date instead of creating a guessed entry', async () => {
       const { app } = buildApp(provider);
       const res = await request(app)
@@ -124,8 +162,10 @@ describe('Portfolio API', () => {
           renewalCost: 10,
           renewalCurrency: 'EUR',
           registrar: 'namecheap',
+          costIsDefault: true,
         },
       ]);
+      expect(res.body.comparison).toMatchObject({ added: 1, changed: [], missing: [] });
       const listed = await request(app).get('/api/v1/portfolio');
       expect(listed.body.portfolio).toEqual([]);
     });

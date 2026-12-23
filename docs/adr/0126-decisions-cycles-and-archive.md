@@ -39,6 +39,16 @@ subscription is paid for. Three defects were reproduced:
    domain is not monitored and does not use the allowance; its history, its
    P&L and its realised saving stay. Reopening it must fit the allowance.
 
+5. **The renewal date moves only on evidence.** A registry date one cycle ahead
+   seen _before_ the stored date is a renewal somebody paid for: the clock
+   moves. Seen _after_ it, it may be the registry's own extension of an expired
+   name (the auto-renew grace period of gTLDs), so the person is asked. "Yes"
+   needs a date from the registry or the registrar and never invents one; "no"
+   archives the domain, as dropped when the drop had been decided.
+6. **An import can be repeated.** Known domains are updated for free, new ones
+   use the allowance (renewing first), and a domain the file does not list is
+   reported, never removed. A declared default cost never replaces a known one.
+
 ## Consequences
 
 - Decisions already overwritten cannot be recovered.

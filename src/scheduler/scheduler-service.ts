@@ -269,7 +269,7 @@ export class SchedulerService {
         this.config.SCHEDULER_PORTFOLIO_HEALTHCHECK_CRON,
         'Verify portfolio domains against live RDAP/WHOIS for renewal date accuracy',
         async () => {
-          const result = await this.portfolioHealthcheckService!.checkExpiring(90, 100);
+          const result = await this.portfolioHealthcheckService!.checkExpiring();
           const msg = `Healthchecked ${result.checked} domain(s), updated ${result.updated}, errors ${result.errors}`;
           logger.info(msg);
           return msg;
