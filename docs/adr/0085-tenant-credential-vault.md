@@ -2,15 +2,15 @@
 
 ## Metadata
 
-| Field          | Value                                                    |
-| -------------- | -------------------------------------------------------- |
-| **Status**     | Accepted                                                 |
-| **Date**       | 2026-10-16                                               |
-| **Authors**    | Alessio Brillo                                           |
-| **Deciders**   | Alessio Brillo                                           |
-| **Supersedes** | —                                                        |
-| **Relates to** | ADR-0004, ADR-0082, ADR-0083, ADR-0084                  |
-| **Project**    | DOMINUS                                                  |
+| Field          | Value                                  |
+| -------------- | -------------------------------------- |
+| **Status**     | Superseded by ADR-0125                 |
+| **Date**       | 2026-10-16                             |
+| **Authors**    | Alessio Brillo                         |
+| **Deciders**   | Alessio Brillo                         |
+| **Supersedes** | —                                      |
+| **Relates to** | ADR-0004, ADR-0082, ADR-0083, ADR-0084 |
+| **Project**    | DOMINUS                                |
 
 ## Context
 
@@ -95,7 +95,7 @@ scrypt key derivation and AES-GCM authenticated encryption.
    key from `VAULT_ENCRYPTION_KEY` via `scryptSync` (random 16-byte salt
    stored alongside the ciphertext) and encrypts with AES-256-GCM (12-byte
    nonce, 16-byte auth tag). Ciphertext = `salt || nonce || tag ||
-   ciphertext`, base64-encoded for storage. Decryption verifies the auth
+ciphertext`, base64-encoded for storage. Decryption verifies the auth
    tag before returning plaintext — tampered ciphertext raises
    `VaultDecryptionError`.
 
@@ -135,11 +135,11 @@ built-in `crypto`, no new dependencies.
 ## Compliance Check
 
 - [x] ADR-0004 provider abstraction: credentials resolved through an
-  interface, never hardcoded into business logic.
+      interface, never hardcoded into business logic.
 - [x] ADR-0082 honesty: the vault stores credentials; adapters are enabled
-  only when verified against the real vendor API.
+      only when verified against the real vendor API.
 - [x] ADR-0038 tenant isolation: repository queries filter on
-  `resolveTenantId()`.
+      `resolveTenantId()`.
 - [x] Security: no credentials in logs, errors, or API responses; at-rest
-  encryption with authenticated ciphertext.
+      encryption with authenticated ciphertext.
 - [x] English identifiers and documentation throughout.

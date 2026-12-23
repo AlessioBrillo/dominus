@@ -78,7 +78,6 @@ import {
   createOnboardingRouter,
   createDocsRouter,
   createWorkerRouter,
-  createTenantCredentialsRouter,
   createTenantNotificationsRouter,
   createTenantDataRouter,
   createPublicRouter,
@@ -740,7 +739,6 @@ async function main(): Promise<void> {
     createListingsRouter(deps.listingManager, deps.tenantListingSettingsRepo),
   );
   protectedRouter.use('/sustainability', createSustainabilityRouter(deps.sustainabilityService));
-  protectedRouter.use('/tenant/credentials', createTenantCredentialsRouter(deps.credentialVault));
   protectedRouter.use(
     '/tenant/notifications',
     createTenantNotificationsRouter(deps.tenantNotificationService),

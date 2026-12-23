@@ -4,6 +4,12 @@ All notable changes to this project will be documented in this file. See [standa
 
 ### Unreleased
 
+- **credential vault removed (ADR-0125):** the Credentials page and
+  `/api/v1/tenant/credentials` accepted provider keys that no provider ever
+  read. They are gone; the `tenant_credentials` table stays, unused, until a
+  later release so that a rollback still works, and erasure still covers it.
+  `VAULT_ENCRYPTION_KEY` now only encrypts the notification webhook. The
+  privacy notice, the terms and the DPA no longer mention the vault.
 - **Portfolio plan (ADR-0124):** a second self-service plan for holders of more
   than 500 domains: 2,500 domains and candidates, 5 people, the cadence of Pro,
   €79/month or €790/year. It is the former `team` plan (migration 0086 raises

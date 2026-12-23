@@ -71,7 +71,7 @@ export function renderDpaHtml(options: DpaRenderOptions): string {
 <p>Transfers outside the EEA use the European Commission standard contractual clauses and, where applicable and certified, the EU-US Data Privacy Framework. The processor gives notice of changes and an opportunity to object.</p>
 
 <h2>5. Security measures</h2>
-<p>TLS in transit; encryption at rest for stored provider credentials; tenant isolation enforced by row-level security; append-only audit trail; encrypted backups with a rotation window of about thirty days; structured logs without payload content; no third-party analytics or advertising.</p>
+<p>TLS in transit; encryption at rest for stored notification webhook addresses; tenant isolation enforced by row-level security; append-only audit trail; encrypted backups with a rotation window of about thirty days; structured logs without payload content; no third-party analytics or advertising.</p>
 
 <h2>6. Return and deletion</h2>
 <p>On termination the processor returns or deletes the data, except for records that law requires to be kept (invoices and accounting records, ten years under Italian law). Deletion does not reach copies inside the rolling backup window; those copies are overwritten by rotation and deletion is re-applied after any restore.</p>

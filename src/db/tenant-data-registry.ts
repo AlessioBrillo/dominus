@@ -113,6 +113,7 @@ export const TENANT_SCOPED_TABLES: readonly TenantTable[] = [
   { table: 'contract_acceptances', isolation: 'control-plane' },
   { table: 'tenant_admin_flags', isolation: 'control-plane' },
   { table: 'tenant_automation_settings', isolation: 'control-plane' },
+  // Retired with ADR-0125: nothing writes it, but old rows must still be erased.
   { table: 'tenant_credentials', isolation: 'control-plane' },
   { table: 'tenant_custom_prices', isolation: 'control-plane' },
   { table: 'tenant_listing_settings', isolation: 'control-plane' },
