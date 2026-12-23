@@ -78,7 +78,6 @@ import {
   createOnboardingRouter,
   createDocsRouter,
   createWorkerRouter,
-  createTenantCredentialsRouter,
   createTenantNotificationsRouter,
   createTenantDataRouter,
   createPublicRouter,
@@ -646,6 +645,7 @@ async function main(): Promise<void> {
         });
       },
       deps.eventRepo,
+      (domain) => deps.portfolioManager.dropReceipt(domain),
     ),
   );
   protectedRouter.use(
@@ -739,7 +739,6 @@ async function main(): Promise<void> {
     createListingsRouter(deps.listingManager, deps.tenantListingSettingsRepo),
   );
   protectedRouter.use('/sustainability', createSustainabilityRouter(deps.sustainabilityService));
-  protectedRouter.use('/tenant/credentials', createTenantCredentialsRouter(deps.credentialVault));
   protectedRouter.use(
     '/tenant/notifications',
     createTenantNotificationsRouter(deps.tenantNotificationService),

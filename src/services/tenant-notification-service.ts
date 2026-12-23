@@ -193,7 +193,7 @@ export class TenantNotificationService {
       } else {
         if (!this.#deps.secretBox) {
           throw new TenantNotificationSettingsError(
-            'A webhook URL cannot be stored: the vault is not configured (set VAULT_ENCRYPTION_KEY)',
+            'A webhook URL cannot be stored: encryption is not configured (set VAULT_ENCRYPTION_KEY)',
           );
         }
         const parsed = new URL(input.webhookUrl);

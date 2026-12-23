@@ -76,8 +76,10 @@ export interface PortfolioEntry {
   renewalDate: string;
   acquisitionCost: number;
   renewalCost: number;
-  /** ISO 4217 code the registrar billed in (default EUR); never converted. */
+  /** ISO 4217 code the registrar billed in (default EUR). */
   renewalCurrency?: string;
+  /** The renewal in euro; absent when no exchange rate is published. */
+  renewalEur?: { eur: number; rate?: number; rateDate?: string };
   registrar: string;
   currentScore?: number;
   suggestedListPrice?: number;
@@ -176,6 +178,8 @@ export interface PnlSummary {
   netPnlEur: number;
   roiPct: number;
   holdingCostsEur: number;
+  /** Domains whose renewal has no exchange rate and is not in the totals. */
+  unconvertedRenewals?: number;
   soldCount: number;
   totalCount: number;
 }
@@ -184,7 +188,7 @@ export interface PnlPerDomain {
   domain: string;
   tld: string;
   acquisitionCostEur: number;
-  renewalCostsPaidEur: number;
+  renewalCostsPaidEur: number | null;
   totalCostEur: number;
   salePriceEur?: number;
   netPnlEur: number;

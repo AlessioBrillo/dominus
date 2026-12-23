@@ -11,6 +11,7 @@ function makeEmptyReport(): PortfolioReport {
     totalDomains: 0,
     totalAcquisitionCost: 0,
     totalAnnualRenewalCost: 0,
+    unconvertedRenewals: 0,
     monthlyBurnRate: 0,
     domainsWithScore: 0,
     domainsWithListPrice: 0,
@@ -138,6 +139,7 @@ describe('report CLI command', () => {
         suggestedListPrice: 200,
         acquisitionCost: 10,
         renewalCost: 12,
+        renewalCurrency: 'EUR',
         verdict: 'keep',
       },
       {
@@ -147,6 +149,7 @@ describe('report CLI command', () => {
         suggestedListPrice: 100,
         acquisitionCost: 8,
         renewalCost: 10,
+        renewalCurrency: 'EUR',
         verdict: 'keep',
       },
     ];

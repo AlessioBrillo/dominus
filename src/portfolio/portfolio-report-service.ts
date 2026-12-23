@@ -11,6 +11,9 @@ import type {
 } from '../types/portfolio-report.js';
 import { computeRenewalClock } from './renewal-clock.js';
 import { computeNpv } from './npv-calculator.js';
+import type { FxRateProvider } from '../providers/fx/ecb-fx-rate-provider.js';
+import { loadRenewalToEur, type RenewalToEur } from './renewal-cost.js';
+import type { PortfolioEntry } from '../types/portfolio.js';
 
 export class PortfolioReportService {
   constructor(
@@ -18,6 +21,7 @@ export class PortfolioReportService {
     private readonly outcomeRepo: OutcomeRepository,
     private readonly dropScoreThreshold: number = 25,
     private readonly renewalWarningDays: number = 30,
+    private readonly fx?: FxRateProvider,
   ) {}
 
   async generate(): Promise<PortfolioReport> {
@@ -30,6 +34,7 @@ export class PortfolioReportService {
         totalDomains: 0,
         totalAcquisitionCost: 0,
         totalAnnualRenewalCost: 0,
+        unconvertedRenewals: 0,
         monthlyBurnRate: 0,
         domainsWithScore: 0,
         domainsWithListPrice: 0,
@@ -49,10 +54,10 @@ export class PortfolioReportService {
     }
 
     const totalAcquisitionCost = entries.reduce((s, e) => s + e.acquisitionCost, 0);
-    const totalAnnualRenewalCost = entries.reduce(
-      (s, e) => ((e.renewalCurrency ?? 'EUR') === 'EUR' ? s + e.renewalCost : s),
-      0,
-    );
+    const toEur = await loadRenewalToEur(entries, this.fx);
+    const renewalEur = (e: PortfolioEntry): number => toEur(e)?.eur ?? 0;
+    const totalAnnualRenewalCost = entries.reduce((s, e) => s + renewalEur(e), 0);
+    const unconvertedRenewals = entries.filter((e) => toEur(e) === undefined).length;
     const scored = entries.filter((e) => e.currentScore !== undefined);
     const withListPrice = entries.filter((e) => e.suggestedListPrice !== undefined);
     const averageScore =
@@ -71,14 +76,15 @@ export class PortfolioReportService {
     let aggregateNpv = 0;
     let aggregateProjectedAnnualReturn = 0;
     for (const e of scored) {
-      if (e.suggestedListPrice === undefined) continue;
+      const renewal = toEur(e);
+      if (e.suggestedListPrice === undefined || renewal === undefined) continue;
       const normalisedScore = Math.min(1, Math.max(0, (e.currentScore ?? 0) / 100));
       const npvResult = computeNpv(
         {
           expectedValue: e.suggestedListPrice,
           confidence: normalisedScore,
           acquisitionCost: e.acquisitionCost,
-          renewalCost: e.renewalCost,
+          renewalCost: renewal.eur,
         },
         0.05,
         5,
@@ -95,7 +101,7 @@ export class PortfolioReportService {
       const renewals = totalOutcomes.filter(
         (o) => o.domain === e.domain && o.type === 'renewed',
       ).length;
-      return s + renewals * e.renewalCost;
+      return s + renewals * renewalEur(e);
     }, 0);
 
     const netProfit = totalRealisedRevenue - totalAcquisitionCost - totalRenewalCostPaid;
@@ -125,7 +131,7 @@ export class PortfolioReportService {
       const current = tldMap.get(e.tld) ?? { count: 0, acq: 0, renew: 0, value: 0 };
       current.count++;
       current.acq += e.acquisitionCost;
-      current.renew += e.renewalCost;
+      current.renew += renewalEur(e);
       current.value += e.suggestedListPrice ?? 0;
       tldMap.set(e.tld, current);
     }
@@ -149,6 +155,7 @@ export class PortfolioReportService {
           suggestedListPrice: e.suggestedListPrice,
           acquisitionCost: e.acquisitionCost,
           renewalCost: e.renewalCost,
+          renewalCurrency: e.renewalCurrency ?? 'EUR',
           verdict: e.verdict,
         };
       })
@@ -164,6 +171,7 @@ export class PortfolioReportService {
       totalDomains,
       totalAcquisitionCost,
       totalAnnualRenewalCost,
+      unconvertedRenewals,
       monthlyBurnRate: +(totalAnnualRenewalCost / 12).toFixed(2),
       domainsWithScore: scored.length,
       domainsWithListPrice: withListPrice.length,
@@ -185,6 +193,12 @@ export class PortfolioReportService {
   async domainRoi(domain: string): Promise<DomainRoi | null> {
     const entry = await this.portfolioRepo.findByDomain(domain);
     if (!entry) return null;
+    return this.#roiOf(entry, await loadRenewalToEur([entry], this.fx));
+  }
+
+  async #roiOf(entry: PortfolioEntry, toEur: RenewalToEur): Promise<DomainRoi> {
+    const domain = entry.domain;
+    const renewal = toEur(entry);
 
     const outcomes = await this.outcomeRepo.findByDomain(domain);
     const soldOutcome = outcomes.find((o) => o.type === 'sold');
@@ -192,7 +206,7 @@ export class PortfolioReportService {
     const expiredOutcome = outcomes.find((o) => o.type === 'expired');
     const renewalCount = outcomes.filter((o) => o.type === 'renewed').length;
 
-    const totalRenewalCostPaid = renewalCount * entry.renewalCost;
+    const totalRenewalCostPaid = renewalCount * (renewal?.eur ?? 0);
     const totalCost = entry.acquisitionCost + totalRenewalCostPaid;
 
     const daysHeld = entry.acquiredAt
@@ -253,15 +267,18 @@ export class PortfolioReportService {
   async allRoi(): Promise<RoiReport> {
     const entries = await this.portfolioRepo.findAll();
     const domainDetails: DomainRoi[] = [];
+    const toEur = await loadRenewalToEur(entries, this.fx);
 
     for (const entry of entries) {
-      const roi = await this.domainRoi(entry.domain);
-      if (roi) {
+      const roi = await this.#roiOf(entry, toEur);
+      const renewal = toEur(entry);
+      {
         // Compute NPV for holding domains
         if (
           roi.status === 'holding' &&
           entry.currentScore !== undefined &&
-          entry.suggestedListPrice !== undefined
+          entry.suggestedListPrice !== undefined &&
+          renewal !== undefined
         ) {
           const normalisedScore = Math.min(1, Math.max(0, entry.currentScore / 100));
           const npvResult = computeNpv(
@@ -269,7 +286,7 @@ export class PortfolioReportService {
               expectedValue: entry.suggestedListPrice,
               confidence: normalisedScore,
               acquisitionCost: entry.acquisitionCost,
-              renewalCost: entry.renewalCost,
+              renewalCost: renewal.eur,
             },
             0.05,
             5,

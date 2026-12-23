@@ -21,15 +21,18 @@ import { CreditCard } from 'lucide-react';
 const PLAN_LABELS: Record<string, string> = {
   free: 'Cloud Free',
   pro: 'Pro',
-  team: 'Team',
+  team: 'Portfolio',
   enterprise: 'Enterprise',
 };
 
 /**
- * One hosted self-service plan (ADR-0111). The published figure is the total
+ * Two hosted self-service plans (ADR-0124). The published figure is the total
  * payable — VAT included where applicable — and never a net figure plus VAT.
  */
-const PRO_PRICE_LABEL: Record<BillingInterval, string> = { month: '€29/mo', year: '€290/yr' };
+const PRICE_LABELS: Partial<Record<BillingPlan, Record<BillingInterval, string>>> = {
+  pro: { month: '€29/mo', year: '€290/yr' },
+  team: { month: '€79/mo', year: '€790/yr' },
+};
 
 const PLAN_FEATURES: Partial<Record<BillingPlan, string[]>> = {
   pro: [
@@ -37,6 +40,13 @@ const PLAN_FEATURES: Partial<Record<BillingPlan, string[]>> = {
     '500 candidates scored per month',
     'Daily renewal alerts and rescore, weekly digest',
     '3 people, 5 machine keys, 10,000 API writes per month',
+    'Email support',
+  ],
+  team: [
+    '2,500 domains tracked (watchlist included)',
+    '2,500 candidates scored per month',
+    'Daily renewal alerts and rescore, weekly digest',
+    '5 people, 10 machine keys, 50,000 API writes per month',
     'Email support',
   ],
 };
@@ -318,13 +328,13 @@ export function BillingPage() {
                     : 'Current period ends: '}
                   {new Date(subscription.currentPeriodEnd).toLocaleDateString()}
                   {subscription.cancelAtPeriodEnd &&
-                    ' — you keep Pro until then; afterwards only the 15 domains renewing first are monitored.'}
+                    ` — you keep ${planLabel(subscription.plan)} until then; afterwards only the 15 domains renewing first are monitored.`}
                 </p>
               )}
               {subscription.status === 'past_due' && (
                 <p role="alert" className="text-sm text-warning">
-                  Your last payment failed. Update your card in Manage Billing: Pro stays active for
-                  21 days while the payment is retried.
+                  Your last payment failed. Update your card in Manage Billing: your plan stays
+                  active for 21 days while the payment is retried.
                 </p>
               )}
 
@@ -361,8 +371,9 @@ export function BillingPage() {
                     aria-label="Confirm cancellation"
                   >
                     <span className="text-sm text-text-secondary">
-                      Pro continues until the end of the paid period. After that every domain stays
-                      in your portfolio, but only the 15 renewing first are monitored. Cancel?
+                      {planLabel(subscription.plan)} continues until the end of the paid period.
+                      After that every domain stays in your portfolio, but only the 15 renewing
+                      first are monitored. Cancel?
                     </span>
                     <Button
                       variant="outline"
@@ -400,8 +411,8 @@ export function BillingPage() {
           <CardHeader>
             <CardTitle>Plans</CardTitle>
             <CardDescription>
-              One hosted self-service plan — €29 per month or €290 per year (two months free), VAT
-              included where applicable
+              Every plan has the same features; they differ in capacity and cadence. Yearly billing
+              is ten monthly payments. VAT included where applicable
             </CardDescription>
           </CardHeader>
           <CardContent>
@@ -422,7 +433,7 @@ export function BillingPage() {
                 </button>
               ))}
             </div>
-            <div className="grid gap-4 sm:grid-cols-2">
+            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
               <PlanCard
                 name="Cloud Free"
                 price="Free"
@@ -436,17 +447,17 @@ export function BillingPage() {
                 ]}
                 current={subscription?.plan === 'free'}
               />
-              {/* Team and Enterprise are arranged by agreement, not sold here (ADR-0111). */}
+              {/* Enterprise is arranged by agreement, not sold here (ADR-0124). */}
               {plans
-                .filter((plan) => plan.available && plan.id === 'pro')
+                .filter((plan) => plan.available && PRICE_LABELS[plan.id as BillingPlan])
                 .map((plan) => (
                   <PlanCard
                     key={plan.id}
                     name={PLAN_LABELS[plan.id] ?? plan.id}
-                    price={PRO_PRICE_LABEL[interval]}
+                    price={PRICE_LABELS[plan.id as BillingPlan]![interval]}
                     features={PLAN_FEATURES[plan.id] ?? []}
                     current={subscription?.plan === plan.id}
-                    highlighted
+                    highlighted={plan.id === 'pro'}
                     onUpgrade={
                       subscription?.plan === plan.id
                         ? undefined
@@ -460,9 +471,8 @@ export function BillingPage() {
                 ))}
             </div>
             <p className="mt-4 text-xs text-text-muted">
-              €29 per month (or €290 per year) is the total payable — VAT included where applicable.
-              A validated business VAT ID moves the invoice to reverse charge without changing the
-              amount paid.
+              The price shown is the total payable — VAT included where applicable. A validated
+              business VAT ID moves the invoice to reverse charge without changing the amount paid.
             </p>
           </CardContent>
         </Card>

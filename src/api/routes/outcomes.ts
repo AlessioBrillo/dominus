@@ -4,7 +4,7 @@ import type { Request, Response, NextFunction } from 'express';
 import { z } from 'zod';
 import type { OutcomeRepository } from '../../db/repositories/outcome-repository.js';
 import type { EventRepository } from '../../db/repositories/event-repository.js';
-import { isOutcomeType } from '../../types/outcome.js';
+import { isOutcomeType, type RecordOutcomeInput } from '../../types/outcome.js';
 import { getRouteParam } from '../route-utils.js';
 import { getLogger } from '../../logger.js';
 
@@ -34,6 +34,7 @@ export function createOutcomesRouter(
   outcomeRepo: OutcomeRepository,
   onSaleRecorded?: (domain: string, salePriceEur: number) => void,
   eventRepo?: EventRepository,
+  dropReceipt?: (domain: string) => Promise<Partial<RecordOutcomeInput>>,
 ): Router {
   const router = Router();
 
@@ -59,6 +60,9 @@ export function createOutcomesRouter(
       }
 
       const outcome = await outcomeRepo.insert({
+        ...(parsed.data.type === 'dropped' && dropReceipt
+          ? await dropReceipt(parsed.data.domain)
+          : {}),
         domain: parsed.data.domain,
         type: parsed.data.type,
         occurredAt: new Date(parsed.data.occurredAt).toISOString(),

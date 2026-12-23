@@ -4,6 +4,35 @@ All notable changes to this project will be documented in this file. See [standa
 
 ### Unreleased
 
+- **credential vault removed (ADR-0125):** the Credentials page and
+  `/api/v1/tenant/credentials` accepted provider keys that no provider ever
+  read. They are gone; the `tenant_credentials` table stays, unused, until a
+  later release so that a rollback still works, and erasure still covers it.
+  `VAULT_ENCRYPTION_KEY` now only encrypts the notification webhook. The
+  privacy notice, the terms and the DPA no longer mention the vault.
+- **Portfolio plan (ADR-0124):** a second self-service plan for holders of more
+  than 500 domains: 2,500 domains and candidates, 5 people, the cadence of Pro,
+  €79/month or €790/year. It is the former `team` plan (migration 0086 raises
+  its allowance) and is offered only when both of its Stripe prices are
+  configured. The limit banner points a full Pro workspace to it.
+- **renewals in euro (ADR-0123 amended):** a renewal billed in another
+  currency is converted with the dated ECB rate in the P&L, the report, the
+  savings and the verdicts. Before, dollar renewals were missing from the
+  totals and were read as euros by the NPV, the break-even and the carry cost.
+  The renewal review and the digest show the billed amount with its euro
+  value and rate date; a renewal with no rate is counted as not converted. A
+  recorded drop keeps its amount, currency, rate and date (migration 0085).
+- **a Cloud run that completes:** storing the stage metrics of a pipeline run
+  did not name the tenant, so PostgreSQL's row-level security refused the row
+  after the run had finished: the job failed and was retried three times, and
+  every Cloud run reported an error. The monthly prune also failed on
+  PostgreSQL (`COALESCE` of a text and a timestamp column), so the retention
+  windows in the privacy notice were never applied. Both are fixed;
+  `check:sql-portability` now fails an `INSERT` into a row-level-security
+  table that does not name `tenant_id`, and the Cloud acceptance waits for a
+  tenant's pipeline run to reach `completed`. `launch:check` no longer fails a
+  deployment whose public page correctly answers "not calculable" because it
+  has no comparable sales.
 - **honest money (ADR-0123):** comparable sales now carry an explicit ISO 4217
   currency; NameBio's USD prices are converted to EUR with the dated ECB daily
   reference rate (cached six hours, stale snapshot kept with its date) instead

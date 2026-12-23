@@ -64,7 +64,6 @@ const advancedNavItems = [
   { to: '/analytics', label: 'Analytics', icon: BarChart3 },
   { to: '/automation', label: 'Automation', icon: Bot },
   { to: '/sustainability', label: 'Sustainability', icon: Gauge },
-  { to: '/credentials', label: 'Credentials', icon: ShieldCheck },
   { to: '/registrar', label: 'Registrar', icon: CreditCard },
   { to: '/providers', label: 'Providers', icon: Server },
   { to: '/billing', label: 'Billing', icon: CreditCard },

@@ -17,6 +17,10 @@ interface OutcomeRow {
   commission_pct: number | null;
   acquisition_cost_eur: number | null;
   total_renewal_cost_eur: number | null;
+  renewal_cost_native: number | null;
+  renewal_currency: string | null;
+  renewal_fx_rate: number | null;
+  renewal_fx_date: string | null;
   notes: string | null;
   created_at: string;
 }
@@ -35,6 +39,10 @@ function rowToOutcome(row: OutcomeRow): Outcome {
     commissionPct: row.commission_pct ?? undefined,
     acquisitionCostEur: row.acquisition_cost_eur ?? undefined,
     totalRenewalCostEur: row.total_renewal_cost_eur ?? undefined,
+    renewalCostNative: row.renewal_cost_native ?? undefined,
+    renewalCurrency: row.renewal_currency ?? undefined,
+    renewalFxRate: row.renewal_fx_rate ?? undefined,
+    renewalFxDate: row.renewal_fx_date ?? undefined,
     notes: row.notes ?? undefined,
     createdAt: row.created_at,
   };
@@ -70,8 +78,9 @@ export class OutcomeRepository {
         `INSERT INTO outcomes
              (domain, type, occurred_at, sale_price_eur, listing_price_eur,
               days_listed, venue, commission_pct,
-              acquisition_cost_eur, total_renewal_cost_eur, notes, tenant_id)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+              acquisition_cost_eur, total_renewal_cost_eur, renewal_cost_native,
+              renewal_currency, renewal_fx_rate, renewal_fx_date, notes, tenant_id)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             RETURNING id`,
         [
           input.domain,
@@ -84,6 +93,10 @@ export class OutcomeRepository {
           input.commissionPct ?? null,
           input.acquisitionCostEur ?? null,
           input.totalRenewalCostEur ?? null,
+          input.renewalCostNative ?? null,
+          input.renewalCurrency ?? null,
+          input.renewalFxRate ?? null,
+          input.renewalFxDate ?? null,
           input.notes ?? null,
           tid,
         ],

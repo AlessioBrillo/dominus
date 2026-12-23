@@ -3,6 +3,7 @@ import type { PortfolioEntry } from '../types/portfolio.js';
 import { Verdict } from '../types/portfolio.js';
 import { computeRenewalClock } from './renewal-clock.js';
 import { computeNpv, type NpvInput } from './npv-calculator.js';
+import { describeConversion, euroOnly, type RenewalToEur } from './renewal-cost.js';
 
 export type DropMethod = 'threshold' | 'npv';
 
@@ -32,6 +33,7 @@ export const DEFAULT_DROP_VERDICT_CONFIG: DropVerdictConfig = {
 export function computeDropVerdict(
   entry: PortfolioEntry,
   config: DropVerdictConfig,
+  toEur: RenewalToEur = euroOnly,
 ): DropVerdictResult {
   const clock = computeRenewalClock(entry);
 
@@ -50,10 +52,10 @@ export function computeDropVerdict(
   const score = entry.currentScore;
 
   if (config.method === 'npv') {
-    return computeNpvBasedDropVerdict(entry, config, clock);
+    return computeNpvBasedDropVerdict(entry, config, clock, toEur);
   }
 
-  return computeThresholdBasedDropVerdict(entry, config, clock, score);
+  return computeThresholdBasedDropVerdict(entry, config, clock, score, toEur);
 }
 
 function computeThresholdBasedDropVerdict(
@@ -61,10 +63,14 @@ function computeThresholdBasedDropVerdict(
   config: DropVerdictConfig,
   clock: ReturnType<typeof computeRenewalClock>,
   score: number,
+  toEur: RenewalToEur,
 ): DropVerdictResult {
   // Caller guarantees score is defined — the public function handles null.
+  const renewal = toEur(entry);
   const breakEvenRenewals =
-    entry.acquisitionCost > 0 ? entry.acquisitionCost / (entry.renewalCost || 1) : 0;
+    entry.acquisitionCost > 0 && renewal !== undefined
+      ? entry.acquisitionCost / (renewal.eur || 1)
+      : 0;
   const daysSinceAcquisition =
     clock.daysUntilRenewal < 365
       ? 365 - clock.daysUntilRenewal
@@ -75,6 +81,13 @@ function computeThresholdBasedDropVerdict(
   const sunkCostRecouped = renewalsPaid >= breakEvenRenewals;
 
   if (score < config.scoreThreshold && clock.daysUntilRenewal <= config.renewalHorizonDays) {
+    if (renewal === undefined && entry.acquisitionCost > 0) {
+      return {
+        domain: entry.domain,
+        verdict: Verdict.Reprice,
+        reason: `Score ${score.toFixed(1)} below threshold, but ${missingRate(entry)}, so the break-even cannot be checked`,
+      };
+    }
     if (!sunkCostRecouped && entry.acquisitionCost > 0) {
       return {
         domain: entry.domain,
@@ -104,10 +117,15 @@ function computeThresholdBasedDropVerdict(
   return { domain: entry.domain, verdict: Verdict.Keep, reason: 'No action required' };
 }
 
+function missingRate(entry: PortfolioEntry): string {
+  return `the renewal cost (${entry.renewalCurrency ?? 'EUR'} ${entry.renewalCost.toFixed(2)}) has no exchange rate to euro`;
+}
+
 function computeNpvBasedDropVerdict(
   entry: PortfolioEntry,
   config: DropVerdictConfig,
   clock: ReturnType<typeof computeRenewalClock>,
+  toEur: RenewalToEur,
 ): DropVerdictResult {
   // Caller guarantees score is defined — the public function handles null.
   const safeScore = entry.currentScore!;
@@ -124,11 +142,22 @@ function computeNpvBasedDropVerdict(
     };
   }
 
+  const renewal = toEur(entry);
+  if (renewal === undefined) {
+    return {
+      domain: entry.domain,
+      verdict: Verdict.Reprice,
+      reason: `NPV not calculable — ${missingRate(entry)}`,
+    };
+  }
+  const conversion = describeConversion(renewal);
+  const renewalNote = conversion === '' ? '' : ` (renewal ${conversion})`;
+
   const npvInput: NpvInput = {
     expectedValue: entry.suggestedListPrice,
     confidence: currentScoreNormalised,
     acquisitionCost: entry.acquisitionCost,
-    renewalCost: entry.renewalCost,
+    renewalCost: renewal.eur,
   };
 
   const npvResult = computeNpv(npvInput, config.npvDiscountRate, config.npvHorizonYears);
@@ -140,14 +169,14 @@ function computeNpvBasedDropVerdict(
       return {
         domain: entry.domain,
         verdict: Verdict.Reprice,
-        reason: `NPV negative (€${npvResult.npv.toFixed(2)}) but score ${safeScore.toFixed(1)} ≥ threshold — consider repricing before drop`,
+        reason: `NPV negative (€${npvResult.npv.toFixed(2)}) but score ${safeScore.toFixed(1)} ≥ threshold — consider repricing before drop${renewalNote}`,
         npv: npvResult.npv,
       };
     }
     return {
       domain: entry.domain,
       verdict: Verdict.Drop,
-      reason: `NPV negative (€${npvResult.npv.toFixed(2)}) and renewal in ${clock.daysUntilRenewal} days. Renewal burn: €${npvResult.annualRenewalCost.toFixed(2)}/yr, projected annual return: €${npvResult.projectedAnnualReturn.toFixed(2)}`,
+      reason: `NPV negative (€${npvResult.npv.toFixed(2)}) and renewal in ${clock.daysUntilRenewal} days. Renewal burn: €${npvResult.annualRenewalCost.toFixed(2)}/yr, projected annual return: €${npvResult.projectedAnnualReturn.toFixed(2)}${renewalNote}`,
       npv: npvResult.npv,
     };
   }
@@ -156,7 +185,7 @@ function computeNpvBasedDropVerdict(
     return {
       domain: entry.domain,
       verdict: Verdict.Reprice,
-      reason: `NPV negative (€${npvResult.npv.toFixed(2)}) but renewal not imminent (${clock.daysUntilRenewal} days) — consider repricing or holding`,
+      reason: `NPV negative (€${npvResult.npv.toFixed(2)}) but renewal not imminent (${clock.daysUntilRenewal} days) — consider repricing or holding${renewalNote}`,
       npv: npvResult.npv,
     };
   }
@@ -165,7 +194,7 @@ function computeNpvBasedDropVerdict(
     return {
       domain: entry.domain,
       verdict: Verdict.Reprice,
-      reason: `NPV positive (€${npvResult.npv.toFixed(2)}) but score ${safeScore.toFixed(1)} < threshold — reprice before renewal`,
+      reason: `NPV positive (€${npvResult.npv.toFixed(2)}) but score ${safeScore.toFixed(1)} < threshold — reprice before renewal${renewalNote}`,
       npv: npvResult.npv,
     };
   }
@@ -173,7 +202,7 @@ function computeNpvBasedDropVerdict(
   return {
     domain: entry.domain,
     verdict: Verdict.Keep,
-    reason: `NPV positive (€${npvResult.npv.toFixed(2)}), renewal in ${clock.daysUntilRenewal} days`,
+    reason: `NPV positive (€${npvResult.npv.toFixed(2)}), renewal in ${clock.daysUntilRenewal} days${renewalNote}`,
     npv: npvResult.npv,
   };
 }

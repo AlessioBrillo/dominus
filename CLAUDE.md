@@ -31,7 +31,7 @@ decisions (superseded by ADR-0026, ADR-0027 for the SaaS era).
 | **Backend**        | Node.js 22+, Express 5                                                                       |
 | **Database**       | SQLite (community) / PostgreSQL (cloud)                                                      |
 | **CLI**            | Commander (23 commands)                                                                      |
-| **API**            | Express REST (38 route modules)                                                              |
+| **API**            | Express REST (37 route modules)                                                              |
 | **Frontend**       | React 19 + Vite 8 + Tailwind CSS 4 + Recharts + TanStack Table                               |
 | **Mobile**         | Mobile-first PWA (Phase A); Capacitor shell only after evidence (ADR-0114, ADR-0117)         |
 | **Trademark**      | USPTO public API (no key) + EUIPO OAuth2                                                     |
@@ -182,11 +182,11 @@ Resolved design decisions:
    by default (`WORKER_ENABLED=true`). See [ADR-0023](docs/adr/0023-job-queue-worker-pool-architecture.md).
 6. **License**: AGPL v3 + commercial option. The community edition is free software, with no paid tier required.
    See [ADR-0025](docs/adr/0025-license-change-agpl-commercial.md).
-7. **SaaS model**: hosting-only monetisation — no feature gating. One
-   self-service plan, Pro at €29/month or €290/year; hosted free is 15 domains
-   tracked and 50 candidates scored per month; no trial. See
-   [ADR-0026](docs/adr/0026-monetization-and-saas-model.md) and
-   [ADR-0121](docs/adr/0121-plan-contract-and-limits.md).
+7. **SaaS model**: hosting-only monetisation — no feature gating. Pro (500 domains)
+   is €29/month or €290/year, Portfolio (2,500 domains, internal id `team`) €79/month
+   or €790/year; hosted free is 15 domains tracked and 50 candidates scored per
+   month; no trial. See [ADR-0026](docs/adr/0026-monetization-and-saas-model.md),
+   [ADR-0121](docs/adr/0121-plan-contract-and-limits.md), `docs/adr/0124-*.md`.
 8. **Database abstraction**: SQLite for community, PostgreSQL for cloud.
    See [ADR-0027](docs/adr/0027-saas-architecture-multi-tenant.md).
 

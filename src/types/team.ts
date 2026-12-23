@@ -75,12 +75,13 @@ export const TEAM_PLAN_LIMITS: Record<SubscriptionPlan, TeamPlanLimits> = {
   // monthly counter. The self-hosted community edition is unaffected.
   free: { seats: 1, apiKeys: 1, candidatesScored: 50, apiCalls: 1000, domainsTracked: 15 },
   pro: { seats: 3, apiKeys: 5, candidatesScored: 500, apiCalls: 10000, domainsTracked: 500 },
+  // Sold as "Portfolio" (ADR-0124): Pro with more capacity.
   team: {
-    seats: 10,
-    apiKeys: 20,
+    seats: 5,
+    apiKeys: 10,
     candidatesScored: 2500,
     apiCalls: 50000,
-    domainsTracked: 1000,
+    domainsTracked: 2500,
   },
   enterprise: {
     seats: Number.POSITIVE_INFINITY,
