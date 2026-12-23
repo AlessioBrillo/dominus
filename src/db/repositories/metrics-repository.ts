@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import type { DatabaseProvider } from '../provider/interface.js';
+import { resolveTenantId } from '../../utils/tenant-context.js';
 
 export interface StageMetricRow {
   pipelineRunId?: string;
@@ -48,12 +49,14 @@ export class MetricsRepository {
 
   async insertBatch(runId: string, stages: StageMetricRow[]): Promise<number> {
     if (stages.length === 0) return 0;
+    // The strict row-level-security policy rejects the column default.
+    const tid = resolveTenantId();
     await this.db.transaction(async () => {
       for (const row of stages) {
         await this.db.exec(
           `INSERT INTO pipeline_metrics
-            (pipeline_run_id, stage_name, passed, filtered, duration_ms, error, retries, error_codes)
-          VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+            (pipeline_run_id, stage_name, passed, filtered, duration_ms, error, retries, error_codes, tenant_id)
+          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
           ON CONFLICT(pipeline_run_id, stage_name) DO UPDATE SET
             passed = excluded.passed,
             filtered = excluded.filtered,
@@ -70,6 +73,7 @@ export class MetricsRepository {
             row.error ? 1 : 0,
             row.retries ?? 0,
             JSON.stringify(row.errorCodes ?? []),
+            tid,
           ],
         );
       }
