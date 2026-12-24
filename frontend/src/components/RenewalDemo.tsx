@@ -2,6 +2,7 @@
 import { useState } from 'react';
 import { checkRenewals, type RenewalCheckResult } from '@/api/renewal-check';
 import { shareScore } from '@/api/public';
+import { verdictLabel } from '@/lib/verdict';
 import { Button } from '@/components/ui/button';
 
 const SAMPLE = [
@@ -102,7 +103,7 @@ export function RenewalDemo() {
             {result.rows.map((row) => (
               <li key={row.domain} className="rounded border border-border px-3 py-2">
                 <span className="font-mono">{row.domain}</span>{' '}
-                <strong className="uppercase">{row.verdict}</strong>
+                <strong className="uppercase">{verdictLabel(row.verdict)}</strong>
                 <span className="block text-xs text-text-muted">{row.reason}</span>
               </li>
             ))}

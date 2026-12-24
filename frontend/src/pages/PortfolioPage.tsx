@@ -61,34 +61,22 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from '@/components/ui/alert-dialog';
+import { verdictLabel, verdictVariant } from '@/lib/verdict';
 import type { PortfolioEntry } from '@/types/domain';
 
 type RowData = PortfolioEntry;
-
-function verdictVariant(v: string) {
-  switch (v) {
-    case 'keep':
-      return 'success' as const;
-    case 'reprice':
-      return 'warning' as const;
-    case 'drop':
-      return 'danger' as const;
-    default:
-      return 'outline' as const;
-  }
-}
 
 /** The decision of the person leads; the engine's opinion stays readable next to it. */
 function PositionBadge({ entry }: { entry: PortfolioEntry }) {
   if (entry.closedAs) return <Badge variant="outline">{entry.closedAs}</Badge>;
   if (!entry.decision)
-    return <Badge variant={verdictVariant(entry.verdict)}>{entry.verdict}</Badge>;
+    return <Badge variant={verdictVariant(entry.verdict)}>{verdictLabel(entry.verdict)}</Badge>;
   return (
     <span className="inline-flex flex-col gap-0.5">
       <Badge variant={verdictVariant(entry.decision)}>{entry.decision}</Badge>
       <span className="text-[11px] text-text-muted">
         your decision
-        {entry.decision !== entry.verdict && ` · engine: ${entry.verdict}`}
+        {entry.decision !== entry.verdict && ` · engine: ${verdictLabel(entry.verdict)}`}
       </span>
     </span>
   );
@@ -463,7 +451,7 @@ export function PortfolioPage() {
    */
   const requestVerdict = (domain: string, verdict: 'keep' | 'drop' | 'reprice'): void => {
     const toolVerdict = portfolio.find((entry) => entry.domain === domain)?.verdict ?? 'unknown';
-    if (toolVerdict !== verdict && toolVerdict !== 'unknown') {
+    if (toolVerdict !== verdict && toolVerdict !== 'unknown' && toolVerdict !== 'undecided') {
       setReasonPrompt({ domain, verdict, toolVerdict });
       setReason('');
       return;

@@ -1,12 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import type { DatabaseProvider } from '../provider/interface.js';
-import type {
-  PortfolioEntry,
-  AddPortfolioEntryInput,
-  ClosedAs,
-  Verdict,
-} from '../../types/portfolio.js';
-import { NEW_CYCLE_MS } from '../../types/portfolio.js';
+import type { PortfolioEntry, AddPortfolioEntryInput, ClosedAs } from '../../types/portfolio.js';
+import { NEW_CYCLE_MS, Verdict } from '../../types/portfolio.js';
 import { toBatches } from '../../utils/array.js';
 import { DuplicateDomainError, DomainNotFoundError } from '../../types/errors.js';
 import { resolveTenantId } from '../../utils/tenant-context.js';
@@ -24,6 +19,8 @@ interface PortfolioRow {
   registrar: string;
   current_score: number | null;
   suggested_list_price: number | null;
+  has_market_evidence?: number | null;
+  asking_price_eur?: number | null;
   verdict: string;
   verdict_reason: string | null;
   verdict_updated_at: string | null;
@@ -63,6 +60,10 @@ function rowToEntry(row: PortfolioRow): PortfolioEntry {
     registrar: row.registrar,
     currentScore: row.current_score ?? undefined,
     suggestedListPrice: row.suggested_list_price ?? undefined,
+    ...(row.has_market_evidence == null
+      ? {}
+      : { hasMarketEvidence: Boolean(row.has_market_evidence) }),
+    askingPriceEur: row.asking_price_eur ?? undefined,
     verdict: row.verdict as Verdict,
     verdictReason: row.verdict_reason ?? undefined,
     verdictUpdatedAt: row.verdict_updated_at ?? undefined,
@@ -114,8 +115,8 @@ export class PortfolioRepository {
     const tid = resolveTenantId();
     const result = await this.db.exec(
       `INSERT INTO portfolio_entries
-       (domain, tld, acquired_at, renewal_date, acquisition_cost, renewal_cost, renewal_currency, registrar, notes, tenant_id)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+       (domain, tld, acquired_at, renewal_date, acquisition_cost, renewal_cost, renewal_currency, registrar, notes, tenant_id, verdict)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
         input.domain,
         input.tld,
@@ -127,6 +128,7 @@ export class PortfolioRepository {
         input.registrar,
         input.notes ?? null,
         tid,
+        Verdict.Undecided,
       ],
     );
     const id = result.lastInsertRowid as number;
@@ -146,8 +148,8 @@ export class PortfolioRepository {
     for (const batch of toBatches([...inputs], 100)) {
       await this.db.exec(
         `INSERT INTO portfolio_entries
-         (domain, tld, acquired_at, renewal_date, acquisition_cost, renewal_cost, renewal_currency, registrar, notes, tenant_id)
-         VALUES ${batch.map(() => '(?, ?, ?, ?, ?, ?, ?, ?, ?, ?)').join(', ')}
+         (domain, tld, acquired_at, renewal_date, acquisition_cost, renewal_cost, renewal_currency, registrar, notes, tenant_id, verdict)
+         VALUES ${batch.map(() => '(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)').join(', ')}
          ON CONFLICT (tenant_id, domain) DO UPDATE SET
            renewal_date = excluded.renewal_date,
            renewal_cost = excluded.renewal_cost,
@@ -165,6 +167,7 @@ export class PortfolioRepository {
           input.registrar,
           input.notes ?? null,
           tid,
+          Verdict.Undecided,
         ]),
       );
     }
@@ -208,21 +211,32 @@ export class PortfolioRepository {
     if (existing === null) throw new DomainNotFoundError(domain);
     await this.db.exec(
       `UPDATE portfolio_entries
-       SET verdict = ?, verdict_reason = ?, verdict_updated_at = CURRENT_TIMESTAMP,
-           updated_at = CURRENT_TIMESTAMP
+       SET verdict_updated_at = CASE WHEN verdict = ? THEN verdict_updated_at ELSE ? END,
+           verdict = ?, verdict_reason = ?, updated_at = CURRENT_TIMESTAMP
        WHERE domain = ? AND tenant_id = ?`,
-      [verdict, reason ?? null, domain, resolveTenantId()],
+      [verdict, new Date().toISOString(), verdict, reason ?? null, domain, resolveTenantId()],
     );
   }
 
-  async updateScore(domain: string, score: number, listPrice: number | null): Promise<void> {
+  async updateScore(
+    domain: string,
+    score: number,
+    listPrice: number | null,
+    hasMarketEvidence?: boolean,
+  ): Promise<void> {
     const existing = await this.findByDomain(domain);
     if (existing === null) throw new DomainNotFoundError(domain);
     await this.db.exec(
       `UPDATE portfolio_entries
-       SET current_score = ?, suggested_list_price = ?, updated_at = CURRENT_TIMESTAMP
+       SET current_score = ?, suggested_list_price = ?, has_market_evidence = ?, updated_at = CURRENT_TIMESTAMP
        WHERE domain = ? AND tenant_id = ?`,
-      [score, listPrice, domain, resolveTenantId()],
+      [
+        score,
+        listPrice,
+        hasMarketEvidence === undefined ? null : Number(hasMarketEvidence),
+        domain,
+        resolveTenantId(),
+      ],
     );
   }
 
@@ -248,6 +262,15 @@ export class PortfolioRepository {
       `UPDATE portfolio_entries SET ${sets.join(', ')} WHERE domain = ? AND tenant_id = ?`,
       params,
     );
+  }
+
+  /** `null` clears it. */
+  async updateAskingPrice(domain: string, askingPriceEur: number | null): Promise<void> {
+    const result = await this.db.exec(
+      `UPDATE portfolio_entries SET asking_price_eur = ?, updated_at = CURRENT_TIMESTAMP WHERE domain = ? AND tenant_id = ?`,
+      [askingPriceEur, domain, resolveTenantId()],
+    );
+    if (result.changes === 0) throw new DomainNotFoundError(domain);
   }
 
   async updateNotes(domain: string, notes: string): Promise<void> {

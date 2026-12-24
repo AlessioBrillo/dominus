@@ -161,6 +161,22 @@ describe('PortfolioManager (CRUD)', () => {
       expect((await repo.findByDomain('weak.com'))?.currentScore).toBe(8);
       expect((await repo.findByDomain('weak.com'))?.suggestedListPrice).toBeUndefined();
     });
+
+    it('leaves a domain to its owner until there is evidence, also on later refreshes', async () => {
+      const soon = new Date(Date.now() + 20 * 86_400_000).toISOString();
+      const added = await manager.add(makeAddInput('zxqkvbn.com', { renewalDate: soon }));
+      expect(added.verdict).toBe(Verdict.Undecided);
+
+      expect((await manager.applyScore('zxqkvbn.com', 65, null, false)).verdict).toBe(
+        Verdict.Undecided,
+      );
+      await manager.refreshVerdicts();
+      const entry = await repo.findByDomain('zxqkvbn.com');
+      expect(entry?.verdict).toBe(Verdict.Undecided);
+      expect(entry?.verdictReason).toContain('No comparable sales or measured demand');
+
+      expect((await manager.applyScore('zxqkvbn.com', 65, null, true)).verdict).toBe(Verdict.Keep);
+    });
   });
 
   describe('list', () => {
@@ -212,7 +228,7 @@ describe('PortfolioManager (CRUD)', () => {
       const list = await manager.list();
       expect(list[0]!.entry.decision).toBe(Verdict.Drop);
       expect(list[0]!.entry.decisionReason).toBe('low score');
-      expect(list[0]!.entry.verdict).toBe(Verdict.Keep);
+      expect(list[0]!.entry.verdict).toBe(Verdict.Undecided);
     });
   });
 
@@ -267,11 +283,11 @@ describe('PortfolioManager (CRUD)', () => {
       expect(entry?.verdict).toBe(Verdict.Keep);
     });
 
-    it('returns Reprice for unscored domain', async () => {
+    it('leaves an unscored domain undecided', async () => {
       await manager.add(makeAddInput('unscored.com'));
       await manager.refreshVerdicts();
       const entry = await repo.findByDomain('unscored.com');
-      expect(entry?.verdict).toBe(Verdict.Reprice);
+      expect(entry?.verdict).toBe(Verdict.Undecided);
     });
   });
 

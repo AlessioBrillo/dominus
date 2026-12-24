@@ -56,6 +56,7 @@ export interface PortfolioImportResponse {
     keep: number;
     drop: number;
     reprice: number;
+    undecided?: number;
     annualSavingsEur: number;
     /** Savings per billing currency: dollars are never added to euros. */
     annualSavingsByCurrency?: Record<string, number>;

@@ -10,16 +10,12 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
+import { verdictLabel, verdictVariant } from '@/lib/verdict';
+import { BreakEven } from '@/components/BreakEven';
 import type { PortfolioEntry } from '@/types/domain';
 import { convertedNote, money } from '@/lib/money';
 import { toast } from 'sonner';
 import { useRecordOutcome } from '@/hooks/useOutcomes';
-
-const VERDICT_VARIANT = {
-  keep: 'success',
-  reprice: 'warning',
-  drop: 'danger',
-} as const;
 
 function daysUntil(renewalDate: string): number | undefined {
   const value = Date.parse(`${renewalDate.slice(0, 10)}T00:00:00.000Z`);
@@ -83,7 +79,7 @@ export function RenewalReviewPage() {
 
   const requestVerdict = (domain: string, verdict: 'keep' | 'drop' | 'reprice'): void => {
     const toolVerdict = portfolio.find((entry) => entry.domain === domain)?.verdict ?? 'unknown';
-    if (toolVerdict !== verdict && toolVerdict !== 'unknown') {
+    if (toolVerdict !== verdict && toolVerdict !== 'unknown' && toolVerdict !== 'undecided') {
       setReasonPrompt({ domain, verdict, toolVerdict });
       setReason('');
       return;
@@ -303,14 +299,17 @@ export function RenewalReviewPage() {
                       {priority(entry, days).toFixed(1)}
                     </td>
                     <td className="py-2">
-                      <Badge
-                        variant={
-                          VERDICT_VARIANT[entry.verdict as keyof typeof VERDICT_VARIANT] ??
-                          'outline'
-                        }
-                      >
-                        {entry.verdict}
+                      <Badge variant={verdictVariant(entry.verdict)}>
+                        {verdictLabel(entry.verdict)}
                       </Badge>
+                      {entry.verdictReason && (
+                        <span className="mt-1 block max-w-xs text-xs text-text-muted">
+                          {entry.verdictReason}
+                        </span>
+                      )}
+                      {entry.verdict === 'undecided' && !entry.decision && (
+                        <BreakEven entry={entry} />
+                      )}
                       {entry.decision && (
                         <span className="mt-1 block text-xs text-text-secondary">
                           You decided: {entry.decision}

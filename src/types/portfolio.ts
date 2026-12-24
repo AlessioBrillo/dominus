@@ -3,6 +3,8 @@ export enum Verdict {
   Keep = 'keep',
   Drop = 'drop',
   Reprice = 'reprice',
+  /** The engine has no evidence to decide on. Never a decision of the person. */
+  Undecided = 'undecided',
 }
 
 /** How a domain left the portfolio. The row stays, archived. */
@@ -31,6 +33,10 @@ export interface PortfolioEntry {
   registrar: string;
   currentScore?: number | undefined;
   suggestedListPrice?: number | undefined;
+  /** False when neither sales nor measured demand back the score; absent until rescored. */
+  hasMarketEvidence?: boolean | undefined;
+  /** What the owner asks for the domain; never proposed by the engine. */
+  askingPriceEur?: number | undefined;
   /** The engine's opinion, recomputed by every rescore. */
   verdict: Verdict;
   verdictReason?: string | undefined;

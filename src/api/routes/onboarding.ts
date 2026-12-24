@@ -4,7 +4,11 @@ import type { Request, Response, NextFunction } from 'express';
 import { z } from 'zod';
 import type { DatabaseProvider } from '../../db/provider/interface.js';
 import type { ScoringEngine } from '../../scoring/scoring-engine.js';
-import { buildDecisionView, sanitizeScoreForDecision } from '../../scoring/decision-contract.js';
+import {
+  buildDecisionView,
+  hasMarketEvidence,
+  sanitizeScoreForDecision,
+} from '../../scoring/decision-contract.js';
 import { GateVerdict, type TrademarkGate } from '../../trademark/trademark-gate.js';
 import type { PortfolioManager } from '../../portfolio/portfolio-manager.js';
 import { IMPORT_TOO_LARGE, MAX_IMPORT_ROWS } from './portfolio.js';
@@ -197,6 +201,7 @@ export function createOnboardingRouter(
         let keep = 0;
         let drop = 0;
         let reprice = 0;
+        let undecided = 0;
         // Never add dollars to euros: savings are kept per currency.
         const savingsByCurrency: Record<string, number> = {};
         const errors: Array<{ domain: string; error: string }> = [];
@@ -226,6 +231,7 @@ export function createOnboardingRouter(
               item.domain,
               Math.round(scoreResult.weightedScore * 100),
               decisionForPrice.suggestedListPrice,
+              hasMarketEvidence(scoreResult),
             );
 
             // No gate, a partial screen or an unanswered source is never a
@@ -255,6 +261,8 @@ export function createOnboardingRouter(
               savingsByCurrency[code] = (savingsByCurrency[code] ?? 0) + item.renewalCost;
             } else if (verdict === 'reprice') {
               reprice++;
+            } else if (verdict === 'undecided') {
+              undecided++;
             } else {
               keep++;
             }
@@ -310,6 +318,7 @@ export function createOnboardingRouter(
             keep,
             drop,
             reprice,
+            undecided,
             annualSavingsEur: savingsByCurrency['EUR'] ?? 0,
             annualSavingsByCurrency: savingsByCurrency,
           },

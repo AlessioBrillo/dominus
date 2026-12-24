@@ -36,7 +36,7 @@ export function registerPortfolioCommand(program: Command, deps: PortfolioComman
       }
       for (const { entry, renewalClock } of summaries) {
         process.stdout.write(
-          `  ${entry.domain.padEnd(30)} verdict: ${entry.verdict.padEnd(8)} ${entry.closedAs ?? (entry.decision ? `decided: ${entry.decision}` : 'to decide')}  days: ${String(renewalClock.daysUntilRenewal).padStart(4)}  cost: ${entry.renewalCurrency ?? 'EUR'} ${entry.renewalCost}\n`,
+          `  ${entry.domain.padEnd(30)} verdict: ${entry.verdict.padEnd(9)} ${entry.closedAs ?? (entry.decision ? `decided: ${entry.decision}` : 'to decide')}  days: ${String(renewalClock.daysUntilRenewal).padStart(4)}  cost: ${entry.renewalCurrency ?? 'EUR'} ${entry.renewalCost}\n`,
         );
       }
     });

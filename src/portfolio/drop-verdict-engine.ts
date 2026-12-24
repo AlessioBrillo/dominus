@@ -30,10 +30,33 @@ export const DEFAULT_DROP_VERDICT_CONFIG: DropVerdictConfig = {
   npvHorizonYears: 5,
 };
 
+const NO_EVIDENCE = 'No comparable sales or measured demand';
+
+/**
+ * Without market evidence only a weak name is an opinion worth giving, and it
+ * says what it rests on. Everything else is left to the owner (ADR-0126).
+ */
 export function computeDropVerdict(
   entry: PortfolioEntry,
   config: DropVerdictConfig,
   toEur: RenewalToEur = euroOnly,
+): DropVerdictResult {
+  const result = computeVerdict(entry, config, toEur);
+  if (entry.hasMarketEvidence !== false || result.verdict === Verdict.Undecided) return result;
+  if (result.verdict === Verdict.Drop) {
+    return { ...result, reason: `${result.reason} — based on the name only: no market evidence` };
+  }
+  return {
+    ...result,
+    verdict: Verdict.Undecided,
+    reason: `${NO_EVIDENCE} for this name: compare the renewal with the price you would ask`,
+  };
+}
+
+function computeVerdict(
+  entry: PortfolioEntry,
+  config: DropVerdictConfig,
+  toEur: RenewalToEur,
 ): DropVerdictResult {
   const clock = computeRenewalClock(entry);
 
@@ -44,7 +67,7 @@ export function computeDropVerdict(
   if (entry.currentScore === undefined || entry.currentScore === null) {
     return {
       domain: entry.domain,
-      verdict: Verdict.Reprice,
+      verdict: Verdict.Undecided,
       reason: 'Domain has not been scored yet — run portfolio rescore before any drop decision',
     };
   }
@@ -136,7 +159,7 @@ function computeNpvBasedDropVerdict(
   if (entry.suggestedListPrice === undefined) {
     return {
       domain: entry.domain,
-      verdict: Verdict.Reprice,
+      verdict: Verdict.Undecided,
       reason:
         'NPV not calculable — no comparable-sales range for this domain; use the threshold method or add comparables',
     };

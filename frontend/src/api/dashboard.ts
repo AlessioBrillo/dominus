@@ -8,6 +8,7 @@ export interface DashboardStats {
   keepCount: number;
   dropCount: number;
   repriceCount: number;
+  undecidedCount: number;
   /** Domains whose renewal falls within the next 60 days (or is overdue). */
   renewalsDueCount: number;
   activeAlertCount: number;
@@ -62,6 +63,7 @@ export async function fetchDashboardStats(signal?: AbortSignal): Promise<Dashboa
       keepCount: portfolio.filter((p) => position(p) === 'keep').length,
       dropCount: portfolio.filter((p) => position(p) === 'drop').length,
       repriceCount: portfolio.filter((p) => ['reprice', 'hold'].includes(position(p))).length,
+      undecidedCount: portfolio.filter((p) => position(p) === 'undecided').length,
       renewalsDueCount: portfolio.filter((p) => {
         const due = Date.parse(p.renewalDate);
         return Number.isFinite(due) && due - Date.now() <= 60 * 86_400_000;

@@ -20,6 +20,7 @@ export function portfolioToCsv(entries: readonly PortfolioEntry[]): string {
     'verdict',
     'decision',
     'archived_as',
+    'asking_price_eur',
   ];
   const rows = entries.map((e) =>
     [
@@ -31,6 +32,7 @@ export function portfolioToCsv(entries: readonly PortfolioEntry[]): string {
       e.verdict,
       e.decision,
       e.closedAs,
+      e.askingPriceEur ?? undefined,
     ]
       .map(cell)
       .join(','),

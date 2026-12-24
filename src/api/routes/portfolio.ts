@@ -7,7 +7,7 @@ import type { OutcomeRepository } from '../../db/repositories/outcome-repository
 import type { RenewalSavingsService } from '../../services/renewal-savings-service.js';
 import type { EventRepository } from '../../db/repositories/event-repository.js';
 import { getLogger } from '../../logger.js';
-import { type Verdict } from '../../types/portfolio.js';
+import { Verdict } from '../../types/portfolio.js';
 import { isOutcomeType } from '../../types/outcome.js';
 import { ConfigError, DomainNotFoundError } from '../../types/errors.js';
 import { getRouteParam } from '../route-utils.js';
@@ -274,7 +274,9 @@ export function createPortfolioRouter(
         const current = await manager.find(domain);
         if (current === null) throw new DomainNotFoundError(domain);
         const toolVerdict = current.verdict;
-        const disagreement = toolVerdict !== parsed.data.verdict;
+        // "Your call" is no opinion: there is nothing to disagree with.
+        const disagreement =
+          toolVerdict !== Verdict.Undecided && toolVerdict !== (parsed.data.verdict as Verdict);
         if (disagreement && (parsed.data.notes ?? '').trim() === '') {
           res.status(400).json({
             error: {
@@ -361,6 +363,7 @@ export function createPortfolioRouter(
               .optional(),
             acquisitionCost: z.number().nonnegative().optional(),
             renewalCost: z.number().nonnegative().optional(),
+            askingPriceEur: z.number().positive().nullable().optional(),
           })
           .safeParse(req.body);
         if (!parsed.success) {
@@ -382,6 +385,9 @@ export function createPortfolioRouter(
             return;
           }
           await manager.updateRenewalDate(domain, parsed.data.renewalDate);
+        }
+        if (parsed.data.askingPriceEur !== undefined) {
+          await manager.updateAskingPrice(domain, parsed.data.askingPriceEur);
         }
         if (parsed.data.acquisitionCost !== undefined || parsed.data.renewalCost !== undefined) {
           await manager.updateCosts(domain, parsed.data.acquisitionCost, parsed.data.renewalCost);

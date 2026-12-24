@@ -337,6 +337,10 @@ export class PortfolioManager {
     if (entry?.closedAt !== undefined) await this.#usageEnforcer.checkAndRecordTracked(1);
   }
 
+  async updateAskingPrice(domain: string, askingPriceEur: number | null): Promise<void> {
+    await this.repo.updateAskingPrice(domain, askingPriceEur);
+  }
+
   async updateNotes(domain: string, notes: string): Promise<void> {
     await this.repo.updateNotes(domain, notes);
   }
@@ -378,11 +382,12 @@ export class PortfolioManager {
 
       // Carry-cost signal (M5): a domain whose ad revenue does not cover
       // its renewal is a Reprice candidate — never an automatic drop,
-      // which keeps its human gate. Only Keep verdicts are refined;
+      // which keeps its human gate. Only Keep and Undecided are refined;
       // Drop/Reprice from the engine stand as they are.
       let verdict = result.verdict;
       let reason = result.reason;
-      if (verdict === Verdict.Keep && this.#carryCostSignal !== null) {
+      const refinable = verdict === Verdict.Keep || verdict === Verdict.Undecided;
+      if (refinable && this.#carryCostSignal !== null) {
         const signal = await this.#carryCostSignal.getSignal(entry.domain).catch(() => null);
         if (signal !== null && signal.verdict === 'loss') {
           verdict = Verdict.Reprice;
@@ -393,29 +398,36 @@ export class PortfolioManager {
         }
       }
 
-      if (verdict !== entry.verdict) {
-        const reasonWithNpv =
-          result.npv !== undefined ? `${reason} (NPV: €${result.npv.toFixed(2)})` : reason;
+      const reasonWithNpv =
+        result.npv !== undefined ? `${reason} (NPV: €${result.npv.toFixed(2)})` : reason;
+      // The reason is shown next to the verdict: it must not describe an older state.
+      if (verdict !== entry.verdict || reasonWithNpv !== entry.verdictReason) {
         await this.repo.updateVerdict(entry.domain, verdict, reasonWithNpv);
       }
     }
   }
 
-  async updateScore(domain: string, score: number, listPrice: number | null): Promise<void> {
-    await this.repo.updateScore(domain, score, listPrice);
+  async updateScore(
+    domain: string,
+    score: number,
+    listPrice: number | null,
+    hasMarketEvidence?: boolean,
+  ): Promise<void> {
+    await this.repo.updateScore(domain, score, listPrice, hasMarketEvidence);
   }
 
   /**
    * Persist a fresh score for one entry and return the keep/drop/reprice
    * verdict it implies, persisted too. This is what makes the first import
-   * show real verdicts instead of the column default (Keep).
+   * show real verdicts instead of "not scored yet".
    */
   async applyScore(
     domain: string,
     score: number,
     listPrice: number | null,
+    hasMarketEvidence?: boolean,
   ): Promise<{ verdict: Verdict; reason: string }> {
-    await this.repo.updateScore(domain, score, listPrice);
+    await this.repo.updateScore(domain, score, listPrice, hasMarketEvidence);
     const entry = await this.repo.findByDomain(domain);
     if (entry === null || entry === undefined) throw new DomainNotFoundError(domain);
     const result = computeDropVerdict(entry, this.#dropConfig, await this.#toEur([entry]));
@@ -451,6 +463,7 @@ export class PortfolioManager {
         r.domain,
         r.calibratedScore,
         r.suggestedListPrice > 0 ? r.suggestedListPrice : null,
+        r.hasMarketEvidence,
       );
     }
 

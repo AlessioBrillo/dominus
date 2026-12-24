@@ -107,6 +107,18 @@ export function hasMonetaryEvidence(result: ScoreResult): boolean {
   return hasValueRangeEvidence(result.valueRange);
 }
 
+/** Real comparable sales, or measured demand for the name. The name alone is not evidence. */
+export function hasMarketEvidence(
+  result: Pick<ScoreResult, 'valueRange' | 'signalStatus'>,
+): boolean {
+  const quality = (name: string): string | undefined =>
+    result.signalStatus?.find((signal) => signal.name === name)?.quality;
+  return (
+    (hasValueRangeEvidence(result.valueRange) && quality('market') !== 'synthetic') ||
+    quality('commercial') === 'measured'
+  );
+}
+
 /** A partial screen is never a clear verdict, and an unanswered source is never clear. */
 export function isTrademarkClear(trademark: DecisionTrademark | undefined): boolean {
   return trademark?.verdict === 'clear' && trademark.partial !== true;

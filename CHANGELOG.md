@@ -28,6 +28,15 @@ All notable changes to this project will be documented in this file. See [standa
   text, because Markdown refused the alert types with one underscore.
 - **a digest of open questions:** the renewal digest asks only about undecided
   domains and lists apart the drops to carry out and the dates already passed.
+- **"your call" when nothing backs a verdict:** a domain with neither real
+  comparable sales nor measured demand is no longer a "keep" or a "reprice" from
+  its name alone: the verdict is `undecided`, shown as "your call". A weak name
+  may still be a "drop", and says it rests on the name only. Scripts that read
+  `verdict` will meet the new value. New domains start as `undecided`, not
+  `keep`; existing ones change at their next rescore.
+- **break-even on your price:** the renewal review shows the renewal as a share
+  of the asking price you enter (€12 on €1,500 is 0.8% a year). DOMINUS never
+  suggests that price.
 - **dates on PostgreSQL:** the driver returned date objects where the code
   expects text, so on a PostgreSQL deployment the renewal digest and the
   calendar feed failed for any workspace with a domain. The adapter now returns
