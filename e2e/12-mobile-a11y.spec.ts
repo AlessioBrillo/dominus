@@ -5,7 +5,7 @@
 import { test, expect } from '@playwright/test';
 import type { Page } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
-import { E2E_API_KEY, login } from './utils';
+import { clearRenewalReview, E2E_API_KEY, fillRenewalReview, login } from './utils';
 
 const WCAG_TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'];
 
@@ -42,4 +42,13 @@ test.describe('mobile accessibility (WCAG 2.1 AA)', () => {
       expect(await scan(page)).toEqual([]);
     });
   }
+
+  test('renewal review has no serious violations at phone width', async ({ page, request }) => {
+    try {
+      await fillRenewalReview(page, request);
+      expect(await scan(page)).toEqual([]);
+    } finally {
+      await clearRenewalReview(request);
+    }
+  });
 });

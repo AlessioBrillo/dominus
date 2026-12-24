@@ -313,6 +313,75 @@ The \`/public\` and \`/api/health\` endpoints are unauthenticated.`,
         },
       },
     },
+    '/api/v1/portfolio/decisions': {
+      post: {
+        tags: ['Portfolio'],
+        summary: 'Record one decision for up to 500 domains',
+        description:
+          'All or nothing. `decision: null` withdraws the decision. A reason is required when any domain has an engine verdict that differs from the decision.',
+        requestBody: {
+          required: true,
+          content: {
+            'application/json': {
+              schema: {
+                type: 'object',
+                required: ['domains', 'decision'],
+                properties: {
+                  domains: {
+                    type: 'array',
+                    minItems: 1,
+                    maxItems: 500,
+                    items: { type: 'string' },
+                  },
+                  decision: {
+                    type: 'string',
+                    nullable: true,
+                    enum: ['keep', 'drop', 'reprice', null],
+                  },
+                  reason: { type: 'string', maxLength: 2000 },
+                },
+              },
+            },
+          },
+        },
+        responses: {
+          '200': { description: 'Decision saved for every domain' },
+          '400': { $ref: '#/components/responses/ValidationError' },
+          '404': { $ref: '#/components/responses/NotFound' },
+        },
+      },
+    },
+    '/api/v1/portfolio/decisions/confirm-drops': {
+      post: {
+        tags: ['Portfolio'],
+        summary: 'Confirm that auto-renew is off for decided drops',
+        description:
+          'Records a dropped outcome and archives each domain. Domains not decided as a drop, or already archived, are skipped.',
+        requestBody: {
+          required: true,
+          content: {
+            'application/json': {
+              schema: {
+                type: 'object',
+                required: ['domains'],
+                properties: {
+                  domains: {
+                    type: 'array',
+                    minItems: 1,
+                    maxItems: 500,
+                    items: { type: 'string' },
+                  },
+                },
+              },
+            },
+          },
+        },
+        responses: {
+          '200': { description: 'The domains recorded as dropped' },
+          '400': { $ref: '#/components/responses/ValidationError' },
+        },
+      },
+    },
     '/api/v1/portfolio/renewal-savings': {
       get: {
         tags: ['Portfolio'],

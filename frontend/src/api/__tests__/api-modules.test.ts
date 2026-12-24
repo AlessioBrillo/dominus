@@ -45,6 +45,8 @@ import {
   rescorePortfolio,
   refreshVerdicts,
   updateVerdict,
+  decide,
+  confirmDrops,
   removeFromPortfolio,
   updatePortfolioEntry,
   previewPortfolioImport,
@@ -481,6 +483,17 @@ describe('api/portfolio', () => {
     mockedPatch.mockResolvedValueOnce({ ok: true });
     await updateVerdict('a.com', { verdict: 'keep' });
     expect(mockedPatch).toHaveBeenCalledWith('/portfolio/a.com/verdict', { verdict: 'keep' });
+  });
+
+  it('decides for a group and confirms its drops', async () => {
+    mockedPost.mockResolvedValue({});
+    const input = { domains: ['a.com', 'b.com'], decision: null };
+    await decide(input);
+    expect(mockedPost).toHaveBeenCalledWith('/portfolio/decisions', input);
+    await confirmDrops(['a.com']);
+    expect(mockedPost).toHaveBeenCalledWith('/portfolio/decisions/confirm-drops', {
+      domains: ['a.com'],
+    });
   });
 
   it('removeFromPortfolio deletes by domain', async () => {

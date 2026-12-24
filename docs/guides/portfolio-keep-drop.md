@@ -47,6 +47,11 @@ The verdict is the engine's opinion. What you choose on the Portfolio or the
 Renewal review page is **your decision**: it is stored separately, no rescore
 changes it, and it holds until the domain enters its next renewal cycle.
 
+On the **Renewal review** choose how far ahead to look (30 to 365 days), select
+several domains and decide for all of them with one reason. **Undo** puts a
+domain back among those to decide. Drops stay listed until you confirm that
+auto-renew is off at the registrar: only then the saving is recorded.
+
 ## Renewal alerts
 
 ```bash

@@ -57,6 +57,10 @@ subscription is paid for. Three defects were reproduced:
    reprice. A drop below the threshold stays, and says it rests on the name
    only. The owner gets the renewal as a share of the price they would ask,
    which the engine never proposes.
+9. **A group decision is one decision.** Up to 500 domains are decided in one
+   statement, all or nothing. One reason covers the group and is required when
+   any verdict in it is overruled. A drop becomes a saving only when the person
+   confirms, for the group, that auto-renew is off.
 
 ## Consequences
 

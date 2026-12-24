@@ -194,16 +194,30 @@ export class PortfolioRepository {
     return (await this.findAll()).filter((entry) => entry.closedAt === undefined);
   }
 
-  /** Record what the person decided for the current renewal of the domain. */
-  async setDecision(domain: string, decision: Verdict, reason?: string): Promise<void> {
+  /**
+   * Record what the person decided for the current renewal of these domains, in
+   * one statement; `null` withdraws it. Returns how many domains it reached.
+   */
+  async setDecisions(
+    domains: readonly string[],
+    decision: Verdict | null,
+    reason?: string,
+  ): Promise<number> {
+    if (domains.length === 0) return 0;
     const result = await this.db.exec(
       `UPDATE portfolio_entries
        SET decision = ?, decision_reason = ?, decided_at = ?, decided_for_renewal = renewal_date,
            updated_at = CURRENT_TIMESTAMP
-       WHERE domain = ? AND tenant_id = ?`,
-      [decision, reason ?? null, new Date().toISOString(), domain, resolveTenantId()],
+       WHERE domain IN (${domains.map(() => '?').join(', ')}) AND tenant_id = ?`,
+      [
+        decision,
+        decision === null ? null : (reason ?? null),
+        decision === null ? null : new Date().toISOString(),
+        ...domains,
+        resolveTenantId(),
+      ],
     );
-    if (result.changes === 0) throw new DomainNotFoundError(domain);
+    return result.changes;
   }
 
   async updateVerdict(domain: string, verdict: Verdict, reason?: string): Promise<void> {

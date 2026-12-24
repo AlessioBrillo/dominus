@@ -123,6 +123,25 @@ export function updateVerdict(domain: string, input: UpdateVerdictInput): Promis
   return api.patch<{ ok: boolean }>(`/portfolio/${encodeURIComponent(domain)}/verdict`, input);
 }
 
+export type Decision = 'keep' | 'drop' | 'reprice';
+
+/** Domains one group request can carry; the server refuses more. */
+export const MAX_GROUP = 500;
+
+/** One decision for a group; `null` withdraws it. */
+export function decide(input: {
+  domains: string[];
+  decision: Decision | null;
+  reason?: string;
+}): Promise<{ decided: number }> {
+  return api.post<{ decided: number }>('/portfolio/decisions', input);
+}
+
+/** Auto-renew is off for these decided drops: record the saving. */
+export function confirmDrops(domains: string[]): Promise<{ dropped: string[] }> {
+  return api.post<{ dropped: string[] }>('/portfolio/decisions/confirm-drops', { domains });
+}
+
 export function removeFromPortfolio(domain: string): Promise<void> {
   return api.delete<void>(`/portfolio/${encodeURIComponent(domain)}`);
 }

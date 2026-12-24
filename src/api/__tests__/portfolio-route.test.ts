@@ -336,6 +336,65 @@ describe('Portfolio API', () => {
     expect((await manager.find('alpha.com'))?.decision).toBe('keep');
   });
 
+  it('decides for a group with one reason, undoes it, and archives the confirmed drops', async () => {
+    const record = vi.fn().mockResolvedValue(undefined);
+    const recordOnce = vi.fn().mockResolvedValue(true);
+    const { app, manager, outcomeRepo } = buildApp(provider, {
+      record,
+      recordOnce,
+    } as unknown as EventRepository);
+    const domains = ['alpha.com', 'beta.com', 'gamma.com'];
+    await request(app)
+      .post('/api/v1/portfolio/import')
+      .send({
+        domains: domains.map((domain) => ({ domain, renewalDate: '2030-04-12', renewalCost: 10 })),
+      });
+    await new PortfolioRepository(provider).updateVerdict('beta.com', Verdict.Keep);
+    const post = (path: string, body: object): request.Test =>
+      request(app).post(`/api/v1/portfolio/decisions${path}`).send(body);
+    const decisions = async (): Promise<unknown[]> =>
+      Promise.all(domains.map(async (domain) => (await manager.find(domain))?.decision));
+
+    // One disagreement is enough to need a reason, and nothing is saved without it.
+    const refused = await post('', { domains, decision: 'drop' });
+    expect(refused.status).toBe(400);
+    expect(refused.body.error).toMatchObject({
+      code: 'DISAGREEMENT_REASON_REQUIRED',
+      domains: ['beta.com'],
+    });
+    expect((await post('', { domains: [...domains, 'nope.com'], decision: 'keep' })).status).toBe(
+      404,
+    );
+    expect((await post('', { domains: [], decision: 'keep' })).status).toBe(400);
+    expect(
+      (
+        await post('', {
+          domains: Array.from({ length: 501 }, (_, i) => `d${String(i)}.com`),
+          decision: 'keep',
+        })
+      ).status,
+    ).toBe(400);
+    expect(await decisions()).toEqual([undefined, undefined, undefined]);
+
+    const saved = await post('', { domains, decision: 'drop', reason: 'Leaving this niche' });
+    expect(saved.body).toEqual({ decided: 3 });
+    expect(await decisions()).toEqual(['drop', 'drop', 'drop']);
+    expect((await manager.find('alpha.com'))?.decisionReason).toBe('Leaving this niche');
+    expect(record).toHaveBeenCalledTimes(3);
+
+    expect((await post('', { domains: ['gamma.com'], decision: null })).status).toBe(200);
+    expect(await decisions()).toEqual(['drop', 'drop', undefined]);
+
+    // Only decided drops are recorded, and a retry records nothing twice.
+    const confirmed = await post('/confirm-drops', { domains });
+    expect([...confirmed.body.dropped].sort()).toEqual(['alpha.com', 'beta.com']);
+    expect((await post('/confirm-drops', { domains })).body.dropped).toEqual([]);
+    expect(await outcomeRepo.findByDomain('alpha.com')).toMatchObject([
+      { type: 'dropped', renewalCostNative: 10 },
+    ]);
+    expect((await manager.find('alpha.com'))?.closedAs).toBe('dropped');
+  });
+
   describe('POST /api/v1/portfolio/rescore', () => {
     it('returns a per-domain summary for a non-empty portfolio', async () => {
       const { app, manager } = buildApp(provider);

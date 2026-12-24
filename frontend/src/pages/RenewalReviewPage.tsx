@@ -2,20 +2,41 @@
 import { PlanLimitBanner } from '@/components/PlanLimitBanner';
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { useConfirmRenewal, usePortfolioList, useUpdateVerdict } from '@/hooks/usePortfolio';
+import {
+  useConfirmDrops,
+  useConfirmRenewal,
+  useDecide,
+  usePortfolioList,
+} from '@/hooks/usePortfolio';
+import { MAX_GROUP, type Decision } from '@/api/portfolio';
 import { useLegalContent } from '@/hooks/useLegalContent';
 import { RenewalSavingsCard } from '@/components/RenewalSavingsCard';
 import { PageHeader } from '@/components/PageHeader';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader } from '@/components/ui/card';
+import { Select } from '@/components/ui/select';
 import { Skeleton } from '@/components/ui/skeleton';
 import { verdictLabel, verdictVariant } from '@/lib/verdict';
 import { BreakEven } from '@/components/BreakEven';
 import type { PortfolioEntry } from '@/types/domain';
 import { convertedNote, money } from '@/lib/money';
-import { toast } from 'sonner';
-import { useRecordOutcome } from '@/hooks/useOutcomes';
+
+const HORIZONS = [30, 60, 90, 365];
+/** Rows drawn at a time: a year of a large portfolio is thousands of forms. */
+const PAGE = 100;
+const DECISIONS: Decision[] = ['keep', 'reprice', 'drop'];
+
+/** Stable, so React calls it on mount only and typing elsewhere keeps the focus. */
+function focusOnMount(node: HTMLElement | null): void {
+  node?.focus();
+}
+
+function toggled(set: ReadonlySet<string>, domain: string): Set<string> {
+  const next = new Set(set);
+  if (!next.delete(domain)) next.add(domain);
+  return next;
+}
 
 function daysUntil(renewalDate: string): number | undefined {
   const value = Date.parse(`${renewalDate.slice(0, 10)}T00:00:00.000Z`);
@@ -32,78 +53,80 @@ function priority(entry: PortfolioEntry, days: number): number {
 /**
  * The renewal decision surface (ADR-0120): one question per domain —
  * keep, reprice or drop — ordered by the renewal clock, with the realised
- * saving beside it. A verdict that overrules the engine needs a reason.
+ * saving beside it. Decisions can cover a selection; one reason covers the
+ * group when any of them overrules the engine.
  */
 export function RenewalReviewPage() {
   const { data: portfolio = [], isLoading } = usePortfolioList();
-  const updateVerdict = useUpdateVerdict();
+  const decide = useDecide();
+  const confirmDrops = useConfirmDrops();
   const status = useLegalContent().data?.status;
   const hosted = status === 'cloud_free' || status === 'cloud_paid';
   const confirmRenewal = useConfirmRenewal();
+  const [horizon, setHorizon] = useState(60);
+  const [visible, setVisible] = useState(PAGE);
+  const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
   const [reasonPrompt, setReasonPrompt] = useState<{
-    domain: string;
-    verdict: 'keep' | 'drop' | 'reprice';
-    toolVerdict: string;
+    domains: string[];
+    decision: Decision;
+    overruled: PortfolioEntry[];
   } | null>(null);
   const [reason, setReason] = useState('');
-  // A drop saves money only once the registrar stops renewing: ask, then record it.
-  const [dropToConfirm, setDropToConfirm] = useState<string | null>(null);
-  const recordOutcome = useRecordOutcome();
-  const recordDrop = (domain: string): void =>
-    recordOutcome.mutate(
-      { domain, type: 'dropped', occurredAt: new Date().toISOString() },
-      {
-        onSuccess: () => {
-          setDropToConfirm(null);
-          toast.success('Drop recorded: the avoided renewal now counts as saved');
-        },
-        onError: (err: Error) => toast.error(err.message),
-      },
-    );
-  const afterVerdict = (domain: string, verdict: string): void => {
-    if (verdict === 'drop') setDropToConfirm(domain);
-  };
+  // A drop saves money only once the registrar stops renewing. Every decided
+  // drop is assumed done unless the person unticks it.
+  const [stillRenewing, setStillRenewing] = useState<ReadonlySet<string>>(new Set());
 
-  const soon = portfolio
+  const open = portfolio
     .filter((entry) => !entry.closedAt)
     .map((entry) => ({ entry, days: daysUntil(entry.renewalDate) }))
-    .filter((item): item is { entry: PortfolioEntry; days: number } => item.days !== undefined)
-    .filter((item) => item.days >= 0 && item.days <= 60)
-    .sort((a, b) => {
-      return priority(b.entry, b.days) - priority(a.entry, a.days); // Descending order of priority
-    });
-
-  const overdue = portfolio.filter(
-    (entry) => !entry.closedAt && (daysUntil(entry.renewalDate) ?? 0) < 0,
-  );
-
-  const requestVerdict = (domain: string, verdict: 'keep' | 'drop' | 'reprice'): void => {
-    const toolVerdict = portfolio.find((entry) => entry.domain === domain)?.verdict ?? 'unknown';
-    if (toolVerdict !== verdict && toolVerdict !== 'unknown' && toolVerdict !== 'undecided') {
-      setReasonPrompt({ domain, verdict, toolVerdict });
-      setReason('');
-      return;
-    }
-    updateVerdict.mutate(
-      { domain, input: { verdict } },
-      { onSuccess: () => afterVerdict(domain, verdict) },
+    .filter((item): item is { entry: PortfolioEntry; days: number } => item.days !== undefined);
+  const overdue = open.filter((item) => item.days < 0).map((item) => item.entry);
+  const upcoming = open.filter((item) => item.days >= 0);
+  // What is left to decide comes first, then the cost at stake per day left.
+  const soon = upcoming
+    .filter((item) => item.days <= horizon)
+    .sort(
+      (a, b) =>
+        Number(Boolean(a.entry.decision)) - Number(Boolean(b.entry.decision)) ||
+        priority(b.entry, b.days) - priority(a.entry, a.days),
     );
-  };
+  const left = soon.filter(({ entry }) => !entry.decision).length;
+  const shown = soon.slice(0, visible);
+  const selectable = shown
+    .filter(({ entry }) => !entry.decision)
+    .map(({ entry }) => entry.domain)
+    .slice(0, MAX_GROUP);
+  const chosen = selectable.filter((domain) => selected.has(domain));
+  const drops = upcoming
+    .filter(({ entry }) => entry.decision === 'drop')
+    .map(({ entry }) => entry.domain)
+    .slice(0, MAX_GROUP);
+  const dropsDone = drops.filter((domain) => !stillRenewing.has(domain));
 
-  const confirmReason = (): void => {
-    if (reasonPrompt === null || reason.trim() === '') return;
-    updateVerdict.mutate(
-      {
-        domain: reasonPrompt.domain,
-        input: { verdict: reasonPrompt.verdict, notes: reason.trim() },
-      },
+  const save = (domains: string[], decision: Decision, why?: string): void =>
+    decide.mutate(
+      { domains, decision, ...(why === undefined ? {} : { reason: why }) },
       {
         onSuccess: () => {
-          afterVerdict(reasonPrompt.domain, reasonPrompt.verdict);
           setReasonPrompt(null);
+          setSelected((prev) => new Set([...prev].filter((domain) => !domains.includes(domain))));
         },
       },
     );
+
+  const requestDecision = (domains: string[], decision: Decision): void => {
+    const group = new Set(domains);
+    const overruled = portfolio.filter(
+      (entry) =>
+        group.has(entry.domain) && entry.verdict !== decision && entry.verdict !== 'undecided',
+    );
+    if (overruled.length === 0) {
+      setReasonPrompt(null);
+      save(domains, decision);
+      return;
+    }
+    setReasonPrompt({ domains, decision, overruled });
+    setReason('');
   };
 
   return (
@@ -131,30 +154,41 @@ export function RenewalReviewPage() {
         </Card>
       </div>
 
-      {dropToConfirm !== null && (
+      {drops.length > 0 && (
         <Card data-testid="drop-confirmation">
           <CardHeader>
             <h3 className="text-sm font-semibold text-text-primary">
-              Turn off auto-renew for {dropToConfirm}
+              Turn off auto-renew for {drops.length === 1 ? drops[0] : `${drops.length} domains`}
             </h3>
           </CardHeader>
           <CardContent className="space-y-3">
             <p className="text-sm text-text-muted">
-              The decision saves money only if the registrar stops renewing. Switch off auto-renew
-              in your registrar account, then confirm here so the saving is recorded.
+              A drop saves money only if the registrar stops renewing. Switch off auto-renew in your
+              registrar account, untick what you have not done yet, then confirm: the saving is
+              recorded and the domains move to the archive.
             </p>
-            <div className="flex flex-wrap gap-2">
-              <Button
-                size="sm"
-                onClick={() => recordDrop(dropToConfirm)}
-                disabled={recordOutcome.isPending}
-              >
-                Auto-renew is off
-              </Button>
-              <Button size="sm" variant="outline" onClick={() => setDropToConfirm(null)}>
-                Not yet
-              </Button>
-            </div>
+            <ul className="max-h-48 space-y-1 overflow-y-auto">
+              {drops.map((domain) => (
+                <li key={domain}>
+                  <label className="flex items-center gap-2 text-sm text-text-primary">
+                    <input
+                      type="checkbox"
+                      checked={!stillRenewing.has(domain)}
+                      onChange={() => setStillRenewing((prev) => toggled(prev, domain))}
+                    />
+                    <span className="break-all font-mono">{domain}</span>
+                  </label>
+                </li>
+              ))}
+            </ul>
+            <Button
+              size="sm"
+              onClick={() => confirmDrops.mutate(dropsDone)}
+              disabled={confirmDrops.isPending || dropsDone.length === 0}
+            >
+              Auto-renew is off for{' '}
+              {dropsDone.length === 1 ? 'this one' : `these ${dropsDone.length}`}
+            </Button>
           </CardContent>
         </Card>
       )}
@@ -163,11 +197,19 @@ export function RenewalReviewPage() {
         <Card data-testid="disagreement-reason">
           <CardHeader>
             <h3 className="text-sm font-semibold text-text-primary">
-              Why overrule {reasonPrompt.toolVerdict} for {reasonPrompt.domain}?
+              {reasonPrompt.overruled.length === 1
+                ? `Why overrule ${reasonPrompt.overruled[0]!.verdict} for ${reasonPrompt.overruled[0]!.domain}?`
+                : `Why overrule the verdict of ${reasonPrompt.overruled.length} domains?`}
             </h3>
           </CardHeader>
           <CardContent className="space-y-3">
+            {reasonPrompt.domains.length > 1 && (
+              <p className="text-xs text-text-muted">
+                The reason is saved with all {reasonPrompt.domains.length} selected domains.
+              </p>
+            )}
             <textarea
+              ref={focusOnMount}
               aria-label="Reason for disagreeing with the verdict"
               rows={3}
               value={reason}
@@ -180,7 +222,11 @@ export function RenewalReviewPage() {
               </p>
             )}
             <div className="flex gap-2">
-              <Button size="sm" onClick={confirmReason} disabled={reason.trim() === ''}>
+              <Button
+                size="sm"
+                onClick={() => save(reasonPrompt.domains, reasonPrompt.decision, reason.trim())}
+                disabled={reason.trim() === '' || decide.isPending}
+              >
                 Save decision
               </Button>
               <Button size="sm" variant="outline" onClick={() => setReasonPrompt(null)}>
@@ -248,12 +294,73 @@ export function RenewalReviewPage() {
         </Card>
       )}
 
+      <div className="flex flex-wrap items-center gap-3">
+        <label className="flex items-center gap-2 text-sm text-text-secondary">
+          Renewing in the next
+          <Select
+            className="w-auto"
+            value={horizon}
+            onChange={(event) => {
+              setHorizon(Number(event.target.value));
+              setVisible(PAGE);
+            }}
+          >
+            {HORIZONS.map((days) => (
+              <option key={days} value={days}>
+                {days} days
+              </option>
+            ))}
+          </Select>
+        </label>
+        {soon.length > 0 && (
+          <p className="text-sm font-medium text-text-primary" data-testid="left-to-decide">
+            {left === 0 ? 'All decided' : `${left} left to decide`}
+          </p>
+        )}
+      </div>
+
+      {selectable.length > 0 && (
+        <div
+          role="group"
+          aria-label="Decide for the selected domains"
+          className="flex flex-wrap items-center gap-2 text-sm"
+        >
+          <label className="flex items-center gap-2 text-text-secondary">
+            <input
+              type="checkbox"
+              checked={chosen.length === selectable.length}
+              onChange={() =>
+                setSelected(chosen.length === selectable.length ? new Set() : new Set(selectable))
+              }
+            />
+            Select {selectable.length} to decide
+          </label>
+          {chosen.length > 0 && (
+            <>
+              <span className="text-text-primary">{chosen.length} selected:</span>
+              {DECISIONS.map((decision) => (
+                <Button
+                  key={decision}
+                  size="sm"
+                  variant="outline"
+                  disabled={decide.isPending}
+                  aria-label={`${decision} the selected domains`}
+                  onClick={() => requestDecision(chosen, decision)}
+                >
+                  {decision}
+                </Button>
+              ))}
+            </>
+          )}
+        </div>
+      )}
+
       {isLoading ? (
         <Skeleton className="h-48 w-full rounded-lg" />
       ) : soon.length === 0 ? (
         <Card>
           <CardContent className="py-12 text-center text-sm text-text-muted">
-            No domain renews in the next 60 days.{' '}
+            No domain renews in the next {horizon} days.{' '}
             <Link to="/portfolio" className="underline">
               Import your registrar dates
             </Link>{' '}
@@ -278,13 +385,23 @@ export function RenewalReviewPage() {
                 </tr>
               </thead>
               <tbody className="block sm:table-row-group">
-                {soon.map(({ entry, days }) => (
+                {shown.map(({ entry, days }) => (
                   <tr
                     key={entry.domain}
                     className="flex flex-wrap items-center gap-x-3 border-t border-border py-2 sm:table-row sm:py-0"
                   >
                     <td className="w-full break-all py-1 font-mono text-text-primary sm:w-auto sm:py-2">
-                      {entry.domain}
+                      <label className="flex items-center gap-2">
+                        {!entry.decision && (
+                          <input
+                            type="checkbox"
+                            aria-label={`Select ${entry.domain}`}
+                            checked={selected.has(entry.domain)}
+                            onChange={() => setSelected((prev) => toggled(prev, entry.domain))}
+                          />
+                        )}
+                        {entry.domain}
+                      </label>
                     </td>
                     <td className="py-2 text-text-secondary">{days} day(s)</td>
                     <td className="py-2 text-text-secondary">
@@ -302,39 +419,65 @@ export function RenewalReviewPage() {
                       <Badge variant={verdictVariant(entry.verdict)}>
                         {verdictLabel(entry.verdict)}
                       </Badge>
+                      {entry.currentScore != null && (
+                        <span className="ml-2 text-xs text-text-muted">
+                          score {entry.currentScore.toFixed(0)}
+                        </span>
+                      )}
                       {entry.verdictReason && (
                         <span className="mt-1 block max-w-xs text-xs text-text-muted">
                           {entry.verdictReason}
                         </span>
                       )}
-                      {entry.verdict === 'undecided' && !entry.decision && (
-                        <BreakEven entry={entry} />
-                      )}
-                      {entry.decision && (
-                        <span className="mt-1 block text-xs text-text-secondary">
-                          You decided: {entry.decision}
-                        </span>
-                      )}
+                      {!entry.decision && <BreakEven entry={entry} />}
                     </td>
                     <td className="w-full py-2 sm:w-auto">
-                      <div className="flex gap-1">
-                        {(['keep', 'reprice', 'drop'] as const).map((verdict) => (
+                      {entry.decision ? (
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="text-text-primary">Decided: {entry.decision}</span>
                           <Button
-                            key={verdict}
                             size="sm"
                             variant="outline"
-                            aria-label={`${verdict} ${entry.domain}`}
-                            onClick={() => requestVerdict(entry.domain, verdict)}
+                            disabled={decide.isPending}
+                            aria-label={`Undo the decision on ${entry.domain}`}
+                            onClick={() =>
+                              decide.mutate({ domains: [entry.domain], decision: null })
+                            }
                           >
-                            {verdict}
+                            Undo
                           </Button>
-                        ))}
-                      </div>
+                        </div>
+                      ) : (
+                        <div className="flex gap-1">
+                          {DECISIONS.map((decision) => (
+                            <Button
+                              key={decision}
+                              size="sm"
+                              variant="outline"
+                              disabled={decide.isPending}
+                              aria-label={`${decision} ${entry.domain}`}
+                              onClick={() => requestDecision([entry.domain], decision)}
+                            >
+                              {decision}
+                            </Button>
+                          ))}
+                        </div>
+                      )}
                     </td>
                   </tr>
                 ))}
               </tbody>
             </table>
+            {soon.length > shown.length && (
+              <Button
+                size="sm"
+                variant="outline"
+                className="mt-3"
+                onClick={() => setVisible((count) => count + PAGE)}
+              >
+                Show {Math.min(PAGE, soon.length - shown.length)} more of {soon.length}
+              </Button>
+            )}
           </CardContent>
         </Card>
       )}

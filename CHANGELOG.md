@@ -37,6 +37,12 @@ All notable changes to this project will be documented in this file. See [standa
 - **break-even on your price:** the renewal review shows the renewal as a share
   of the asking price you enter (€12 on €1,500 is 0.8% a year). DOMINUS never
   suggests that price.
+- **a review for hundreds of domains:** the renewal review looks 30, 60, 90 or
+  365 days ahead, counts what is left to decide, and takes one decision with one
+  reason for a selection of up to 500 domains. A decision can be undone. Decided
+  drops wait in one list until you confirm that auto-renew is off, also after a
+  page reload. API: `POST /portfolio/decisions` and
+  `POST /portfolio/decisions/confirm-drops`.
 - **dates on PostgreSQL:** the driver returned date objects where the code
   expects text, so on a PostgreSQL deployment the renewal digest and the
   calendar feed failed for any workspace with a domain. The adapter now returns

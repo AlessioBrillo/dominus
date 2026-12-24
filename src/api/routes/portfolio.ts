@@ -7,7 +7,7 @@ import type { OutcomeRepository } from '../../db/repositories/outcome-repository
 import type { RenewalSavingsService } from '../../services/renewal-savings-service.js';
 import type { EventRepository } from '../../db/repositories/event-repository.js';
 import { getLogger } from '../../logger.js';
-import { Verdict } from '../../types/portfolio.js';
+import { Verdict, type PortfolioEntry } from '../../types/portfolio.js';
 import { isOutcomeType } from '../../types/outcome.js';
 import { ConfigError, DomainNotFoundError } from '../../types/errors.js';
 import { getRouteParam } from '../route-utils.js';
@@ -30,6 +30,9 @@ const portfolioInputSchema = z.object({
   registrar: z.string().min(1).max(255),
   notes: z.string().optional(),
 });
+
+/** Domains one group decision can cover. */
+const MAX_DECISIONS = 500;
 
 /** The largest self-service plan (ADR-0124), in one file. */
 export const MAX_IMPORT_ROWS = 2500;
@@ -249,6 +252,128 @@ export function createPortfolioRouter(
     }
   });
 
+  /**
+   * Save one decision for a group, all or nothing. A decision that disagrees
+   * with the engine must say why: the reason is the calibration signal for the
+   * design-partner cohort (ADR-0120). Returns the refusal, if any.
+   */
+  async function recordDecisions(
+    tenantId: string,
+    domains: readonly string[],
+    decision: Verdict | null,
+    reason?: string,
+  ): Promise<{ code: string; message: string; domains: string[] } | undefined> {
+    const entries = await manager.findMany(domains);
+    const known = new Set(entries.map((entry) => entry.domain));
+    const unknown = domains.find((domain) => !known.has(domain));
+    if (unknown !== undefined) throw new DomainNotFoundError(unknown);
+    if (decision === null) {
+      await manager.decide(domains, null);
+      return undefined;
+    }
+    // "Your call" is no opinion: there is nothing to disagree with.
+    const disagrees = (entry: PortfolioEntry): boolean =>
+      entry.verdict !== Verdict.Undecided && entry.verdict !== decision;
+    const overruled = entries.filter(disagrees).map((entry) => entry.domain);
+    if (overruled.length > 0 && (reason ?? '').trim() === '') {
+      return {
+        code: 'DISAGREEMENT_REASON_REQUIRED',
+        message: 'Explain why you overruled the DOMINUS verdict before saving the decision.',
+        domains: overruled,
+      };
+    }
+
+    await manager.decide(domains, decision, reason);
+    if (eventRepo === undefined) return undefined;
+    try {
+      for (const entry of entries) {
+        await eventRepo.record({
+          tenantId,
+          type: 'decision_recorded',
+          props: {
+            domain: entry.domain,
+            verdict: decision,
+            toolVerdict: entry.verdict,
+            disagreement: disagrees(entry),
+          },
+        });
+      }
+    } catch (err: unknown) {
+      getLogger().warn({ err }, 'Decision event could not be recorded');
+    }
+    if (decision !== Verdict.Reprice) {
+      // The first real keep/drop decision is the activation outcome the
+      // design-partner cohort is measured on (ADR-0117).
+      try {
+        await eventRepo.recordOnce({
+          tenantId,
+          type: 'first_keep_drop',
+          props: { domain: domains[0], verdict: decision },
+        });
+      } catch (err: unknown) {
+        getLogger().warn({ err }, 'Funnel event first_keep_drop could not be recorded');
+      }
+    }
+    return undefined;
+  }
+
+  const domainGroup = z
+    .array(z.string().min(1).max(255))
+    .min(1)
+    .max(MAX_DECISIONS)
+    .transform((domains) => [...new Set(domains)]);
+
+  /** The renewal review of a large portfolio: one decision, one reason, many domains. */
+  router.post(
+    '/decisions',
+    async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+      try {
+        const parsed = z
+          .object({
+            domains: domainGroup,
+            decision: z.enum(['keep', 'drop', 'reprice']).nullable(),
+            reason: z.string().max(2000).optional(),
+          })
+          .safeParse(req.body);
+        if (!parsed.success) {
+          res.status(400).json({ error: parseZodError(parsed.error) });
+          return;
+        }
+        const { domains, decision, reason } = parsed.data;
+        const refusal = await recordDecisions(
+          req.tenantId ?? 'default',
+          domains,
+          decision as Verdict | null,
+          reason,
+        );
+        if (refusal !== undefined) {
+          res.status(400).json({ error: refusal });
+          return;
+        }
+        res.json({ decided: domains.length });
+      } catch (err: unknown) {
+        next(err);
+      }
+    },
+  );
+
+  /** "Auto-renew is off for these": the decided drops become realised savings. */
+  router.post(
+    '/decisions/confirm-drops',
+    async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+      try {
+        const parsed = z.object({ domains: domainGroup }).safeParse(req.body);
+        if (!parsed.success) {
+          res.status(400).json({ error: parseZodError(parsed.error) });
+          return;
+        }
+        res.json({ dropped: await manager.confirmDrops(parsed.data.domains, outcomeRepo) });
+      } catch (err: unknown) {
+        next(err);
+      }
+    },
+  );
+
   const verdictUpdateSchema = z.object({
     verdict: z.enum(['keep', 'drop', 'reprice']),
     notes: z.string().optional(),
@@ -269,53 +394,15 @@ export function createPortfolioRouter(
           return;
         }
 
-        // A decision that disagrees with the engine must say why. The reason
-        // is the calibration signal for the design-partner cohort (ADR-0120).
-        const current = await manager.find(domain);
-        if (current === null) throw new DomainNotFoundError(domain);
-        const toolVerdict = current.verdict;
-        // "Your call" is no opinion: there is nothing to disagree with.
-        const disagreement =
-          toolVerdict !== Verdict.Undecided && toolVerdict !== (parsed.data.verdict as Verdict);
-        if (disagreement && (parsed.data.notes ?? '').trim() === '') {
-          res.status(400).json({
-            error: {
-              code: 'DISAGREEMENT_REASON_REQUIRED',
-              message: 'Explain why you overruled the DOMINUS verdict before saving the decision.',
-            },
-          });
+        const refusal = await recordDecisions(
+          req.tenantId ?? 'default',
+          [domain],
+          parsed.data.verdict as Verdict,
+          parsed.data.notes,
+        );
+        if (refusal !== undefined) {
+          res.status(400).json({ error: refusal });
           return;
-        }
-
-        await manager.decide(domain, parsed.data.verdict as Verdict, parsed.data.notes);
-        if (eventRepo !== undefined) {
-          try {
-            await eventRepo.record({
-              tenantId: req.tenantId ?? 'default',
-              type: 'decision_recorded',
-              props: {
-                domain,
-                verdict: parsed.data.verdict,
-                toolVerdict,
-                disagreement,
-              },
-            });
-          } catch (err: unknown) {
-            getLogger().warn({ err }, 'Decision event could not be recorded');
-          }
-        }
-        if (eventRepo !== undefined && parsed.data.verdict !== 'reprice') {
-          // The first real keep/drop decision is the activation outcome the
-          // design-partner cohort is measured on (ADR-0117).
-          try {
-            await eventRepo.recordOnce({
-              tenantId: req.tenantId ?? 'default',
-              type: 'first_keep_drop',
-              props: { domain, verdict: parsed.data.verdict },
-            });
-          } catch (err: unknown) {
-            getLogger().warn({ err }, 'Funnel event first_keep_drop could not be recorded');
-          }
         }
         res.json({ ok: true });
       } catch (err: unknown) {
