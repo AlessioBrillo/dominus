@@ -1,7 +1,7 @@
-# Community soft launch - v1.5.3
+# Community soft launch - v1.8.0
 
-The community edition is the first public release, and it is a **soft
-launch**: publish the artifact, make it installable, open a place to
+v1.8.0 is tagged for the community first ([ADR-0127](../adr/0127-community-tag-before-design-partners.md)),
+and it is a **soft launch**: publish the artifact, make it installable, open a place to
 report problems, and tell a small audience. The paid Cloud is not part of
 this step. It stays behind the fiscal position, the third-party audit and
 a real staging deployment, none of which the community release needs.
@@ -87,7 +87,7 @@ does not publish.
 
 ```bash
 # 1. The version is consistent everywhere.
-npm version 1.5.3 --no-git-tag-version
+npm version 1.8.0 --no-git-tag-version
 # package.json, README badge, CHANGELOG, Terraform example, docker smoke
 npm run check:release-consistency
 
@@ -101,22 +101,22 @@ node scripts/release-cut.mjs --dry-run
 
 # 4. Commit, push, open the PR, merge to master.
 git add -A
-git commit -m "release: v1.5.3 — community soft launch, verified"
-git push -u origin release/1.5.3
-gh pr create --base master --title "Release v1.5.3 — Community soft launch, verified" --body-file -
+git commit -m "release: v1.8.0 — community soft launch, verified"
+git push -u origin release/1.8.0
+gh pr create --base master --title "Release v1.8.0 — Community soft launch, verified" --body-file -
 
 # 5. After the merge, cut the release from master.
 git switch master && git pull
 node scripts/release-cut.mjs --publish
 
 # 6. Confirm the artifacts a stranger will download.
-gh release view v1.5.3 --json assets \
+gh release view v1.8.0 --json assets \
   --jq '.assets[] | "\(.name) \(.size) bytes"'
 # Verify end to end like a stranger (section 4): tarball + public installer.
 
 # 7. Evidence.
 npm run launch:check -- --community --evidence .acceptance/launch
-gh release upload v1.5.3 .acceptance/launch/launch-evidence-*.json .acceptance/launch/launch-evidence-*.md
+gh release upload v1.8.0 .acceptance/launch/launch-evidence-*.json .acceptance/launch/launch-evidence-*.md
 ```
 
 If the release engine fails **after** publishing, the artifact is not
@@ -124,8 +124,8 @@ un-published: fix forward with a patch release. If it fails before
 publishing, the tag can be deleted and re-cut:
 
 ```bash
-git tag -d v1.5.3
-git push origin :refs/tags/v1.5.3
+git tag -d v1.8.0
+git push origin :refs/tags/v1.8.0
 ```
 
 Deleting a tag that already has a GitHub Release is a last resort; the
@@ -165,7 +165,7 @@ dominus score vintagecoffee.com
 And the installer gate against the live release (same check the release engine runs after publish):
 
 ```bash
-node scripts/test-installers.mjs --public --url https://github.com/AlessioBrillo/dominus/releases/tag/v1.5.3
+node scripts/test-installers.mjs --public --url https://github.com/AlessioBrillo/dominus/releases/tag/v1.8.0
 ```
 
 And the self-hosted path, because that is the edition the soft launch is
@@ -193,44 +193,47 @@ copy.
 
 ### 5.1 GitHub Discussion (day 0)
 
-Title: **DOMINUS v1.5.3 — open-source domain valuation, now installable in one command**
+Title: **DOMINUS v1.8.0 — which of your domains are worth renewing?**
 
 ```markdown
-DOMINUS is an open-source decision-support tool for domain investors:
-it scores a domain, checks the trademark, and tells you whether the
-price leaves a margin. It also tracks a portfolio's renewal clock and
-gives keep/drop/reprice verdicts.
+Registry prices are going up again. Wholesale .com went from $10.26 to $10.97
+on 1 November 2026, and .net goes from $10.91 to $12.00 on 1 March 2027. A name
+that does not sell costs that every year.
 
-v1.5.1 is the first release I am comfortable calling installable:
+DOMINUS is an open-source tool for one job: deciding which domains to keep,
+reprice or drop before the next invoice.
 
-- one-command install on Linux/macOS and Windows, with a verified
-  checksum and no telemetry;
-- a decision profile that answers in ~2 s and writes nothing to disk:
-  `dominus score vintagecoffee.com`;
-- a full self-hosted edition with the 5-stage pipeline, the portfolio
-  tracker and the REST API (AGPL-3.0-only);
-- a mandatory trademark gate before any buy recommendation — if the
-  trademark sources cannot answer, the verdict is "unverified" and the
-  tool does not recommend the domain.
+- Import the export of your registrar, and import it again whenever you like:
+  dates and prices are updated, your decisions stay.
+- Each domain gets a verdict with its reason. When there are no comparable
+  sales and no demand data the verdict is "your call": enter the price you would
+  ask and see what share of it the renewal costs.
+- Decide for one domain or for hundreds together, with one reason.
+- One alert at 30 days and one at 7 days, not one every day.
+- A saving counts only after you confirm that auto-renew is off.
 
-What it is not: financial advice, a guarantee of a sale, or a service
-with an SLA. The community edition is self-hosted; you own the data and
-the backups.
+It is self-hosted, AGPL-3.0-only, with no telemetry and no paid API.
+
+What it is not: an appraisal, financial advice or a service with an SLA. Without
+a source of comparable sales most verdicts will be "your call".
 
 Install:
 curl -fsSL https://github.com/AlessioBrillo/dominus/releases/latest/download/install.sh | sh
 dominus score vintagecoffee.com
 
 The release, the checksums and the source are here:
-https://github.com/AlessioBrillo/dominus/releases/tag/v1.5.3
+https://github.com/AlessioBrillo/dominus/releases/tag/v1.8.0
 
-I am looking for two kinds of feedback: a domain where the verdict
-looks wrong (with the domain and the output), and an installation that
-failed (with the OS and the command). Both go in Issues; everything
-else is welcome here.
+I am looking for two kinds of feedback: a verdict you disagree with (with the
+domain and your reason), and an installation that failed (with the OS and the
+command). Both go in Issues; everything else is welcome here.
 
 Managed hosting is not part of this release.
 ```
+
+Before posting, check that the two registry prices are still current:
+[.com](https://domainnamewire.com/2026/04/23/breaking-verisign-raising-wholesale-com-prices/),
+[.net](https://domainnamewire.com/2026/08/27/verisign-announces-net-price-increase/).
 
 ### 5.2 The 48-hour check
 
@@ -253,7 +256,7 @@ One post, one community, chosen by fit:
 | Community             | Angle                                                     | Do not               |
 | --------------------- | --------------------------------------------------------- | -------------------- |
 | r/selfhosted          | self-hosted, no telemetry, SQLite, docker compose         | post a landing page  |
-| r/Domains             | the trademark gate and the buy ceiling                    | astroturf            |
+| r/Domains             | the price increase and a renewal review of a whole list   | astroturf            |
 | Hacker News (Show HN) | the engineering: the gate, the conservatism, the €0 stack | ask for upvotes      |
 | Indie Hackers         | the build-in-public story                                 | promise a Cloud date |
 

@@ -97,35 +97,13 @@ const configSchema = z
      *   3. Adding the factory case in src/providers/keyword/index.ts
      */
     KEYWORD_PROVIDER: z
-      .enum(['manual', 'google-ads', 'google-suggest', 'namebio-retailstats', 'composite'])
+      .enum(['manual', 'google-suggest', 'namebio-retailstats', 'composite'], {
+        error: ({ input }) =>
+          input === 'google-ads'
+            ? 'google-ads was removed in v1.8.0 (ADR-0127): export your keywords from Keyword Planner, point KEYWORD_DATA_PATH at the file and remove KEYWORD_PROVIDER'
+            : undefined,
+      })
       .default('composite'),
-    /**
-     * Google Ads OAuth2 client ID for the Keyword Planner API.
-     * Required when KEYWORD_PROVIDER=google-ads.
-     * Create credentials at https://console.cloud.google.com/apis/credentials
-     */
-    GOOGLE_ADS_CLIENT_ID: z.string().optional(),
-    /**
-     * Google Ads OAuth2 client secret.
-     */
-    GOOGLE_ADS_CLIENT_SECRET: z.string().optional(),
-    /**
-     * Google Ads OAuth2 refresh token.
-     * Generated via the OAuth2 offline access flow.
-     */
-    GOOGLE_ADS_REFRESH_TOKEN: z.string().optional(),
-    /**
-     * Google Ads developer token.
-     * Apply at https://developers.google.com/google-ads/api/docs/first-call/dev-token
-     * Approval can take 1-4 weeks.
-     */
-    GOOGLE_ADS_DEVELOPER_TOKEN: z.string().optional(),
-    /**
-     * Google Ads customer ID (without hyphens).
-     * Found in the Google Ads dashboard under Settings > Account > Account ID.
-     * Format: 1234567890 (10 digits).
-     */
-    GOOGLE_ADS_CUSTOMER_ID: z.string().optional(),
     /**
      * Path to a CSV file of comparable domain sales.
      * Columns: domain,price,date,venue (optional currency column)

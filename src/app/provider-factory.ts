@@ -64,18 +64,9 @@ export function buildKeywordProvider(
   config: Config,
   providerCacheRepo: ProviderCacheRepository,
 ): { raw: KeywordProvider; cached: KeywordProvider } {
-  const raw = createKeywordProvider(
-    config.KEYWORD_PROVIDER,
-    {
-      dataFilePath: config.KEYWORD_DATA_PATH,
-      googleAdsClientId: config.GOOGLE_ADS_CLIENT_ID,
-      googleAdsClientSecret: config.GOOGLE_ADS_CLIENT_SECRET,
-      googleAdsRefreshToken: config.GOOGLE_ADS_REFRESH_TOKEN,
-      googleAdsDeveloperToken: config.GOOGLE_ADS_DEVELOPER_TOKEN,
-      googleAdsCustomerId: config.GOOGLE_ADS_CUSTOMER_ID,
-    },
-    providerCacheRepo,
-  );
+  const raw = createKeywordProvider(config.KEYWORD_PROVIDER, {
+    dataFilePath: config.KEYWORD_DATA_PATH,
+  });
 
   const cache = CachedProvider.createJson<KeywordMetrics>(
     (term, signal) => raw.getMetrics(term, signal),

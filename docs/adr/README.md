@@ -132,6 +132,7 @@ re-running the original arguments.
 | [0124](0124-portfolio-plan-for-large-holders.md)                               | Portfolio — a second self-service plan for large holders                                             | 2026-12-23 | Accepted                                                                     |
 | [0125](0125-remove-the-credential-vault.md)                                    | Remove the tenant credential vault                                                                   | 2026-12-23 | Accepted                                                                     |
 | [0126](0126-decisions-cycles-and-archive.md)                                   | The person decides, the engine advises, a closed domain is archived                                  | 2026-12-23 | Accepted                                                                     |
+| [0127](0127-community-tag-before-design-partners.md)                           | Tag the community release first, and ship only sources that work                                     | 2026-12-24 | Accepted                                                                     |
 
 ## Conventions
 

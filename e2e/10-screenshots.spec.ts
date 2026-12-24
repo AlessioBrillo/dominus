@@ -28,6 +28,7 @@ test.describe('README screenshots', () => {
     ['dashboard', '/', /dashboard/i],
     ['candidates', '/candidates', /candidates/i],
     ['portfolio', '/portfolio', /portfolio/i],
+    ['renewal-review', '/renewal-review', /renewal review/i],
   ] as const) {
     test(name, async ({ page }) => {
       await page.goto(path);

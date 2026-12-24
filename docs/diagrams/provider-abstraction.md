@@ -36,7 +36,6 @@ flowchart TB
     end
 
     subgraph Optional[Optional Paid Implementations]
-        GA[GoogleAdsProvider<br/>(needs Google Ads credentials)]
         NB[NameBioProvider<br/>(needs NameBio API access)]
         CF[CloudflareRegistrarProvider<br/>(only real registrar adapter)]
     end

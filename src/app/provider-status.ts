@@ -10,16 +10,7 @@ import { getLogger } from '../logger.js';
  * across releases so the JSON output is safe for dashboards.
  */
 export interface ProviderStatus {
-  name:
-    | 'USPTO'
-    | 'EUIPO'
-    | 'KeywordPlanner'
-    | 'NameBio'
-    | 'GoogleAds'
-    | 'WHOIS'
-    | 'DNS'
-    | 'RDAP'
-    | 'Registrar';
+  name: 'USPTO' | 'EUIPO' | 'KeywordPlanner' | 'NameBio' | 'WHOIS' | 'DNS' | 'RDAP' | 'Registrar';
   configured: boolean;
   note: string;
 }
@@ -65,27 +56,7 @@ export function reportProviderStatuses(config: Config): ProviderStatus[] {
       note:
         config.KEYWORD_DATA_PATH !== undefined && config.KEYWORD_DATA_PATH !== ''
           ? `Manual file at ${config.KEYWORD_DATA_PATH}.`
-          : config.GOOGLE_ADS_CLIENT_ID !== undefined && config.GOOGLE_ADS_CLIENT_ID !== ''
-            ? 'Google Ads API configured (KEYWORD_PROVIDER=google-ads).'
-            : 'KEYWORD_DATA_PATH and GOOGLE_ADS_CLIENT_ID are unset — commercial-signal search volume and CPC will be zero.',
-    },
-    {
-      name: 'GoogleAds',
-      configured:
-        config.GOOGLE_ADS_CLIENT_ID !== undefined &&
-        config.GOOGLE_ADS_CLIENT_ID !== '' &&
-        config.GOOGLE_ADS_CLIENT_SECRET !== undefined &&
-        config.GOOGLE_ADS_CLIENT_SECRET !== '' &&
-        config.GOOGLE_ADS_REFRESH_TOKEN !== undefined &&
-        config.GOOGLE_ADS_REFRESH_TOKEN !== '' &&
-        config.GOOGLE_ADS_DEVELOPER_TOKEN !== undefined &&
-        config.GOOGLE_ADS_DEVELOPER_TOKEN !== '' &&
-        config.GOOGLE_ADS_CUSTOMER_ID !== undefined &&
-        config.GOOGLE_ADS_CUSTOMER_ID !== '',
-      note:
-        config.GOOGLE_ADS_CLIENT_ID !== undefined && config.GOOGLE_ADS_CLIENT_ID !== ''
-          ? `OAuth2 client ${config.GOOGLE_ADS_CLIENT_ID.slice(0, 6)}… against Google Ads API.`
-          : 'GOOGLE_ADS_CLIENT_ID and related credentials are missing — the commercial signal will return zero volume (graceful degrade).',
+          : 'KEYWORD_DATA_PATH is unset — no search volume or CPC; the default provider still counts NameBio retail sales.',
     },
     {
       name: 'NameBio',

@@ -38,14 +38,14 @@ const PLAN_FEATURES: Partial<Record<BillingPlan, string[]>> = {
   pro: [
     '500 domains tracked (watchlist included)',
     '500 candidates scored per month',
-    'Daily renewal alerts and rescore, weekly digest',
+    'Renewal alerts at 30 and 7 days, daily rescore, weekly digest',
     '3 people, 5 machine keys, 10,000 API writes per month',
     'Email support',
   ],
   team: [
     '2,500 domains tracked (watchlist included)',
     '2,500 candidates scored per month',
-    'Daily renewal alerts and rescore, weekly digest',
+    'Renewal alerts at 30 and 7 days, daily rescore, weekly digest',
     '5 people, 10 machine keys, 50,000 API writes per month',
     'Email support',
   ],
@@ -441,7 +441,7 @@ export function BillingPage() {
                   // Cloud Free limits from src/types/team.ts (TEAM_PLAN_LIMITS.free).
                   '15 domains tracked (watchlist included)',
                   '50 candidates scored per month',
-                  'Daily renewal alerts, monthly digest and rescore',
+                  'Renewal alerts at 30 and 7 days, monthly digest and rescore',
                   '1 seat, 1 machine key',
                   'Managed hosting',
                 ]}
