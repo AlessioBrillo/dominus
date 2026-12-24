@@ -132,7 +132,8 @@ v1.8.0 is implemented in the tree but not tagged; it carries the billing typed
 against the real Stripe SDK, fail-closed isolation, an honest availability and
 trademark engine, and an infrastructure that can be applied. The mobile Phase A
 PWA work (ADR-0114 through ADR-0117) is in the same untagged tree. None of it is
-released. Its real-world gates are blocked by missing operator prerequisites:
+released. The community tag needs a green gate and the owner's confirmation; twenty
+design partners gate the paid plans (ADR-0127). Its real-world gates are blocked by missing operator prerequisites:
 a domain, SMTP, Hetzner/B2 accounts, a legal identity and the third-party audit.
 Code landing is not a staging apply, an audit or a fiscal position.
 See the [ADR series](docs/adr/README.md) for the full architecture documentation,
@@ -196,7 +197,8 @@ NameBio RetailStats endpoint (real retail-sales counts, attributed). Google
 Suggest is an explicit, estimated-only opt-in, never the default.
 `CompsProvider` reads an optional local file (`COMPS_DATA_PATH`); the bundled
 sample is synthetic demo data and is refused in Cloud mode without an opt-in.
-NameBio BYOK and Google Ads are optional implementations. Adding a provider
+NameBio BYOK is an optional implementation; the Google Ads provider was removed
+(ADR-0127). Adding a provider
 means one new implementation file — no core logic changes. Providers that cannot be verified
 against the real service are not shipped (see
 [ADR-0082](docs/adr/0082-removal-of-unimplemented-features.md)).

@@ -43,6 +43,14 @@ All notable changes to this project will be documented in this file. See [standa
   drops wait in one list until you confirm that auto-renew is off, also after a
   page reload. API: `POST /portfolio/decisions` and
   `POST /portfolio/decisions/confirm-drops`.
+- **Google Ads provider removed (ADR-0127):** it called an API version that
+  Google switched off, filtered on a field that does not exist and reported ad
+  impressions as search volume, so it only ever returned zero (#595).
+  `KEYWORD_PROVIDER=google-ads` now stops the start with a message that points to
+  `KEYWORD_DATA_PATH`; the `GOOGLE_ADS_*` variables are ignored.
+- **release rule (ADR-0127):** v1.8.0 is tagged for the community on a green
+  gate; the twenty design partners of ADR-0120 gate the paid plans. Upgrade notes
+  in `docs/releases/upgrade-1.8.0.md`.
 - **dates on PostgreSQL:** the driver returned date objects where the code
   expects text, so on a PostgreSQL deployment the renewal digest and the
   calendar feed failed for any workspace with a domain. The adapter now returns

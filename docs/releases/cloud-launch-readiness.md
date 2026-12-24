@@ -352,7 +352,7 @@ independent second source, and are optional.
 | Ingress                      | Closed by default; the operator writes the decision down at apply time (ADR-0094)                                                                                |
 | Plan granted on checkout     | Derived from the Stripe price id, never from the session metadata (ADR-0093)                                                                                     |
 | Release                      | The published artifact is installed and run before and after the publish (ADR-0091)                                                                              |
-| Version                      | v1.7.0 is the released tag; v1.8.0 + mobile Phase A are implemented in the tree but untagged; the Cloud launch waits on operator prerequisites, not on more code |
+| Version                      | v1.7.0 is the released tag; v1.8.0 + mobile Phase A are implemented in the tree but untagged; the community tag needs a green gate (ADR-0127); the Cloud launch waits on operator prerequisites and twenty design partners |
 
 ## Recommended sequence
 

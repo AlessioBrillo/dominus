@@ -97,8 +97,16 @@ const FAQ = [
     a: 'No. It answers keep, drop, reprice or buy, and shows the evidence behind the answer. A price appears only when at least three comparable sales back it; otherwise it says "not calculable".',
   },
   {
+    q: 'What if there is no evidence for my domain?',
+    a: 'The verdict is "your call", not a guess. You enter the price you would ask and see what share of it the renewal costs each year. DOMINUS never proposes that price.',
+  },
+  {
+    q: 'Do my decisions last, and can I import the same list again?',
+    a: 'Yes to both. A decision holds until the domain enters its next renewal cycle, and no rescore changes it. Importing a newer registrar list updates dates and prices and removes nothing. Dropped domains move to an archive that uses no allowance and keeps the saving you recorded.',
+  },
+  {
     q: 'What does the free hosted plan include?',
-    a: '15 domains tracked (watchlist entries count too), 50 candidates scored per month, 1,000 API writes per month, daily renewal alerts, a monthly digest and a monthly rescore. Every feature is included; the plans differ in capacity and cadence.',
+    a: '15 domains tracked (watchlist entries count too), 50 candidates scored per month, 1,000 API writes per month, renewal alerts at 30 and 7 days, a monthly digest and a monthly rescore. Every feature is included; the plans differ in capacity and cadence.',
   },
   {
     q: 'What do Pro and Portfolio add?',
@@ -146,7 +154,7 @@ const PLANS = [
     features: [
       '15 domains tracked, with the renewal clock (watchlist included)',
       '50 candidates scored per month',
-      'Daily renewal alerts, monthly digest and rescore',
+      'Renewal alerts at 30 and 7 days, monthly digest and rescore',
       '1 seat, 1 machine key, 1,000 API writes per month',
       'Upgrade when your real list outgrows it',
     ],
@@ -161,7 +169,7 @@ const PLANS = [
     features: [
       '500 domains tracked (watchlist included)',
       '500 candidates scored per month',
-      'Daily renewal alerts and rescore, weekly digest',
+      'Renewal alerts at 30 and 7 days, daily rescore, weekly digest',
       '3 people, 5 machine keys, 10,000 API writes per month',
       '€29/month, or €290/year (two months free)',
       'Email support answered within two business days',
@@ -178,7 +186,7 @@ const PLANS = [
     features: [
       '2,500 domains tracked (watchlist included)',
       '2,500 candidates scored per month',
-      'Same cadence as Pro: daily alerts and rescore, weekly digest',
+      'Same cadence as Pro: daily rescore, weekly digest',
       '5 people, 10 machine keys, 50,000 API writes per month',
       '€79/month, or €790/year (two months free)',
       'Email support answered within two business days',

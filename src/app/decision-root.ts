@@ -34,18 +34,9 @@ export function createDecisionDependencies(config: Config): DecisionDependencies
   // The raw providers, not the cached ones: a one-shot command has no
   // second call to cache for, and the cache is a database table. The
   // provider implementations are the same.
-  const keywordProvider = createKeywordProvider(
-    config.KEYWORD_PROVIDER,
-    {
-      dataFilePath: config.KEYWORD_DATA_PATH,
-      googleAdsClientId: config.GOOGLE_ADS_CLIENT_ID,
-      googleAdsClientSecret: config.GOOGLE_ADS_CLIENT_SECRET,
-      googleAdsRefreshToken: config.GOOGLE_ADS_REFRESH_TOKEN,
-      googleAdsDeveloperToken: config.GOOGLE_ADS_DEVELOPER_TOKEN,
-      googleAdsCustomerId: config.GOOGLE_ADS_CUSTOMER_ID,
-    },
-    undefined,
-  );
+  const keywordProvider = createKeywordProvider(config.KEYWORD_PROVIDER, {
+    dataFilePath: config.KEYWORD_DATA_PATH,
+  });
 
   const compsProvider = createCompsProvider(config.COMPS_PROVIDER, {
     csvFilePath: config.COMPS_DATA_PATH,

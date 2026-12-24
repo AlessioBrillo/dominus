@@ -97,16 +97,23 @@ this gate; those remain mandatory for the paid Cloud, on their own track.
   automation, store/Capacitor builds, Terraform enterprise profiles,
   programmatic SEO or auto-tuning until twenty design partners have made a real
   keep/drop decision.
-- **Evidence over tag** — v1.8.0 is tagged only when twenty real decisions, the
-  funnel targets, a clean provenance contract and a green gate are present. If
-  the evidence is late, the collection period extends; no feature is added to
-  force the gate.
+- **Community tag, then evidence (ADR-0127)** — v1.8.0 is tagged for the
+  community on a green gate with the operator's confirmation. The twenty real
+  decisions, the funnel targets and the fifteen interviews gate the paid plans.
 - **Price from interviews** — the €29 of ADR-0111 stays provisional until
   fifteen willingness-to-pay interviews record the actual answer.
 
 The minimal validation instance uses an operator-owned NameBio key for
 comparables with attribution. That key is scoped to validation: the community
 edition remains free, self-hosted and requiring no paid API, with BYOK optional.
+
+## In the tree for v1.8.0 — "The second month" (untagged)
+
+The fifth pre-launch audit looked at what a subscriber sees after the first
+hour (ADR-0126, ADR-0127): decisions no rescore overwrites, a renewal date that
+moves, repeatable imports, one alert per threshold, an archive, "your call" when
+there is no evidence, and a review that decides for hundreds of domains at once.
+The Google Ads keyword provider is removed because it never worked.
 
 ## In the tree for v1.8.0 — "Launch Integrity" (untagged)
 

@@ -78,18 +78,18 @@ conservative tuning:
 
 TLD bonuses are multipliers applied to the intrinsic signal. Defaults:
 
-| TLD | Bonus |
-| --- | --- |
-| `.com` | 1.0 |
-| `.ai` | 0.9 |
-| `.io` | 0.85 |
-| `.co` | 0.75 |
-| `.net` | 0.65 |
-| `.org` | 0.55 |
-| `.app`, `.dev`, `.tv` | 0.5 |
-| `.me`, `.us`, `.tech`, `.xyz` | 0.45 |
-| `.shop`, `.site`, `.online`, `.store` | 0.4 |
-| **any other TLD** | 0.45 (`UNKNOWN_TLD_MULTIPLIER`) |
+| TLD                                   | Bonus                           |
+| ------------------------------------- | ------------------------------- |
+| `.com`                                | 1.0                             |
+| `.ai`                                 | 0.9                             |
+| `.io`                                 | 0.85                            |
+| `.co`                                 | 0.75                            |
+| `.net`                                | 0.65                            |
+| `.org`                                | 0.55                            |
+| `.app`, `.dev`, `.tv`                 | 0.5                             |
+| `.me`, `.us`, `.tech`, `.xyz`         | 0.45                            |
+| `.shop`, `.site`, `.online`, `.store` | 0.4                             |
+| **any other TLD**                     | 0.45 (`UNKNOWN_TLD_MULTIPLIER`) |
 
 The full list lives in `src/scoring/weights.ts`; unknown TLDs are penalised
 relative to `.com` rather than dropped to zero.
@@ -149,15 +149,15 @@ const social = await computeSocialScore(input, this.socialProvider, this.weights
 
 Every provider is behind a TypeScript interface. To swap one:
 
-1. Create a new implementation file (e.g. `src/providers/keyword/google-ads-provider.ts`)
+1. Create a new implementation file (e.g. `src/providers/keyword/my-keyword-provider.ts`)
 2. Implement the interface:
 
 ```typescript
 import type { KeywordProvider, KeywordMetrics } from './keyword-provider.js';
 
-export class GoogleAdsProvider implements KeywordProvider {
+export class MyKeywordProvider implements KeywordProvider {
   async getMetrics(term: string): Promise<KeywordMetrics> {
-    // Call the Google Ads API here
+    // Call your keyword source here
     return { term, monthlySearchVolume: 5000, cpc: 3.5, competition: 0.6 };
   }
 }
@@ -169,7 +169,7 @@ export class GoogleAdsProvider implements KeywordProvider {
 // Before:
 const keywordProvider = new ManualKeywordProvider(config.KEYWORD_DATA_PATH);
 // After:
-const keywordProvider = new GoogleAdsProvider(/* your config */);
+const keywordProvider = new MyKeywordProvider(/* your config */);
 ```
 
 That's it. The scoring engine, pipeline, and all consumers continue working
