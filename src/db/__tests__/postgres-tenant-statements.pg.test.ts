@@ -166,8 +166,11 @@ describe.runIf(PG_URL)('the tenant statements on PostgreSQL', () => {
         renewalCost: 12,
         registrar: 'manual',
       });
-      await repo.setDecision('archive-pg.com', Verdict.Drop, 'unused');
+      await repo.setDecisions(['archive-pg.com'], Verdict.Drop, 'unused');
       expect((await repo.findByDomain('archive-pg.com'))?.decision).toBe(Verdict.Drop);
+      expect(await repo.setDecisions(['archive-pg.com', 'absent-pg.com'], null)).toBe(1);
+      expect((await repo.findByDomain('archive-pg.com'))?.decision).toBeUndefined();
+      await repo.setDecisions(['archive-pg.com'], Verdict.Drop);
 
       await outcomes.insert({
         domain: 'archive-pg.com',

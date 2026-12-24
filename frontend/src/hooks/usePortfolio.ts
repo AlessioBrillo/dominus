@@ -9,6 +9,8 @@ import {
   updatePortfolioEntry,
   importPortfolio,
   confirmRenewal,
+  decide,
+  confirmDrops,
   type PortfolioImportRow,
   type PortfolioListResponse,
   type RescoreResponse,
@@ -106,6 +108,33 @@ export function useUpdateVerdict() {
     onError: (_err, variables) => {
       toast.error(`Failed to update verdict for ${variables.domain}`);
     },
+  });
+}
+
+export function useDecide() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: decide,
+    onSuccess: (_data, { domains, decision }) => {
+      queryClient.invalidateQueries({ queryKey: queryKeys.portfolio.all });
+      const what = domains.length === 1 ? domains[0] : `${String(domains.length)} domains`;
+      toast.success(decision === null ? `${what}: to decide again` : `${what} → ${decision}`);
+    },
+    onError: (err: Error) => toast.error(err.message),
+  });
+}
+
+export function useConfirmDrops() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: confirmDrops,
+    onSuccess: ({ dropped }) => {
+      queryClient.invalidateQueries({ queryKey: queryKeys.portfolio.all });
+      queryClient.invalidateQueries({ queryKey: queryKeys.outcomes.all });
+      queryClient.invalidateQueries({ queryKey: queryKeys.analytics.all });
+      toast.success(`${String(dropped.length)} drop(s) recorded and archived`);
+    },
+    onError: (err: Error) => toast.error(err.message),
   });
 }
 

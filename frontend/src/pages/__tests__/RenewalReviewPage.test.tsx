@@ -5,15 +5,19 @@ import userEvent from '@testing-library/user-event';
 
 const confirmRenewal = vi.hoisted(() => vi.fn());
 const updateEntry = vi.hoisted(() => vi.fn());
+const mutate = vi.hoisted(() => vi.fn());
+const confirmDrops = vi.hoisted(() => vi.fn());
 
 vi.mock('@/hooks/usePortfolio', () => ({
   usePortfolioList: vi.fn(),
-  useUpdateVerdict: vi.fn(),
+  useDecide: vi.fn(() => ({ mutate, isPending: false })),
+  useConfirmDrops: vi.fn(() => ({ mutate: confirmDrops, isPending: false })),
   useUpdatePortfolioEntry: vi.fn(() => ({ mutate: updateEntry, isPending: false })),
   useConfirmRenewal: vi.fn(() => ({ mutate: confirmRenewal, isPending: false })),
 }));
 
 vi.mock('@/api/portfolio', () => ({
+  MAX_GROUP: 500,
   fetchRenewalSavings: vi.fn().mockResolvedValue({
     realisedAvoidedRenewalEur: 18,
     count: 1,
@@ -22,11 +26,8 @@ vi.mock('@/api/portfolio', () => ({
   }),
 }));
 
-vi.mock('@/api/outcomes', () => ({ createOutcome: vi.fn().mockResolvedValue({}) }));
-
 import { RenewalReviewPage } from '../RenewalReviewPage';
-import { createOutcome } from '@/api/outcomes';
-import { usePortfolioList, useUpdateVerdict } from '@/hooks/usePortfolio';
+import { usePortfolioList } from '@/hooks/usePortfolio';
 import { createWrapper } from '@/hooks/__tests__/test-utils';
 
 const today = new Date();
@@ -49,11 +50,8 @@ function entry(renewalDate: string) {
 }
 
 describe('RenewalReviewPage', () => {
-  const mutate = vi.fn();
-
   beforeEach(() => {
     vi.clearAllMocks();
-    vi.mocked(useUpdateVerdict).mockReturnValue({ mutate, isPending: false } as never);
   });
 
   it('shows only domains renewing within 60 days and the realised saving', async () => {
@@ -90,33 +88,78 @@ describe('RenewalReviewPage', () => {
     await waitFor(() =>
       expect(mutate).toHaveBeenCalledWith(
         {
-          domain: 'alpha.com',
-          input: { verdict: 'drop', notes: 'Renewal cost doubled' },
+          domains: ['alpha.com'],
+          decision: 'drop',
+          reason: 'Renewal cost doubled',
         },
         expect.anything(),
       ),
     );
   });
 
-  it('records the saving once the investor confirms auto-renew is off', async () => {
-    mutate.mockImplementation((_vars, options?: { onSuccess?: () => void }) =>
-      options?.onSuccess?.(),
-    );
+  it('confirms decided drops together, except the ones still renewing', async () => {
+    const drop = { ...entry(soon), verdict: 'drop', decision: 'drop' };
     vi.mocked(usePortfolioList).mockReturnValue({
-      data: [{ ...entry(soon), verdict: 'drop' }],
+      data: [drop, { ...drop, domain: 'beta.com' }, { ...drop, domain: 'gamma.com' }],
       isLoading: false,
     } as never);
 
     render(<RenewalReviewPage />, { wrapper: createWrapper() });
-    const table = await screen.findByTestId('renewal-review-table');
-    await userEvent.click(within(table).getAllByRole('button', { name: 'drop alpha.com' })[0]!);
+    const card = await screen.findByTestId('drop-confirmation');
+    await userEvent.click(within(card).getByRole('checkbox', { name: 'beta.com' }));
+    await userEvent.click(
+      within(card).getByRole('button', { name: 'Auto-renew is off for these 2' }),
+    );
+    expect(confirmDrops).toHaveBeenCalledWith(['alpha.com', 'gamma.com']);
+  });
 
-    await userEvent.click(await screen.findByRole('button', { name: 'Auto-renew is off' }));
-    await waitFor(() => {
-      expect(createOutcome).toHaveBeenCalledWith(
-        expect.objectContaining({ domain: 'alpha.com', type: 'dropped' }),
-      );
-    });
+  it('decides for a selection with one reason, and undoes a decision', async () => {
+    vi.mocked(usePortfolioList).mockReturnValue({
+      data: [
+        entry(soon),
+        { ...entry(soon), domain: 'beta.com', verdict: 'undecided' },
+        { ...entry(soon), domain: 'done.com', decision: 'keep' },
+      ],
+      isLoading: false,
+    } as never);
+
+    render(<RenewalReviewPage />, { wrapper: createWrapper() });
+    expect(await screen.findByTestId('left-to-decide')).toHaveTextContent('2 left to decide');
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Select 2 to decide' }));
+    await userEvent.click(screen.getByRole('button', { name: 'drop the selected domains' }));
+
+    const prompt = await screen.findByTestId('disagreement-reason');
+    expect(prompt).toHaveTextContent('Why overrule keep for alpha.com?');
+    expect(mutate).not.toHaveBeenCalled();
+    await userEvent.type(within(prompt).getByRole('textbox'), 'Leaving this niche');
+    await userEvent.click(within(prompt).getByRole('button', { name: 'Save decision' }));
+    expect(mutate).toHaveBeenCalledWith(
+      { domains: ['alpha.com', 'beta.com'], decision: 'drop', reason: 'Leaving this niche' },
+      expect.anything(),
+    );
+
+    await userEvent.click(screen.getByRole('button', { name: 'Undo the decision on done.com' }));
+    expect(mutate).toHaveBeenLastCalledWith({ domains: ['done.com'], decision: null });
+  });
+
+  it('looks up to a year ahead and draws a large portfolio in pages', async () => {
+    const later = new Date(today.getTime() + 200 * 86_400_000).toISOString().slice(0, 10);
+    vi.mocked(usePortfolioList).mockReturnValue({
+      data: Array.from({ length: 130 }, (_, i) => ({
+        ...entry(later),
+        domain: `d${String(i)}.com`,
+      })),
+      isLoading: false,
+    } as never);
+
+    render(<RenewalReviewPage />, { wrapper: createWrapper() });
+    expect(screen.queryByTestId('renewal-review-table')).not.toBeInTheDocument();
+    await userEvent.selectOptions(screen.getByLabelText('Renewing in the next'), '365');
+    const table = screen.getByTestId('renewal-review-table');
+    expect(within(table).getAllByRole('checkbox')).toHaveLength(100);
+    expect(screen.getByTestId('left-to-decide')).toHaveTextContent('130 left to decide');
+    await userEvent.click(screen.getByRole('button', { name: 'Show 30 more of 130' }));
+    expect(within(table).getAllByRole('checkbox')).toHaveLength(130);
   });
 
   it('leaves a domain without evidence to the owner and takes the asking price', async () => {

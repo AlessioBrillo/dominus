@@ -318,9 +318,45 @@ export class PortfolioManager {
     await this.repo.updateCosts(domain, acquisitionCost, renewalCost);
   }
 
-  /** The person's decision: the engine never overwrites it (ADR-0126). */
-  async decide(domain: string, decision: Verdict, reason?: string): Promise<void> {
-    await this.repo.setDecision(domain, decision, reason);
+  /**
+   * The person's decision for one domain or a group: the engine never
+   * overwrites it (ADR-0126). `null` withdraws it.
+   */
+  async decide(
+    domains: string | readonly string[],
+    decision: Verdict | null,
+    reason?: string,
+  ): Promise<void> {
+    await this.repo.setDecisions([domains].flat(), decision, reason);
+  }
+
+  async findMany(domains: readonly string[]): Promise<PortfolioEntry[]> {
+    const wanted = new Set(domains);
+    return (await this.repo.findAll()).filter((entry) => wanted.has(entry.domain));
+  }
+
+  /**
+   * "Auto-renew is off for these": record the drops a person decided. Domains
+   * already archived or not decided as a drop are skipped, so a retry is safe.
+   */
+  async confirmDrops(
+    domains: readonly string[],
+    outcomes: Pick<OutcomeRepository, 'insert'>,
+  ): Promise<string[]> {
+    const entries = (await this.findMany(domains)).filter(
+      (entry) => entry.closedAt === undefined && entry.decision === Verdict.Drop,
+    );
+    const toEur = await this.#toEur(entries);
+    const occurredAt = new Date().toISOString();
+    for (const entry of entries) {
+      await outcomes.insert({
+        ...dropReceipt(entry, toEur),
+        domain: entry.domain,
+        type: 'dropped',
+        occurredAt,
+      });
+    }
+    return entries.map((entry) => entry.domain);
   }
 
   async find(domain: string): Promise<PortfolioEntry | null> {

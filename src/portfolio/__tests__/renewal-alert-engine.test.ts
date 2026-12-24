@@ -97,8 +97,8 @@ describe('RenewalAlertEngine', () => {
   it('is silent on decided domains, except a drop still open at 7 days', async () => {
     await add('kept.com', inDays(35));
     await add('dropped.com', inDays(35));
-    await portfolio.setDecision('kept.com', Verdict.Keep);
-    await portfolio.setDecision('dropped.com', Verdict.Drop);
+    await portfolio.setDecisions(['kept.com'], Verdict.Keep);
+    await portfolio.setDecisions(['dropped.com'], Verdict.Drop);
     await runDaily(50);
     expect(send).toHaveBeenCalledTimes(1);
     expect(send.mock.calls[0]![0].domain).toBe('dropped.com');
@@ -108,7 +108,7 @@ describe('RenewalAlertEngine', () => {
   it('closes the open alert once the domain is decided', async () => {
     await add('alpha.com', inDays(20));
     await engine.checkAll();
-    await portfolio.setDecision('alpha.com', Verdict.Keep);
+    await portfolio.setDecisions(['alpha.com'], Verdict.Keep);
     await engine.checkAll();
     expect(await alerts.findAll(undefined, true)).toEqual([]);
   });

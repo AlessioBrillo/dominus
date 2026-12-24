@@ -6,7 +6,7 @@
 import { test, expect } from '@playwright/test';
 import type { Page } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
-import { E2E_API_KEY, login } from './utils';
+import { clearRenewalReview, E2E_API_KEY, fillRenewalReview, login } from './utils';
 
 const WCAG_TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'];
 
@@ -99,5 +99,14 @@ test.describe('accessibility (WCAG 2.1 AA)', () => {
         expect(blocking).toEqual([]);
       });
     }
+
+    test('renewal review with a selection has no serious violations', async ({ page, request }) => {
+      try {
+        await fillRenewalReview(page, request);
+        expect((await scan(page)).blocking).toEqual([]);
+      } finally {
+        await clearRenewalReview(request);
+      }
+    });
   });
 });
