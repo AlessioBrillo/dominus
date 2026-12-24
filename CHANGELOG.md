@@ -17,6 +17,17 @@ All notable changes to this project will be documented in this file. See [standa
   domain became "past due" and left the review. The registry check now covers
   the renewals of the next 45 days every week (up to 1,000 per workspace, was
   100 a month apart).
+- **alerts worth reading:** a renewal alert is sent once when a domain enters
+  the last 30 days, the last 7 days or passes its date, and one message covers
+  every domain of the day. Before, each domain sent an email every day and a
+  dismissed alert came back the next morning. Decided domains are silent, except
+  a drop still to be carried out 7 days before the renewal. A failed delivery is
+  tried again the next day. The first check after the upgrade sends one summary
+  of the domains already in the window. The webhook payload carries the full
+  list in `alerts`; `domain` is the most urgent one. Telegram messages are plain
+  text, because Markdown refused the alert types with one underscore.
+- **a digest of open questions:** the renewal digest asks only about undecided
+  domains and lists apart the drops to carry out and the dates already passed.
 - **dates on PostgreSQL:** the driver returned date objects where the code
   expects text, so on a PostgreSQL deployment the renewal digest and the
   calendar feed failed for any workspace with a domain. The adapter now returns

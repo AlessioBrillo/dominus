@@ -3,6 +3,7 @@ import type { Mailer } from '../providers/email/mailer.js';
 import { getLogger } from '../logger.js';
 import type { PortfolioManager, PortfolioSummary } from '../portfolio/portfolio-manager.js';
 import { describeConversion } from '../portfolio/renewal-cost.js';
+import { Verdict } from '../types/portfolio.js';
 import type { EmailRecipient } from './tenant-notification-service.js';
 
 const logger = getLogger();
@@ -62,11 +63,17 @@ export class RenewalDigestService {
   async sendForTenant(tenantId: string): Promise<RenewalDigestSummary> {
     const entries = await this.deps.portfolioManager.listMonitored();
     const horizon = this.deps.horizonDays ?? 60;
-    const soon = entries
+    const due = entries
       .map((item) => ({ ...item, days: daysUntil(item.entry.renewalDate) }))
       .filter((item): item is typeof item & { days: number } => item.days !== undefined)
-      .filter((item) => item.days >= 0 && item.days <= horizon)
+      .filter((item) => item.days <= horizon)
       .sort((a, b) => a.days - b.days);
+    const soon = due.filter((item) => item.days >= 0);
+    const undecided = soon.filter((item) => item.entry.decision === undefined);
+    const toDrop = soon.filter((item) => item.entry.decision === Verdict.Drop);
+    const overdue = due.filter((item) => item.days < 0);
+    const section = (title: string, lines: string[]): string[] =>
+      lines.length > 0 ? ['', title, ...lines] : [];
 
     const savings = await this.deps.savings.getRealised();
     const summary: RenewalDigestSummary = {
@@ -90,11 +97,20 @@ export class RenewalDigestService {
 
     const lines = [
       `You track ${String(entries.length)} domain(s). ${String(soon.length)} renew within ${String(horizon)} days.`,
-      '',
-      'Domains needing a decision:',
-      ...soon.map(
-        (item) =>
-          `- ${item.entry.domain} — renews in ${String(item.days)} day(s)${costText(item)}, verdict: ${item.entry.verdict}`,
+      ...section(
+        'Domains needing a decision:',
+        undecided.map(
+          (item) =>
+            `- ${item.entry.domain} — renews in ${String(item.days)} day(s)${costText(item)}, verdict: ${item.entry.verdict}`,
+        ),
+      ),
+      ...section(
+        'Decided to drop — switch off auto-renew, then confirm:',
+        toDrop.map((item) => `- ${item.entry.domain} — renews in ${String(item.days)} day(s)`),
+      ),
+      ...section(
+        'Past their renewal date — did you renew them?',
+        overdue.map((item) => `- ${item.entry.domain} — was due ${String(-item.days)} day(s) ago`),
       ),
       '',
       `Renewal money already saved: €${savings.realisedAvoidedRenewalEur.toFixed(2)} (${String(savings.count)} recorded drop(s)).`,

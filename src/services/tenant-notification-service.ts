@@ -260,8 +260,7 @@ export class TenantNotificationService {
     const used: NotifierChannel[] = [];
     for (const notifier of notifiers) {
       try {
-        await notifier.send(alert);
-        used.push(notifier.channel);
+        if ((await notifier.send(alert)) !== false) used.push(notifier.channel);
       } catch (err) {
         logger.warn(
           { err: err instanceof Error ? err.message : String(err), tenantId },

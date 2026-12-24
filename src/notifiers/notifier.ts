@@ -13,5 +13,6 @@ export type NotifierChannel = (typeof NOTIFIER_CHANNELS)[number];
 
 export interface Notifier {
   readonly channel: NotifierChannel;
-  send(alert: Notification): Promise<void>;
+  /** Resolves to `false` when nobody was reached; it never rejects on a delivery failure. */
+  send(alert: Notification): Promise<void | false>;
 }

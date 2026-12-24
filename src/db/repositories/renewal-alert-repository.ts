@@ -21,6 +21,7 @@ const RenewalAlertRowSchema = z.object({
   acknowledged_at: z.string().nullable(),
   notified_channels: z.string(),
   created_at: z.string(),
+  renewal_date: z.string().nullable(),
 });
 
 function parseRow(row: unknown): RenewalAlert {
@@ -36,24 +37,30 @@ function parseRow(row: unknown): RenewalAlert {
     acknowledgedAt: parsed.acknowledged_at ?? undefined,
     notifiedChannels: JSON.parse(parsed.notified_channels) as string[],
     createdAt: parsed.created_at,
+    renewalDate: parsed.renewal_date ?? undefined,
   };
 }
 
 export class RenewalAlertRepository {
   constructor(private readonly db: DatabaseProvider) {}
 
+  /** Within one renewal a dismissed alert stays dismissed; a new renewal date reopens it. */
   async upsert(input: InsertRenewalAlertInput, channels: string[]): Promise<RenewalAlert> {
     const tid = resolveTenantId();
     const row = await this.db.queryOne<unknown>(
       `INSERT INTO renewal_alerts
-         (domain, portfolio_entry_id, alert_type, severity, message, details, notified_channels, tenant_id)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+         (domain, portfolio_entry_id, alert_type, severity, message, details, notified_channels, renewal_date, tenant_id)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
        ON CONFLICT(tenant_id, domain, alert_type) DO UPDATE SET
          severity          = excluded.severity,
          message           = excluded.message,
          details           = COALESCE(excluded.details, renewal_alerts.details),
          notified_channels = excluded.notified_channels,
-         acknowledged_at   = NULL
+         acknowledged_at   = CASE WHEN renewal_alerts.renewal_date = excluded.renewal_date
+                                  THEN renewal_alerts.acknowledged_at END,
+         created_at        = CASE WHEN renewal_alerts.renewal_date = excluded.renewal_date
+                                  THEN renewal_alerts.created_at ELSE CURRENT_TIMESTAMP END,
+         renewal_date      = excluded.renewal_date
        RETURNING *`,
       [
         input.domain,
@@ -63,6 +70,7 @@ export class RenewalAlertRepository {
         input.message,
         input.details ?? null,
         JSON.stringify(channels),
+        input.renewalDate ?? null,
         tid,
       ],
     )!;

@@ -48,6 +48,10 @@ subscription is paid for. Three defects were reproduced:
 6. **An import can be repeated.** Known domains are updated for free, new ones
    use the allowance (renewing first), and a domain the file does not list is
    reported, never removed. A declared default cost never replaces a known one.
+7. **An alert is sent once per threshold and renewal date.** One message per
+   run covers all domains; a dismissed alert stays dismissed for that renewal; a
+   decided domain is silent, except a drop not carried out 7 days before. An
+   alert that reached no channel other than the server log is tried again.
 
 ## Consequences
 

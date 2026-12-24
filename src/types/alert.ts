@@ -22,6 +22,8 @@ export interface Notification {
   message: string;
   details?: string | undefined;
   createdAt?: string | undefined;
+  /** Set when one message covers several domains; the fields above are the most urgent one's. */
+  alerts?: { domain: string; alertType: AlertType; message: string }[] | undefined;
 }
 
 export interface RenewalAlert extends Notification {
@@ -29,6 +31,8 @@ export interface RenewalAlert extends Notification {
   portfolioEntryId: number;
   acknowledgedAt?: string | undefined;
   notifiedChannels: string[];
+  /** The renewal this alert is about: a new date is a new alert. */
+  renewalDate?: string | undefined;
 }
 
 export interface InsertRenewalAlertInput {
@@ -38,6 +42,7 @@ export interface InsertRenewalAlertInput {
   severity: AlertSeverity;
   message: string;
   details?: string | undefined;
+  renewalDate?: string | undefined;
 }
 
 export type AlertChannel = 'console' | 'desktop' | 'webhook' | 'telegram';

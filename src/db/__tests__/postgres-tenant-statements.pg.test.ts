@@ -5,6 +5,9 @@ import { JobQueueRepository } from '../repositories/job-queue-repository.js';
 import { TeamSeatsRepository } from '../repositories/team-seats-repository.js';
 import { PortfolioRepository } from '../repositories/portfolio-repository.js';
 import { PortfolioManager, type ImportRow } from '../../portfolio/portfolio-manager.js';
+import { RenewalAlertRepository } from '../repositories/renewal-alert-repository.js';
+import { RenewalAlertEngine } from '../../portfolio/renewal-alert-engine.js';
+import type { Config } from '../../config.js';
 import { OutcomeRepository } from '../repositories/outcome-repository.js';
 import { portfolioToIcs } from '../../portfolio/renewal-calendar.js';
 import { RenewalDigestService } from '../../services/renewal-digest-service.js';
@@ -193,6 +196,45 @@ describe.runIf(PG_URL)('the tenant statements on PostgreSQL', () => {
       await adapter.exec('DELETE FROM portfolio_entries WHERE tenant_id = ?', ['tenant-import']);
     });
   }, 10_000);
+
+  it('sends an alert once per renewal and keeps it dismissed', async () => {
+    await runWithTenant('tenant-alerts', async () => {
+      const clean = async (): Promise<void> => {
+        for (const table of ['renewal_alerts', 'portfolio_entries']) {
+          await adapter.exec(`DELETE FROM ${table} WHERE tenant_id = ?`, ['tenant-alerts']);
+        }
+      };
+      await clean();
+      const repo = new PortfolioRepository(adapter);
+      const alerts = new RenewalAlertRepository(adapter);
+      const renewIn = (days: number): string =>
+        new Date(Date.now() + days * 86_400_000).toISOString().slice(0, 10);
+      const importAt = (days: number): Promise<unknown> =>
+        new PortfolioManager(repo).importRows([
+          { domain: 'alerts-pg.com', renewalDate: renewIn(days), renewalCost: 12 },
+        ]);
+      const send = vi.fn(async () => undefined);
+      const engine = new RenewalAlertEngine(
+        repo,
+        alerts,
+        { RENEWAL_WARNING_DAYS: 30, RENEWAL_CRITICAL_DAYS: 7 } as Config,
+        [{ channel: 'email', send }],
+      );
+
+      await importAt(20);
+      await engine.checkAll();
+      await alerts.acknowledgeAll();
+      await engine.checkAll();
+      expect(send).toHaveBeenCalledTimes(1);
+      expect(await alerts.findAll(undefined, true)).toEqual([]);
+
+      await importAt(25);
+      await engine.checkAll();
+      expect(send).toHaveBeenCalledTimes(2);
+      expect(await alerts.findAll(undefined, true)).toHaveLength(1);
+      await clean();
+    });
+  });
 
   it('returns dates as ISO strings, so the digest and the calendar can read them', async () => {
     await runWithTenant('tenant-dates', async () => {

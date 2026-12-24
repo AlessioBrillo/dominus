@@ -56,9 +56,9 @@ export class WebPushNotifier implements Notifier {
     private readonly config: WebPushNotifierConfig,
   ) {}
 
-  async send(alert: Notification): Promise<void> {
+  async send(alert: Notification): Promise<void | false> {
     const tenantId = getTenantId();
-    if (!tenantId) return;
+    if (!tenantId) return false;
 
     const topic = topicFor(alert.alertType);
     const subscriptions = (await this.repo.findForTenant(tenantId)).filter((subscription) => {
@@ -76,7 +76,7 @@ export class WebPushNotifier implements Notifier {
       }
     });
     const data = {
-      title: `DOMINUS — ${alert.domain}`,
+      title: alert.alerts ? 'DOMINUS renewals' : `DOMINUS — ${alert.domain}`,
       body: alert.message,
       url: urlFor(alert.alertType),
       severity: alert.severity,
@@ -88,6 +88,7 @@ export class WebPushNotifier implements Notifier {
       privateKey: this.config.privateKey,
     };
 
+    let delivered = false;
     for (const row of subscriptions) {
       if (row.p256dh === null || row.auth === null) continue;
       const subscription: PushSubscription = {
@@ -112,6 +113,7 @@ export class WebPushNotifier implements Notifier {
           err.statusCode = response.status;
           throw err;
         }
+        delivered = true;
         await this.repo.markSuccess(row.id, tenantId);
       } catch (err) {
         const status = (err as { statusCode?: number }).statusCode;
@@ -126,5 +128,6 @@ export class WebPushNotifier implements Notifier {
         );
       }
     }
+    if (!delivered) return false;
   }
 }

@@ -103,8 +103,7 @@ export class TenantScopedNotifier implements MultiChannelNotifier {
 
     for (const notifier of this.operatorChannels) {
       try {
-        await notifier.send(alert);
-        channels.push(notifier.channel);
+        if ((await notifier.send(alert)) !== false) channels.push(notifier.channel);
       } catch {
         // individual notifier failures are handled inside each notifier
       }
@@ -149,8 +148,7 @@ export async function sendAlert(
         channels.push(...(await notifier.sendDetailed(alert)));
         continue;
       }
-      await notifier.send(alert);
-      channels.push(notifier.channel);
+      if ((await notifier.send(alert)) !== false) channels.push(notifier.channel);
     } catch {
       // individual notifier failures are handled inside each notifier
     }
