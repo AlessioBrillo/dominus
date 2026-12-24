@@ -32,6 +32,11 @@ The verdict follows two knobs (see `.env.example`):
 - `DROP_SCORE_THRESHOLD` — below this score a domain is a drop candidate.
 - `DROP_RENEWAL_HORIZON_DAYS` — how far ahead a renewal counts as "coming up".
 
+**Your call** (`undecided` in the API and the CLI) means there are neither real
+comparable sales nor measured demand for the name. Enter the price you would ask
+in the Renewal review to see what share of it the renewal costs. Supplying
+`COMPS_DATA_PATH` or `KEYWORD_DATA_PATH` gives the engine something to judge.
+
 The scheduler rescores the portfolio weekly (`SCHEDULER_RESCORE_CRON`, Mondays
 09:00 by default), checks renewals daily (`SCHEDULER_RENEWAL_CHECK_CRON`) and
 verifies renewal dates with RDAP/WHOIS weekly

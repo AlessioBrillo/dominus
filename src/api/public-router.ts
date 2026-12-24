@@ -863,7 +863,7 @@ export function createPublicRouter(
         }
         const result = await runRenewalCheck(
           parsed.data.rows,
-          async (domain) => (await anonScoring.valuate(domain)).score.weightedScore,
+          async (domain) => (await anonScoring.valuate(domain)).score,
           options.dropVerdictConfig ?? DEFAULT_DROP_VERDICT_CONFIG,
         );
         res.json(result);

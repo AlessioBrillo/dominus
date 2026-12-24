@@ -83,6 +83,9 @@ export interface PortfolioEntry {
   registrar: string;
   currentScore?: number;
   suggestedListPrice?: number;
+  /** False when neither sales nor measured demand back the score. */
+  hasMarketEvidence?: boolean;
+  askingPriceEur?: number | null;
   /** The latest expiry the registry shows; may be ahead of `renewalDate`. */
   lastWhoisRenewalDate?: string;
   verdict: string;

@@ -52,9 +52,16 @@ subscription is paid for. Three defects were reproduced:
    run covers all domains; a dismissed alert stays dismissed for that renewal; a
    decided domain is silent, except a drop not carried out 7 days before. An
    alert that reached no channel other than the server log is tried again.
+8. **No evidence, no opinion.** Without real comparable sales or measured
+   demand the engine answers `undecided` ("your call") instead of keep or
+   reprice. A drop below the threshold stays, and says it rests on the name
+   only. The owner gets the renewal as a share of the price they would ask,
+   which the engine never proposes.
 
 ## Consequences
 
+- `undecided` is a new value of `verdict` for API clients. Without a source of
+  comparable sales most domains get it.
 - Decisions already overwritten cannot be recovered.
 - The migration archives the domains whose latest outcome closed them. On a
   PostgreSQL whose migration role is not a superuser, row-level security hides

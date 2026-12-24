@@ -38,6 +38,7 @@ import { ScoreGauge } from '@/components/ScoreGauge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { cn } from '@/lib/utils';
+import { verdictLabel } from '@/lib/verdict';
 
 /**
  * The mobile activation contract: three mandatory steps that produce a first
@@ -734,12 +735,13 @@ export function OnboardingPage() {
                     byCurrency={importResult.summary.annualSavingsByCurrency}
                     droppedDomains={importResult.summary.drop}
                   />
-                  <div className="grid grid-cols-3 gap-3">
+                  <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
                     {(
                       [
                         ['Keep', importResult.summary.keep, 'text-success'],
                         ['Reprice', importResult.summary.reprice, 'text-warning'],
                         ['Drop', importResult.summary.drop, 'text-danger'],
+                        ['Your call', importResult.summary.undecided ?? 0, 'text-text-primary'],
                       ] as const
                     ).map(([label, value, accent]) => (
                       <Card key={label}>
@@ -791,7 +793,7 @@ export function OnboardingPage() {
                           {verdict.monetaryFiguresAllowed === false
                             ? 'not calculable'
                             : euro(verdict.expectedValue)}{' '}
-                          · {verdict.verdict}
+                          · {verdictLabel(verdict.verdict)}
                           {verdict.renewalCurrency !== undefined && (
                             <> · renews at {money(verdict.renewalCost, verdict.renewalCurrency)}</>
                           )}

@@ -197,6 +197,31 @@ describe.runIf(PG_URL)('the tenant statements on PostgreSQL', () => {
     });
   }, 10_000);
 
+  it('stores the evidence, the verdict and the asking price of a domain', async () => {
+    await runWithTenant('tenant-evidence', async () => {
+      const clean = (): Promise<unknown> =>
+        adapter.exec('DELETE FROM portfolio_entries WHERE tenant_id = ?', ['tenant-evidence']);
+      await clean();
+      const repo = new PortfolioRepository(adapter);
+      const manager = new PortfolioManager(repo);
+      await manager.importRows([
+        { domain: 'evidence-pg.com', renewalDate: '2030-06-01', renewalCost: 12 },
+      ]);
+      expect((await repo.findByDomain('evidence-pg.com'))?.verdict).toBe(Verdict.Undecided);
+      await manager.applyScore('evidence-pg.com', 65, null, false);
+      await manager.updateAskingPrice('evidence-pg.com', 1500);
+      await manager.refreshVerdicts();
+      expect(await repo.findByDomain('evidence-pg.com')).toMatchObject({
+        verdict: Verdict.Undecided,
+        hasMarketEvidence: false,
+        askingPriceEur: 1500,
+      });
+      await manager.updateAskingPrice('evidence-pg.com', null);
+      expect((await repo.findByDomain('evidence-pg.com'))?.askingPriceEur).toBeUndefined();
+      await clean();
+    });
+  });
+
   it('sends an alert once per renewal and keeps it dismissed', async () => {
     await runWithTenant('tenant-alerts', async () => {
       const clean = async (): Promise<void> => {

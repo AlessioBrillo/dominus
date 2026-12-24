@@ -101,7 +101,7 @@ export class RenewalDigestService {
         'Domains needing a decision:',
         undecided.map(
           (item) =>
-            `- ${item.entry.domain} — renews in ${String(item.days)} day(s)${costText(item)}, verdict: ${item.entry.verdict}`,
+            `- ${item.entry.domain} — renews in ${String(item.days)} day(s)${costText(item)}, ${item.entry.verdict === Verdict.Undecided ? 'no market evidence: your call' : `verdict: ${item.entry.verdict}`}`,
         ),
       ),
       ...section(

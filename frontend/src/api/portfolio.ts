@@ -132,6 +132,8 @@ export interface UpdatePortfolioEntryInput {
   renewalDate?: string;
   acquisitionCost?: number;
   renewalCost?: number;
+  /** `null` clears it. */
+  askingPriceEur?: number | null;
 }
 
 export function updatePortfolioEntry(

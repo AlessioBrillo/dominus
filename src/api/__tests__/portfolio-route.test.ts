@@ -16,6 +16,7 @@ import {
   makeFakeRescoreDeps,
   makeServiceFromFakes,
 } from '../../portfolio/__tests__/rescore-test-helpers.js';
+import { Verdict } from '../../types/portfolio.js';
 import { PortfolioManager } from '../../portfolio/portfolio-manager.js';
 import { RenewalSavingsService } from '../../services/renewal-savings-service.js';
 import { createPortfolioRouter } from '../routes/portfolio.js';
@@ -304,6 +305,7 @@ describe('Portfolio API', () => {
         registrar: 'namecheap',
       });
 
+      await new PortfolioRepository(provider).updateVerdict('alpha.com', Verdict.Keep);
       const res = await request(app)
         .patch('/api/v1/portfolio/alpha.com/verdict')
         .send({ verdict: 'drop' });
@@ -311,6 +313,27 @@ describe('Portfolio API', () => {
       expect(res.status).toBe(400);
       expect(res.body.error.code).toBe('DISAGREEMENT_REASON_REQUIRED');
     });
+  });
+
+  it('saves and clears the asking price, and asks no reason when the verdict is "your call"', async () => {
+    const { app, manager } = buildApp(provider);
+    await request(app)
+      .post('/api/v1/portfolio/import')
+      .send({ domains: [{ domain: 'alpha.com', renewalDate: '2030-04-12', renewalCost: 10 }] });
+    const patch = (askingPriceEur: unknown): request.Test =>
+      request(app).patch('/api/v1/portfolio/alpha.com').send({ askingPriceEur });
+
+    expect((await patch(1500)).status).toBe(200);
+    expect((await manager.find('alpha.com'))?.askingPriceEur).toBe(1500);
+    expect((await patch(0)).status).toBe(400);
+    expect((await patch(null)).status).toBe(200);
+    expect((await manager.find('alpha.com'))?.askingPriceEur).toBeUndefined();
+
+    const decided = await request(app)
+      .patch('/api/v1/portfolio/alpha.com/verdict')
+      .send({ verdict: 'keep' });
+    expect(decided.status).toBe(200);
+    expect((await manager.find('alpha.com'))?.decision).toBe('keep');
   });
 
   describe('POST /api/v1/portfolio/rescore', () => {

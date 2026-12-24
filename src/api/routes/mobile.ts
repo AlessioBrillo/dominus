@@ -3,6 +3,7 @@ import { randomBytes } from 'node:crypto';
 import { Router } from 'express';
 import type { Request, Response, NextFunction } from 'express';
 import { z } from 'zod';
+import { Verdict } from '../../types/portfolio.js';
 import type { MobileDeviceRepository } from '../../db/repositories/mobile-device-repository.js';
 import type { PushSubscriptionRepository } from '../../db/repositories/push-subscription-repository.js';
 import type { RenewalAlertRepository } from '../../db/repositories/renewal-alert-repository.js';
@@ -101,7 +102,9 @@ export function createMobileRouter(deps: MobileRouterDeps): Router {
             title: renewal <= now ? 'Renewal date passed' : 'Renewal coming up',
             detail: entry.decision
               ? `You decided: ${entry.decision}`
-              : `Current verdict: ${entry.verdict}`,
+              : entry.verdict === Verdict.Undecided
+                ? 'No market evidence: your call'
+                : `Current verdict: ${entry.verdict}`,
             severity: renewal <= now ? 'critical' : 'warning',
             href: '/portfolio',
           });

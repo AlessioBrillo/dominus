@@ -4,10 +4,12 @@ import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
 const confirmRenewal = vi.hoisted(() => vi.fn());
+const updateEntry = vi.hoisted(() => vi.fn());
 
 vi.mock('@/hooks/usePortfolio', () => ({
   usePortfolioList: vi.fn(),
   useUpdateVerdict: vi.fn(),
+  useUpdatePortfolioEntry: vi.fn(() => ({ mutate: updateEntry, isPending: false })),
   useConfirmRenewal: vi.fn(() => ({ mutate: confirmRenewal, isPending: false })),
 }));
 
@@ -115,6 +117,25 @@ describe('RenewalReviewPage', () => {
         expect.objectContaining({ domain: 'alpha.com', type: 'dropped' }),
       );
     });
+  });
+
+  it('leaves a domain without evidence to the owner and takes the asking price', async () => {
+    vi.mocked(usePortfolioList).mockReturnValue({
+      data: [{ ...entry(soon), verdict: 'undecided', askingPriceEur: 1500 }],
+      isLoading: false,
+    } as never);
+    render(<RenewalReviewPage />, { wrapper: createWrapper() });
+    expect(await screen.findByText('your call')).toBeInTheDocument();
+    expect(screen.getByText(/Renewing costs 0\.8%/)).toBeInTheDocument();
+    const input = screen.getByLabelText('Asking price in euro for alpha.com');
+    await userEvent.clear(input);
+    await userEvent.type(input, '900{Enter}');
+    expect(updateEntry).toHaveBeenCalledWith({
+      domain: 'alpha.com',
+      input: { askingPriceEur: 900 },
+    });
+    await userEvent.click(screen.getByRole('button', { name: 'keep alpha.com' }));
+    expect(mutate).toHaveBeenCalled();
   });
 
   it('asks about a domain whose date has passed instead of hiding it', async () => {

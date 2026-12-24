@@ -325,7 +325,7 @@ describe('API: /api/v1/onboarding', () => {
       expect(res.status).toBe(201);
       expect(res.body.summary.drop).toBe(1);
       expect(res.body.summary.annualSavingsEur).toBe(10);
-      expect(pm.applyScore).toHaveBeenCalledWith('vintagecoffee.com', 12, 1800);
+      expect(pm.applyScore).toHaveBeenCalledWith('vintagecoffee.com', 12, 1800, true);
     });
 
     it('persists no list price when the score has no comparable sales', async () => {
@@ -337,7 +337,7 @@ describe('API: /api/v1/onboarding', () => {
       await request(buildApp({ portfolioManager: pm, engine }))
         .post('/api/v1/onboarding/portfolio/import')
         .send(validPayload);
-      expect(pm.applyScore).toHaveBeenCalledWith('vintagecoffee.com', 72, null);
+      expect(pm.applyScore).toHaveBeenCalledWith('vintagecoffee.com', 72, null, false);
     });
 
     it('reports rows over the plan allowance and never scores them', async () => {

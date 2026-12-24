@@ -119,6 +119,7 @@ export function DashboardPage() {
   const chartData = [
     { name: 'Keep', value: stats?.keepCount ?? 0, fill: '#10b981' },
     { name: 'Reprice', value: stats?.repriceCount ?? 0, fill: '#f59e0b' },
+    { name: 'Your call', value: stats?.undecidedCount ?? 0, fill: '#94a3b8' },
     { name: 'Drop', value: stats?.dropCount ?? 0, fill: '#ef4444' },
   ];
 

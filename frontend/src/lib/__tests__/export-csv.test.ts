@@ -19,7 +19,7 @@ const entry = (over: Partial<PortfolioEntry>): PortfolioEntry => ({
 describe('portfolioToCsv', () => {
   it('writes a header and one row per domain', () => {
     expect(portfolioToCsv([entry({})])).toBe(
-      'domain,renewal_date,renewal_cost,currency,registrar,verdict,decision,archived_as\na.com,2027-04-12,12.5,EUR,namecheap,keep,,\n',
+      'domain,renewal_date,renewal_cost,currency,registrar,verdict,decision,archived_as,asking_price_eur\na.com,2027-04-12,12.5,EUR,namecheap,keep,,,\n',
     );
   });
 
