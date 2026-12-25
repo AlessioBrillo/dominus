@@ -2,7 +2,14 @@
 
 All notable changes to this project will be documented in this file. See [standard-version](https://github.com/conventional-changelog/standard-version) for commit guidelines.
 
-### Unreleased
+### [1.8.0](https://github.com/AlessioBrillo/dominus/compare/v1.7.0...v1.8.0) (2026-12-24)
+
+Which of your domains are worth renewing: decisions that last, one alert per
+threshold, a review for hundreds of domains, and "your call" when there is no
+evidence. Read the
+[upgrade notes](https://github.com/AlessioBrillo/dominus/blob/v1.8.0/docs/releases/upgrade-1.8.0.md)
+first: `KEYWORD_PROVIDER=google-ads` stops the start, `verdict` has the new value
+`undecided`, and going back to v1.7.0 needs the backup.
 
 - **a decision that lasts (ADR-0126):** keep, drop and reprice chosen by a
   person are stored apart from the engine's verdict (migration 0087). Before,

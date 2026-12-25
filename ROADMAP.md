@@ -47,19 +47,19 @@ cover the 22 of 36 tenant-scoped tables (23 of 37 since the push
 subscriptions of migration 0077) that carry a tenant context and
 DENY when no tenant context is active (the other 14 are control-plane
 tables, scoped by the repository until v1.8.0).
-v1.8.0 (in progress, untagged; see "In progress" below) - The Contract With The Real World: the defects that only
+v1.8.0 (2026-12-24, community release; details below) - The Contract With The Real World: the defects that only
 show against real services. Billing typed against the real Stripe SDK and
 verified in Stripe test mode; isolation that fails closed on the pooled
 connection; row-level security and a service role for the control plane;
 an availability and trademark engine that never says "available" or
 "clear" on a guess; an infrastructure that can be applied (remote state,
 a WAL archive that archives); the breach procedure.
-Next: v1.8.0 "First Real Use", then — on a separate track — the first staging
+Next: twenty design partners and — on a separate track — the first staging
 apply, the third-party audit, the fiscal position, and only then the paid Cloud
 tiers. The two tracks are separate by decision (ADR-0120): the functional
 release does not wait for the paid launch, and the paid launch does not open
 without it.
-In the tree after v1.8.0 (not tagged yet): the **mobile Phase A activation
+Also in v1.8.0: the **mobile Phase A activation
 increment** — a mandatory three-step onboarding wizard (score → import →
 alerts), the ADR-0115 evidence contract on every phone decision surface,
 first-score/import funnel milestones that the operator overview can actually
@@ -68,7 +68,7 @@ zero-precondition [PWA operations runbook](docs/releases/pwa-launch-operations.m
 It prepares the activation gate of ADR-0117; it does not open the stores or the
 paid tiers.
 
-## In progress — v1.8.0 "First Real Use" (ADR-0120)
+## v1.8.0 — "First Real Use" (ADR-0120)
 
 The v1.8.0 work in the tree is retargeted from "the first paying customer" to
 **the first real use**. The release gate is now a free, hosted validation
@@ -107,7 +107,7 @@ The minimal validation instance uses an operator-owned NameBio key for
 comparables with attribution. That key is scoped to validation: the community
 edition remains free, self-hosted and requiring no paid API, with BYOK optional.
 
-## In the tree for v1.8.0 — "The second month" (untagged)
+## In v1.8.0 — "The second month"
 
 The fifth pre-launch audit looked at what a subscriber sees after the first
 hour (ADR-0126, ADR-0127): decisions no rescore overwrites, a renewal date that
@@ -115,7 +115,7 @@ moves, repeatable imports, one alert per threshold, an archive, "your call" when
 there is no evidence, and a review that decides for hundreds of domains at once.
 The Google Ads keyword provider is removed because it never worked.
 
-## In the tree for v1.8.0 — "Launch Integrity" (untagged)
+## In v1.8.0 — "Launch Integrity"
 
 The pre-launch audit of 2026-12-07 closed the defects that would have made the
 launch dishonest (ADR-0121): a plan contract the code enforces, first-import
@@ -123,7 +123,7 @@ verdicts that are real, money and trademark claims that follow the evidence
 contract everywhere, and a front door that leads with the renewal decision.
 It adds no feature area; the freeze of ADR-0120 holds.
 
-## In the tree for v1.8.0 — "First Receipts" (untagged)
+## In v1.8.0 — "First Receipts"
 
 The decision contract now leads with a verdict, an evidence-backed range and
 the comparable sales behind it (ADR-0119). With fewer than three real sales the
@@ -138,7 +138,7 @@ purchase. The backtest report now counts what it excluded and measures realised
 profit. No paid tier is opened and no tag is cut: the operator prerequisites of
 ADR-0112 still apply.
 
-## In the tree for v1.8.0 — "First Value" (untagged)
+## In v1.8.0 — "First Value"
 
 The next increment turns the product from an evidence-first estimator into a
 renewal-decision tool. It does not add features for their own sake: the
