@@ -1,7 +1,7 @@
 # Upgrade to DOMINUS v1.8.0
 
-> Draft: v1.8.0 is not tagged yet. The [CHANGELOG](../../CHANGELOG.md) has the
-> full list; this page covers what can surprise an existing installation.
+The [CHANGELOG](../../CHANGELOG.md) has the full list; this page covers what can
+surprise an existing installation.
 
 ## Before you upgrade
 
