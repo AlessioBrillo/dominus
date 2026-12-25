@@ -10,6 +10,22 @@ import { classifyEvidenceSource, qualityForProvenance } from '../../providers/pr
 const logger = getLogger();
 let commercialSignalProviderWarned = false;
 
+/** The free demand source answers four lookups a minute; a page does not wait for that. */
+const DEMAND_WAIT_MS = 2_000;
+
+/** `undefined` when time runs out. The lookup goes on and fills the cache. */
+async function withinDemandWait<T>(lookup: Promise<T>): Promise<T | undefined> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const deadline = new Promise<undefined>((resolve) => {
+    timer = setTimeout(() => resolve(undefined), DEMAND_WAIT_MS);
+  });
+  try {
+    return await Promise.race([lookup, deadline]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 export async function computeCommercialScore(
   input: ScoringInput,
   provider: KeywordProvider,
@@ -32,9 +48,13 @@ export async function computeCommercialScore(
     provenance?: string | undefined;
   };
   let providerError: string | undefined;
+  let pending = false;
 
   try {
-    metricsData = await provider.getMetrics(sld, signal);
+    const lookup = provider.getMetrics(sld, signal);
+    const answer = input.waitForDemand === true ? await lookup : await withinDemandWait(lookup);
+    pending = answer === undefined;
+    metricsData = answer ?? { monthlySearchVolume: 0, cpc: 0, covered: false };
   } catch (err) {
     providerError = err instanceof Error ? err.message : String(err);
     metricsData = { monthlySearchVolume: 0, cpc: 0, covered: false };
@@ -63,6 +83,7 @@ export async function computeCommercialScore(
   // score's signalStatus now say that the number is weakly supported.
   if (
     !commercialSignalProviderWarned &&
+    !pending &&
     metricsData.monthlySearchVolume === 0 &&
     metricsData.cpc === 0 &&
     (metricsData.monthlySalesCount ?? 0) === 0
@@ -128,6 +149,7 @@ export async function computeCommercialScore(
     weight,
     dataAvailable,
     providerError,
+    ...(pending ? { pending: true as const } : {}),
     details: {
       term: sld,
       monthlySearchVolume: metricsData.monthlySearchVolume,

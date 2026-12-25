@@ -379,6 +379,25 @@ describe('API: /api/v1/onboarding', () => {
       expect(engine.score).toHaveBeenCalledTimes(25);
       expect(enqueueRescore).toHaveBeenCalledTimes(1);
     });
+
+    it('queues a rescore when a verdict was given before demand was checked', async () => {
+      const engine = makeEngine();
+      vi.mocked(engine.score).mockResolvedValue(
+        makeScoreResult({
+          signalStatus: [{ name: 'commercial', available: false, pending: true }],
+        }) as never,
+      );
+      const enqueueRescore = vi.fn().mockResolvedValue('1');
+      const res = await request(buildApp({ engine, enqueueRescore }))
+        .post('/api/v1/onboarding/portfolio/import')
+        .send({
+          domains: [
+            { domain: 'one.com', tld: '.com', acquiredAt: '2024-01-01', renewalDate: '2027-01-05' },
+          ],
+        });
+      expect(res.body).toMatchObject({ imported: 1, pending: 0 });
+      expect(enqueueRescore).toHaveBeenCalledTimes(1);
+    });
   });
 
   describe('GET /state', () => {

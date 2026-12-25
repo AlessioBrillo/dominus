@@ -107,6 +107,11 @@ export function hasMonetaryEvidence(result: ScoreResult): boolean {
   return hasValueRangeEvidence(result.valueRange);
 }
 
+/** Part of the evidence is still being looked up: never cache this score. */
+export function isProvisional(result: Pick<ScoreResult, 'signalStatus'>): boolean {
+  return result.signalStatus?.some((signal) => signal.pending === true) ?? false;
+}
+
 /** Real comparable sales, or measured demand for the name. The name alone is not evidence. */
 export function hasMarketEvidence(
   result: Pick<ScoreResult, 'valueRange' | 'signalStatus'>,

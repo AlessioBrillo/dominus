@@ -279,6 +279,24 @@ describe('Public Router — /public', () => {
     });
   });
 
+  it('does not let browsers keep a page whose demand is still being checked', async () => {
+    const app = express();
+    app.use('/public', createPublicRouter(anonScoring));
+    const provisional = await anonScoring.valuate('example.com');
+    vi.mocked(anonScoring.valuate).mockResolvedValue({
+      ...provisional,
+      score: {
+        ...provisional.score,
+        signalStatus: [{ name: 'commercial', available: false, pending: true }],
+      },
+    });
+    for (const accept of ['text/html', 'application/json']) {
+      const res = await request(app).get('/public/domain/example.com').set('Accept', accept);
+      expect(res.status).toBe(200);
+      expect(res.headers['cache-control']).toBe('no-store');
+    }
+  });
+
   describe('GET /public/domain/:domain (HTML)', () => {
     it('returns HTML when client accepts text/html', async () => {
       const app = express();

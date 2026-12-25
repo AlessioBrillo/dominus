@@ -195,6 +195,7 @@ export class ScoringEngine {
         name: 'commercial',
         available: hasCommercialData,
         ...(commercial.providerError ? { error: commercial.providerError } : {}),
+        ...(commercial.pending ? { pending: true as const } : {}),
         ...(typeof commercial.details.coverage === 'number'
           ? { coverage: commercial.details.coverage }
           : {}),
