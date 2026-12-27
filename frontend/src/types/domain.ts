@@ -22,6 +22,8 @@ export interface ScoreResult {
     coverage?: number;
     dataDensity?: number;
     error?: string;
+    /** The lookup is still queued: a later score will have it. */
+    pending?: boolean;
     quality?: 'measured' | 'estimated' | 'synthetic' | 'unavailable';
     source?: string;
   }>;

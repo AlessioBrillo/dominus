@@ -11,6 +11,12 @@ evidence. Read the
 first: `KEYWORD_PROVIDER=google-ads` stops the start, `verdict` has the new value
 `undecided`, and going back to v1.7.0 needs the backup.
 
+- **a page that never waits for the demand source:** NameBio's free endpoint
+  answers four lookups a minute, and every request waited its turn: a first visit
+  took about 15 seconds and four visitors at once ended in timeouts, as did the
+  first import. A request now waits 2 seconds at most, says that demand is still
+  being checked (`signalStatus[].pending`) and finds it on a later visit; the
+  rescore and the pipeline still wait. An outage is no longer cached for 7 days.
 - **a decision that lasts (ADR-0126):** keep, drop and reprice chosen by a
   person are stored apart from the engine's verdict (migration 0087). Before,
   every rescore overwrote them, daily on the paid plans. A decision holds until

@@ -119,6 +119,7 @@ export class PortfolioRescoreService {
         domain: entry.domain,
         isCloseout: false,
         renewalCost: renewal?.eur,
+        waitForDemand: true,
       });
 
       // Collect provider errors from signal status for observability

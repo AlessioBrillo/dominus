@@ -16,6 +16,8 @@ interface RetailStatsEnvelope {
 const ENDPOINT = 'https://api.namebio.com/retailstats';
 /** NameBio allows four requests per minute on this free endpoint. */
 const DEFAULT_MIN_INTERVAL_MS = 15_000;
+/** 25 minutes of lookups. Beyond it public traffic would grow the queue without end. */
+const MAX_QUEUED = 100;
 
 /**
  * Real, keyless market demand from NameBio's free RetailStats endpoint.
@@ -31,6 +33,7 @@ const DEFAULT_MIN_INTERVAL_MS = 15_000;
 export class NameBioRetailStatsKeywordProvider implements KeywordProvider {
   private queue: Promise<unknown> = Promise.resolve();
   private lastRequestAt = 0;
+  private queued = 0;
 
   constructor(
     private readonly minIntervalMs: number = DEFAULT_MIN_INTERVAL_MS,
@@ -41,6 +44,10 @@ export class NameBioRetailStatsKeywordProvider implements KeywordProvider {
     const key = term.toLowerCase().trim();
     if (key === '') {
       return { term, monthlySearchVolume: 0, cpc: 0, competition: 0, covered: false };
+    }
+
+    if (this.queued >= MAX_QUEUED) {
+      return { term: key, monthlySearchVolume: 0, cpc: 0, competition: 0, covered: false };
     }
 
     const run = async (): Promise<KeywordMetrics> => {
@@ -104,6 +111,7 @@ export class NameBioRetailStatsKeywordProvider implements KeywordProvider {
     };
 
     // NameBio forbids parallel requests. Serialise every lookup.
+    this.queued++;
     const pending = this.queue.then(run, run);
     this.queue = pending.then(
       () => undefined,
@@ -117,6 +125,8 @@ export class NameBioRetailStatsKeywordProvider implements KeywordProvider {
         'NameBio RetailStats unavailable — commercial signal will report no data',
       );
       return { term: key, monthlySearchVolume: 0, cpc: 0, competition: 0, covered: false };
+    } finally {
+      this.queued--;
     }
   }
 }

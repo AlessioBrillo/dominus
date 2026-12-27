@@ -201,6 +201,25 @@ describe('AnonScoringService', () => {
     expect(spy).toHaveBeenCalledTimes(1);
   });
 
+  it('scores again instead of caching while demand is still being checked', async () => {
+    const engine = createMockEngine();
+    const base = (await engine.score({ domain: 'example.com', isCloseout: false })) as object;
+    vi.mocked(engine.score)
+      .mockReset()
+      .mockResolvedValue({
+        ...base,
+        signalStatus: [{ name: 'commercial', available: false, pending: true }],
+      } as never);
+    const anon = new AnonScoringService(engine);
+
+    await anon.valuate('example.com');
+    await anon.valuate('example.com');
+    await anon.score('example.com');
+    await anon.score('example.com');
+
+    expect(engine.score).toHaveBeenCalledTimes(4);
+  });
+
   describe('valuate()', () => {
     it('includes suggestedBuyMax when trademark verdict is clear', async () => {
       const result = await service.valuate('example.com');

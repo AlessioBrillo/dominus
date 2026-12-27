@@ -27,6 +27,7 @@ import {
   hasValueRangeEvidence,
   isTrademarkClear,
   sanitizeScoreForDecision,
+  isProvisional,
 } from '../scoring/decision-contract.js';
 import { runWithTenant } from '../utils/tenant-context.js';
 import { getLogger } from '../logger.js';
@@ -936,13 +937,17 @@ export function createPublicRouter(
         }
 
         const result = await anonScoring.valuate(domain);
+        const provisional = isProvisional(result.score);
         if (req.accepts('html')) {
-          res.set('Cache-Control', 'public, max-age=86400');
+          res.set('Cache-Control', provisional ? 'no-store' : 'public, max-age=86400');
           res.send(
             renderDomainPage(result.domain, result.score, result.trademark, siteUrlForReq(req)),
           );
         } else {
-          res.set('Cache-Control', `public, max-age=${VALUATE_CACHE_MAX_AGE_SECONDS}`);
+          res.set(
+            'Cache-Control',
+            provisional ? 'no-store' : `public, max-age=${VALUATE_CACHE_MAX_AGE_SECONDS}`,
+          );
           res.json({
             ...result,
             score: sanitizePublicScore(result.score, result.trademark),
