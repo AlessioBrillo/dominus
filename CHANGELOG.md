@@ -2,7 +2,7 @@
 
 All notable changes to this project will be documented in this file. See [standard-version](https://github.com/conventional-changelog/standard-version) for commit guidelines.
 
-### [1.8.0](https://github.com/AlessioBrillo/dominus/compare/v1.7.0...v1.8.0) (2026-12-24)
+### [1.8.0](https://github.com/AlessioBrillo/dominus/compare/v1.7.0...v1.8.0) (2026-12-27)
 
 Which of your domains are worth renewing: decisions that last, one alert per
 threshold, a review for hundreds of domains, and "your call" when there is no
@@ -64,6 +64,9 @@ first: `KEYWORD_PROVIDER=google-ads` stops the start, `verdict` has the new valu
 - **release rule (ADR-0127):** v1.8.0 is tagged for the community on a green
   gate; the twenty design partners of ADR-0120 gate the paid plans. Upgrade notes
   in `docs/releases/upgrade-1.8.0.md`.
+- **redis-exporter starts:** the production overlay passed it a flag without its
+  value, so it restarted forever and Redis had no metrics. `gate:docker` now
+  checks that it runs.
 - **dates on PostgreSQL:** the driver returned date objects where the code
   expects text, so on a PostgreSQL deployment the renewal digest and the
   calendar feed failed for any workspace with a domain. The adapter now returns
