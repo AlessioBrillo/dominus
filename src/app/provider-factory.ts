@@ -75,6 +75,8 @@ export function buildKeywordProvider(
     config.PROVIDER_CACHE_TTL_DAYS ?? 7,
     config.PROVIDER_MEMORY_CACHE_SIZE,
     config.PROVIDER_MEMORY_CACHE_TTL_SECONDS,
+    // An outage is not an answer: ask again instead of keeping it for the TTL.
+    (metrics) => metrics.covered !== false,
   );
   const cached: KeywordProvider & { clearCache: () => void; pruneCache: () => void } = {
     getMetrics: (term: string, signal?: AbortSignal) => cache.get(term, signal),

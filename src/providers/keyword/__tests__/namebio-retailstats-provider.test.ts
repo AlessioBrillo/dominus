@@ -78,4 +78,15 @@ describe('NameBioRetailStatsKeywordProvider', () => {
     expect(maxActive).toBe(1);
     expect(mockFetch).toHaveBeenCalledTimes(3);
   });
+
+  it('refuses a lookup when 100 are already queued, then accepts again', async () => {
+    mockFetch.mockImplementation(() => Promise.resolve(response(envelope)));
+    const provider = new NameBioRetailStatsKeywordProvider(0);
+    const queued = Array.from({ length: 100 }, (_, i) => provider.getMetrics(`t${String(i)}`));
+
+    expect((await provider.getMetrics('late')).covered).toBe(false);
+    await Promise.all(queued);
+    expect(mockFetch).toHaveBeenCalledTimes(100);
+    expect((await provider.getMetrics('late')).covered).toBe(true);
+  });
 });

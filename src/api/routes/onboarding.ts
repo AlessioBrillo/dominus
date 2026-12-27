@@ -8,6 +8,7 @@ import {
   buildDecisionView,
   hasMarketEvidence,
   sanitizeScoreForDecision,
+  isProvisional,
 } from '../../scoring/decision-contract.js';
 import { GateVerdict, type TrademarkGate } from '../../trademark/trademark-gate.js';
 import type { PortfolioManager } from '../../portfolio/portfolio-manager.js';
@@ -214,6 +215,7 @@ export function createOnboardingRouter(
         const byDomain = new Map(domains.map((item) => [item.domain, item]));
         const inline = imported.added.slice(0, INLINE_VERDICTS);
         const pending = imported.added.length - inline.length;
+        let provisional = false;
         const scoreOne = async (item: (typeof domains)[number]): Promise<void> => {
           try {
             const parsedDomain = parseDomain(item.domain);
@@ -224,6 +226,7 @@ export function createOnboardingRouter(
               isCloseout: false,
               renewalCost: item.renewalCost,
             });
+            provisional ||= isProvisional(scoreResult);
             const decisionForPrice = buildDecisionView(scoreResult);
             // The score and its (evidence-backed) list price are persisted so
             // the verdict comes from the same engine as the monthly review.
@@ -290,7 +293,7 @@ export function createOnboardingRouter(
         for (const batch of toBatches(inline, 5)) {
           await Promise.all(batch.map((domain) => scoreOne(byDomain.get(domain)!)));
         }
-        if (pending > 0) {
+        if (pending > 0 || provisional) {
           await enqueueRescore?.().catch((err: unknown) => {
             logger.warn({ err }, 'Rescore after the onboarding import could not be queued');
           });

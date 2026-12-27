@@ -9,7 +9,7 @@ import { isValidDomain, parseDomain } from '../utils/domain.js';
 import { MemoryCache } from '../providers/cached-provider.js';
 import type { PublicScoreRepository } from '../db/repositories/public-score-repository.js';
 import { getLogger } from '../logger.js';
-import { sanitizeScoreForDecision } from '../scoring/decision-contract.js';
+import { isProvisional, sanitizeScoreForDecision } from '../scoring/decision-contract.js';
 
 const logger = getLogger();
 
@@ -173,7 +173,7 @@ export class AnonScoringService {
       scoredAt: new Date().toISOString(),
     };
 
-    this.#cache.set(cacheKey, result);
+    if (!isProvisional(scoreResult)) this.#cache.set(cacheKey, result);
 
     return result;
   }
@@ -213,7 +213,7 @@ export class AnonScoringService {
       scoredAt: new Date().toISOString(),
     };
 
-    this.#valuateCache.set(cacheKey, result);
+    if (!isProvisional(scoreResult)) this.#valuateCache.set(cacheKey, result);
 
     return result;
   }

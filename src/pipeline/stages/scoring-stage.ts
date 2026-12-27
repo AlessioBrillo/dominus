@@ -49,6 +49,7 @@ export class ScoringStage implements Stage<DomainCandidate, ScoredCandidate> {
                 backlinks: candidate.closeoutMeta?.backlinks,
                 waybackSnapshots: candidate.closeoutMeta?.waybackSnapshots,
                 registrar: candidate.whoisMeta?.registrar,
+                waitForDemand: true,
               },
               signal,
             );

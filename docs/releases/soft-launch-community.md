@@ -96,17 +96,18 @@ npm run gate
 npm run gate:docker          # if the diff touches compose/Dockerfile/deploy
 npm run launch:rehearse
 
-# 3. Preflight dry run (builds once, verifies the tarball, installs and runs it).
-node scripts/release-cut.mjs --dry-run
-
-# 4. Commit, push, open the PR, merge to master.
+# 3. Commit, push, open the PR, merge to master.
 git add -A
 git commit -m "release: v1.8.0 — community soft launch, verified"
 git push -u origin release/1.8.0
 gh pr create --base master --title "Release v1.8.0 — Community soft launch, verified" --body-file -
 
-# 5. After the merge, cut the release from master.
+# 4. After the merge, from master (the engine refuses any other branch):
+#    preflight dry run (builds once, verifies the tarball, installs and runs it).
 git switch master && git pull
+node scripts/release-cut.mjs --dry-run
+
+# 5. Cut the release.
 node scripts/release-cut.mjs --publish
 
 # 6. Confirm the artifacts a stranger will download.
