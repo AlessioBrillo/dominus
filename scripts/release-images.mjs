@@ -38,10 +38,12 @@ const PLATFORM = 'linux/amd64';
 
 function sh(cmd, args, { silent = false } = {}) {
   try {
-    return execFileSync(cmd, args, {
+    // With inherited stdio there is no captured output: execFileSync returns null.
+    const out = execFileSync(cmd, args, {
       encoding: 'utf8',
       stdio: silent ? 'pipe' : 'inherit',
-    }).trim();
+    });
+    return (out ?? '').trim();
   } catch (err) {
     const out = err.stdout ? err.stdout.toString() : '';
     const errOut = err.stderr ? err.stderr.toString() : '';
@@ -115,13 +117,9 @@ function ensureDocker() {
 
 // --- build -------------------------------------------------------------------
 
-function buildImage(target, tag, dryRun) {
+function buildImage(target, tag) {
   const ref = imageRef(tag, target);
   log(`build target ${target} -> ${ref}`);
-  if (dryRun) {
-    log(`[dry-run] would build: docker buildx build --target ${target} --platform ${PLATFORM} --load -t ${ref} .`);
-    return;
-  }
   sh('docker', [
     'buildx', 'build',
     '--target', target,
@@ -165,10 +163,9 @@ function inspectDigest(tag, target, dryRun) {
   return amd64.digest;
 }
 
-function verifyLocalImage(tag, target, dryRun) {
+function verifyLocalImage(tag, target) {
   const ref = imageRef(tag, target);
   log(`verify local image ${ref}`);
-  if (dryRun) return;
   try {
     sh('docker', ['image', 'inspect', '--format', '{{.Id}}', ref], { silent: true });
   } catch {
@@ -176,17 +173,15 @@ function verifyLocalImage(tag, target, dryRun) {
   }
 }
 
-// Boot smoke: run the api image briefly and check /health answers.
-function bootSmoke(tag, dryRun) {
-  if (dryRun) {
-    log(`[dry-run] would run boot smoke for ${tag}`);
-    return;
-  }
+// Boot smoke: run the api image briefly and check /api/v1/health answers.
+function bootSmoke(tag) {
   const ref = imageRef(tag, 'api');
-  log(`boot smoke: run ${ref} and poll /health`);
+  log(`boot smoke: run ${ref} and poll /api/v1/health`);
   let containerId;
   try {
-    containerId = sh('docker', ['run', '-d', '-p', '13000:3000', ref], { silent: true });
+    // The image listens on 0.0.0.0 and refuses to start without a key.
+    const key = 'API_KEYS=admin=smoke-local-only-0000000000000000000000000000';
+    containerId = sh('docker', ['run', '-d', '-e', key, '-p', '127.0.0.1:13000:3000', ref], { silent: true });
   } catch (err) {
     die(`${ref}: could not start container for boot smoke: ${err.stderr?.toString?.() ?? err}`);
   }
@@ -195,16 +190,18 @@ function bootSmoke(tag, dryRun) {
   };
   try {
     let healthy = false;
-    for (let i = 0; i < 30; i++) {
+    // About 25 s without a resolver: the server retries Unbound before it listens.
+    for (let i = 0; i < 90; i++) {
       try {
-        const body = shRaw('curl', ['-sS', '-m', '2', 'http://127.0.0.1:13000/health']);
-        if (/ok|healthy/.test(body)) { healthy = true; break; }
+        const body = shRaw('curl', ['-sSf', '-m', '2', 'http://127.0.0.1:13000/api/v1/health']);
+        if (/"status":"(ok|healthy)"/.test(body)) { healthy = true; break; }
       } catch { /* keep polling */ }
-      sh('sleep', ['1'], { silent: true });
+      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 1000); // `sleep` is not a Windows command
     }
     if (!healthy) {
       const logs = shRaw('docker', ['logs', containerId, '--tail', '80']);
-      die(`${ref}: boot smoke failed — /health did not answer. Last logs:\n${logs}`);
+      cleanup(); // die() exits the process: `finally` would not run
+      die(`${ref}: boot smoke failed — /api/v1/health did not answer. Last logs:\n${logs}`);
     }
     log(`boot smoke: ${ref} is healthy`);
   } finally {
@@ -223,9 +220,12 @@ function main() {
   ensureDocker();
 
   for (const target of TARGETS) {
-    buildImage(target, tag, dryRun);
-    verifyLocalImage(tag, target, dryRun);
+    buildImage(target, tag);
+    verifyLocalImage(tag, target);
   }
+
+  // Before the push: a version tag is immutable, so a broken image must not reach it.
+  bootSmoke(tag);
 
   for (const target of TARGETS) {
     pushImage(tag, target, dryRun);
@@ -235,10 +235,6 @@ function main() {
   for (const target of TARGETS) {
     digests[target] = inspectDigest(tag, target, dryRun);
     log(`${target}: ${digests[target]}`);
-  }
-
-  for (const target of TARGETS) {
-    bootSmoke(tag, dryRun);
   }
 
   if (dryRun) {

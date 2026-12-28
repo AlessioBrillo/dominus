@@ -5,13 +5,12 @@ roadmap entry. It records what was verified, what is missing, and who
 decides what. It is written to be read by someone joining the effort, so it
 states facts with file paths rather than intentions.
 
-Everything below was checked against the repository at v1.7.0 (the released
-tag, on 2026-11-24; the trust-boundary work of ADR-0107 shipped with it). The v1.8.0 work described here, and the mobile Phase A records
-ADR-0114 through ADR-0117, have landed in the tree but are untagged and not
-released. The real-world gates below have not been executed: no staging apply,
+This page describes the repository at v1.8.0 (the community release of
+ADR-0127). The items were first checked at v1.7.0, on 2026-11-24; the v1.8.0
+work and the mobile Phase A records ADR-0114 through ADR-0117 came after. The real-world gates below have not been executed: no staging apply,
 no live Stripe verification, no external audit, no published PWA.
 
-## What v1.8.0 changed in the code (landed, untagged)
+## What v1.8.0 changed in the code
 
 The launch scope is now "the first real customer" (ADR-0112): the
 real-service defects are fixed before the first staging apply. These are code
@@ -352,7 +351,7 @@ independent second source, and are optional.
 | Ingress                      | Closed by default; the operator writes the decision down at apply time (ADR-0094)                                                                                |
 | Plan granted on checkout     | Derived from the Stripe price id, never from the session metadata (ADR-0093)                                                                                     |
 | Release                      | The published artifact is installed and run before and after the publish (ADR-0091)                                                                              |
-| Version                      | v1.7.0 is the released tag; v1.8.0 + mobile Phase A are implemented in the tree but untagged; the community tag needs a green gate (ADR-0127); the Cloud launch waits on operator prerequisites and twenty design partners |
+| Version                      | v1.8.0 is the community release and includes mobile Phase A (ADR-0127); the Cloud launch waits on operator prerequisites and twenty design partners |
 
 ## Recommended sequence
 

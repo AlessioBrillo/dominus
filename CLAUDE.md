@@ -113,7 +113,9 @@ for the backtest-driven tuning loop.
 
 ## Project status
 
-DOMINUS v1.7.0 — the artifact tells the truth: `dominus doctor` reports its own version,
+DOMINUS v1.8.0 — the second month: decisions no rescore overwrites, a renewal date
+that moves, one alert per threshold, a renewal review for hundreds of domains
+(ADR-0126, ADR-0127). `dominus doctor` reports its own version,
 database state, backup age and disk space on any installation, fresh or existing.
 `npm run launch:check` judges a community deployment and a Cloud deployment
 with the same implementation (profiles, auto-detection, `--paid`), writes
@@ -128,12 +130,11 @@ and a real staging deployment ([first-apply.md](docs/deployment/first-apply.md))
 Before it: the verified install channel, the legal surface, the
 data-subject rights and a release state checked against the world. v1.0.0
 introduced the DOMINUS Cloud MVP.
-v1.8.0 is implemented in the tree but not tagged; it carries the billing typed
-against the real Stripe SDK, fail-closed isolation, an honest availability and
-trademark engine, and an infrastructure that can be applied. The mobile Phase A
-PWA work (ADR-0114 through ADR-0117) is in the same untagged tree. None of it is
-released. The community tag needs a green gate and the owner's confirmation; twenty
-design partners gate the paid plans (ADR-0127). Its real-world gates are blocked by missing operator prerequisites:
+v1.8.0 also carries the billing typed against the real Stripe SDK, fail-closed
+isolation, an honest availability and trademark engine, an infrastructure that can
+be applied and the mobile Phase A PWA work (ADR-0114 through ADR-0117). It is a
+community release: twenty design partners gate the paid plans (ADR-0127), and the
+Cloud launch is blocked by missing operator prerequisites:
 a domain, SMTP, Hetzner/B2 accounts, a legal identity and the third-party audit.
 Code landing is not a staging apply, an audit or a fiscal position.
 See the [ADR series](docs/adr/README.md) for the full architecture documentation,
