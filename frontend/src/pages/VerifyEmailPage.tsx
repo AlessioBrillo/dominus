@@ -33,12 +33,12 @@ export function VerifyEmailPage() {
         if (cancelled) return;
         if (result.session) {
           // Full load, so the app starts from the new session cookie.
-          const wantsPro = localStorage.getItem('dominus_plan_intent') === 'pro';
+          const wantsPaidPlan = localStorage.getItem('dominus_plan_intent') !== null;
           const domain = localStorage.getItem('dominus_pending_domain');
           localStorage.removeItem('dominus_plan_intent');
           localStorage.removeItem('dominus_pending_domain');
           window.location.assign(
-            wantsPro
+            wantsPaidPlan
               ? '/billing'
               : domain
                 ? `/score?domain=${encodeURIComponent(domain)}`

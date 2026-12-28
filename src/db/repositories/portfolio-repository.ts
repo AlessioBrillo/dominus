@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import type { DatabaseProvider } from '../provider/interface.js';
-import type { PortfolioEntry, AddPortfolioEntryInput, Verdict } from '../../types/portfolio.js';
+import type { PortfolioEntry, AddPortfolioEntryInput, ClosedAs } from '../../types/portfolio.js';
+import { NEW_CYCLE_MS, Verdict } from '../../types/portfolio.js';
+import { toBatches } from '../../utils/array.js';
 import { DuplicateDomainError, DomainNotFoundError } from '../../types/errors.js';
 import { resolveTenantId } from '../../utils/tenant-context.js';
 import { sqlTimestampAgo } from '../sql-timestamp.js';
@@ -17,14 +19,32 @@ interface PortfolioRow {
   registrar: string;
   current_score: number | null;
   suggested_list_price: number | null;
+  has_market_evidence?: number | null;
+  asking_price_eur?: number | null;
   verdict: string;
   verdict_reason: string | null;
   verdict_updated_at: string | null;
+  decision?: string | null;
+  decision_reason?: string | null;
+  decided_at?: string | null;
+  decided_for_renewal?: string | null;
+  closed_at?: string | null;
+  closed_as?: string | null;
   notes: string | null;
   last_rdap_verified_at: string | null;
   last_whois_renewal_date: string | null;
   created_at: string;
   updated_at: string;
+}
+
+/**
+ * A decision answers one renewal. It survives a corrected date and lapses when
+ * the renewal moves on to the next cycle (registrations renew by whole years).
+ */
+function decisionIsCurrent(row: PortfolioRow): boolean {
+  if (!row.decision || !row.decided_for_renewal) return false;
+  const moved = Date.parse(row.renewal_date) - Date.parse(row.decided_for_renewal);
+  return !(moved > NEW_CYCLE_MS);
 }
 
 function rowToEntry(row: PortfolioRow): PortfolioEntry {
@@ -40,9 +60,22 @@ function rowToEntry(row: PortfolioRow): PortfolioEntry {
     registrar: row.registrar,
     currentScore: row.current_score ?? undefined,
     suggestedListPrice: row.suggested_list_price ?? undefined,
+    ...(row.has_market_evidence == null
+      ? {}
+      : { hasMarketEvidence: Boolean(row.has_market_evidence) }),
+    askingPriceEur: row.asking_price_eur ?? undefined,
     verdict: row.verdict as Verdict,
     verdictReason: row.verdict_reason ?? undefined,
     verdictUpdatedAt: row.verdict_updated_at ?? undefined,
+    ...(decisionIsCurrent(row)
+      ? {
+          decision: row.decision as Verdict,
+          decisionReason: row.decision_reason ?? undefined,
+          decidedAt: row.decided_at ?? undefined,
+        }
+      : {}),
+    closedAt: row.closed_at ?? undefined,
+    closedAs: (row.closed_as as ClosedAs | null) ?? undefined,
     notes: row.notes ?? undefined,
     lastRdapVerifiedAt: row.last_rdap_verified_at ?? undefined,
     lastWhoisRenewalDate: row.last_whois_renewal_date ?? undefined,
@@ -68,7 +101,7 @@ export class PortfolioRepository {
    * allowance is monitored (ADR-0122).
    */
   async findMonitored(): Promise<PortfolioEntry[]> {
-    const all = await this.findAll();
+    const all = await this.findOpen();
     const limit = await this.#monitoredLimit?.();
     return limit === undefined ? all : all.slice(0, Math.max(0, limit));
   }
@@ -82,8 +115,8 @@ export class PortfolioRepository {
     const tid = resolveTenantId();
     const result = await this.db.exec(
       `INSERT INTO portfolio_entries
-       (domain, tld, acquired_at, renewal_date, acquisition_cost, renewal_cost, renewal_currency, registrar, notes, tenant_id)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+       (domain, tld, acquired_at, renewal_date, acquisition_cost, renewal_cost, renewal_currency, registrar, notes, tenant_id, verdict)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
         input.domain,
         input.tld,
@@ -95,6 +128,7 @@ export class PortfolioRepository {
         input.registrar,
         input.notes ?? null,
         tid,
+        Verdict.Undecided,
       ],
     );
     const id = result.lastInsertRowid as number;
@@ -103,6 +137,40 @@ export class PortfolioRepository {
       [id, tid],
     );
     return rowToEntry(row!);
+  }
+
+  /**
+   * Write a registrar list in few statements: new domains are inserted, known
+   * ones get the facts a registrar knows and keep everything else.
+   */
+  async upsertRenewals(inputs: readonly AddPortfolioEntryInput[]): Promise<void> {
+    const tid = resolveTenantId();
+    for (const batch of toBatches([...inputs], 100)) {
+      await this.db.exec(
+        `INSERT INTO portfolio_entries
+         (domain, tld, acquired_at, renewal_date, acquisition_cost, renewal_cost, renewal_currency, registrar, notes, tenant_id, verdict)
+         VALUES ${batch.map(() => '(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)').join(', ')}
+         ON CONFLICT (tenant_id, domain) DO UPDATE SET
+           renewal_date = excluded.renewal_date,
+           renewal_cost = excluded.renewal_cost,
+           renewal_currency = excluded.renewal_currency,
+           registrar = excluded.registrar,
+           updated_at = CURRENT_TIMESTAMP`,
+        batch.flatMap((input) => [
+          input.domain,
+          input.tld,
+          input.acquiredAt,
+          input.renewalDate,
+          input.acquisitionCost,
+          input.renewalCost,
+          (input.renewalCurrency ?? 'EUR').toUpperCase(),
+          input.registrar,
+          input.notes ?? null,
+          tid,
+          Verdict.Undecided,
+        ]),
+      );
+    }
   }
 
   async findByDomain(domain: string): Promise<PortfolioEntry | null> {
@@ -121,26 +189,68 @@ export class PortfolioRepository {
     return rows.map(rowToEntry);
   }
 
+  /** Without the archive (dropped, sold, expired). */
+  async findOpen(): Promise<PortfolioEntry[]> {
+    return (await this.findAll()).filter((entry) => entry.closedAt === undefined);
+  }
+
+  /**
+   * Record what the person decided for the current renewal of these domains, in
+   * one statement; `null` withdraws it. Returns how many domains it reached.
+   */
+  async setDecisions(
+    domains: readonly string[],
+    decision: Verdict | null,
+    reason?: string,
+  ): Promise<number> {
+    if (domains.length === 0) return 0;
+    const result = await this.db.exec(
+      `UPDATE portfolio_entries
+       SET decision = ?, decision_reason = ?, decided_at = ?, decided_for_renewal = renewal_date,
+           updated_at = CURRENT_TIMESTAMP
+       WHERE domain IN (${domains.map(() => '?').join(', ')}) AND tenant_id = ?`,
+      [
+        decision,
+        decision === null ? null : (reason ?? null),
+        decision === null ? null : new Date().toISOString(),
+        ...domains,
+        resolveTenantId(),
+      ],
+    );
+    return result.changes;
+  }
+
   async updateVerdict(domain: string, verdict: Verdict, reason?: string): Promise<void> {
     const existing = await this.findByDomain(domain);
     if (existing === null) throw new DomainNotFoundError(domain);
     await this.db.exec(
       `UPDATE portfolio_entries
-       SET verdict = ?, verdict_reason = ?, verdict_updated_at = CURRENT_TIMESTAMP,
-           updated_at = CURRENT_TIMESTAMP
+       SET verdict_updated_at = CASE WHEN verdict = ? THEN verdict_updated_at ELSE ? END,
+           verdict = ?, verdict_reason = ?, updated_at = CURRENT_TIMESTAMP
        WHERE domain = ? AND tenant_id = ?`,
-      [verdict, reason ?? null, domain, resolveTenantId()],
+      [verdict, new Date().toISOString(), verdict, reason ?? null, domain, resolveTenantId()],
     );
   }
 
-  async updateScore(domain: string, score: number, listPrice: number | null): Promise<void> {
+  async updateScore(
+    domain: string,
+    score: number,
+    listPrice: number | null,
+    hasMarketEvidence?: boolean,
+  ): Promise<void> {
     const existing = await this.findByDomain(domain);
     if (existing === null) throw new DomainNotFoundError(domain);
     await this.db.exec(
       `UPDATE portfolio_entries
-       SET current_score = ?, suggested_list_price = ?, updated_at = CURRENT_TIMESTAMP
+       SET current_score = ?, suggested_list_price = ?, has_market_evidence = ?, updated_at = CURRENT_TIMESTAMP
        WHERE domain = ? AND tenant_id = ?`,
-      [score, listPrice, domain, resolveTenantId()],
+      [
+        score,
+        listPrice,
+        hasMarketEvidence === undefined ? null : Number(hasMarketEvidence),
+        domain,
+        resolveTenantId(),
+      ],
     );
   }
 
@@ -166,6 +276,15 @@ export class PortfolioRepository {
       `UPDATE portfolio_entries SET ${sets.join(', ')} WHERE domain = ? AND tenant_id = ?`,
       params,
     );
+  }
+
+  /** `null` clears it. */
+  async updateAskingPrice(domain: string, askingPriceEur: number | null): Promise<void> {
+    const result = await this.db.exec(
+      `UPDATE portfolio_entries SET asking_price_eur = ?, updated_at = CURRENT_TIMESTAMP WHERE domain = ? AND tenant_id = ?`,
+      [askingPriceEur, domain, resolveTenantId()],
+    );
+    if (result.changes === 0) throw new DomainNotFoundError(domain);
   }
 
   async updateNotes(domain: string, notes: string): Promise<void> {
@@ -219,7 +338,8 @@ export class PortfolioRepository {
 
   /**
    * Find portfolio entries with renewal within the given number of days
-   * and no recent RDAP verification, sorted by oldest verification first.
+   * and no RDAP verification in the last six days (the check runs weekly),
+   * sorted by oldest verification first.
    * Used by the portfolio healthcheck worker to prioritise domains that
    * are both due for renewal and have stale verification data.
    */
@@ -228,6 +348,7 @@ export class PortfolioRepository {
     const rows = await this.db.query<PortfolioRow>(
       `SELECT * FROM portfolio_entries
        WHERE tenant_id = ?
+         AND closed_at IS NULL
          AND renewal_date <= ?
          AND (last_rdap_verified_at IS NULL OR last_rdap_verified_at < ?)
        ORDER BY last_rdap_verified_at ASC NULLS FIRST
@@ -235,7 +356,7 @@ export class PortfolioRepository {
       [
         tid,
         new Date(Date.now() + days * 86_400_000).toISOString(),
-        sqlTimestampAgo(30 * 86_400_000),
+        sqlTimestampAgo(6 * 86_400_000),
         limit,
       ],
     );

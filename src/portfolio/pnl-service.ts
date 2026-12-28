@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import type { PortfolioRepository } from '../db/repositories/portfolio-repository.js';
 import type { Outcome } from '../types/outcome.js';
+import type { FxRateProvider } from '../providers/fx/ecb-fx-rate-provider.js';
+import { loadRenewalToEur } from './renewal-cost.js';
 
 export interface PnlSummary {
   totalInvestmentEur: number;
@@ -8,6 +10,8 @@ export interface PnlSummary {
   netPnlEur: number;
   roiPct: number;
   holdingCostsEur: number;
+  /** Domains whose renewal has no exchange rate and is not in the totals. */
+  unconvertedRenewals: number;
   soldCount: number;
   totalCount: number;
 }
@@ -16,7 +20,8 @@ export interface PnlPerDomain {
   domain: string;
   tld: string;
   acquisitionCostEur: number;
-  renewalCostsPaidEur: number;
+  /** `null` when the renewal currency has no published rate. */
+  renewalCostsPaidEur: number | null;
   totalCostEur: number;
   salePriceEur: number | undefined;
   netPnlEur: number;
@@ -51,6 +56,7 @@ export class PnlService {
   constructor(
     private readonly portfolioRepo: PortfolioRepository,
     private readonly outcomes: OutcomeSource,
+    private readonly fx?: FxRateProvider,
   ) {}
 
   static async create(
@@ -76,10 +82,9 @@ export class PnlService {
 
     const totalInvestment = allEntries.reduce((sum, e) => sum + e.acquisitionCost, 0);
     const totalReturns = soldOutcomes.reduce((sum, o) => sum + (o.salePriceEur ?? 0), 0);
-    const holdingCosts = allEntries.reduce(
-      (sum, e) => ((e.renewalCurrency ?? 'EUR') === 'EUR' ? sum + e.renewalCost : sum),
-      0,
-    );
+    const toEur = await loadRenewalToEur(allEntries, this.fx);
+    const holdingCosts = allEntries.reduce((sum, e) => sum + (toEur(e)?.eur ?? 0), 0);
+    const unconvertedRenewals = allEntries.filter((e) => toEur(e) === undefined).length;
 
     const netPnl = totalReturns - totalInvestment - holdingCosts;
     const denominator = totalInvestment + holdingCosts;
@@ -90,8 +95,8 @@ export class PnlService {
       const sold = domainOutcomes.find((o) => o.type === 'sold');
 
       const acquisitionCost = entry.acquisitionCost;
-      const renewalCostsPaid = entry.renewalCost;
-      const totalCost = acquisitionCost + renewalCostsPaid;
+      const renewalCostsPaid = toEur(entry)?.eur ?? null;
+      const totalCost = acquisitionCost + (renewalCostsPaid ?? 0);
       const salePrice = sold?.salePriceEur;
       const netDomainPnl = (salePrice ?? 0) - totalCost;
 
@@ -124,6 +129,7 @@ export class PnlService {
         netPnlEur: netPnl,
         roiPct,
         holdingCostsEur: holdingCosts,
+        unconvertedRenewals,
         soldCount: soldOutcomes.length,
         totalCount: allEntries.length,
       },

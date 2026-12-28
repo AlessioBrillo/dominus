@@ -24,7 +24,7 @@ function fakeRepos(
   entries: PortfolioEntry[],
   revenue: { first: string | null; last?: string | null; total: number },
 ): {
-  portfolioRepo: { findAll: ReturnType<typeof vi.fn>; findByDomain: ReturnType<typeof vi.fn> };
+  portfolioRepo: { findOpen: ReturnType<typeof vi.fn>; findByDomain: ReturnType<typeof vi.fn> };
   revenueRepo: {
     firstRecordDate: ReturnType<typeof vi.fn>;
     lastRecordDate: ReturnType<typeof vi.fn>;
@@ -33,7 +33,7 @@ function fakeRepos(
 } {
   return {
     portfolioRepo: {
-      findAll: vi.fn(async () => entries),
+      findOpen: vi.fn(async () => entries),
       findByDomain: vi.fn(
         async (domain: string) => entries.find((e) => e.domain === domain) ?? null,
       ),

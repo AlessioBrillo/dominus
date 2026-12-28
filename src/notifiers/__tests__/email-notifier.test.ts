@@ -33,13 +33,24 @@ describe('EmailNotifier', () => {
     expect(msg.text).toContain('Renewal cost EUR 12');
   });
 
+  it('names the summary, not one alert type, when a message covers several domains', async () => {
+    const send = vi.fn().mockResolvedValue(undefined);
+    const message = '2 domains need attention: example.com and 1 more';
+    await new EmailNotifier({ mailer: fakeMailer(send), to: ['ops@example.com'] }).send({
+      ...alert,
+      message,
+      alerts: [alert, { ...alert, domain: 'other.com' }],
+    });
+    expect((send.mock.calls[0]![0] as MailMessage).subject).toBe(`[DOMINUS critical] ${message}`);
+  });
+
   it('never throws when delivery fails', async () => {
     const write = vi.spyOn(process.stderr, 'write').mockReturnValue(true);
     const send = vi.fn().mockRejectedValue(new Error('smtp down'));
 
     await expect(
       new EmailNotifier({ mailer: fakeMailer(send), to: ['ops@example.com'] }).send(alert),
-    ).resolves.toBeUndefined();
+    ).resolves.toBe(false);
     expect(write).toHaveBeenCalledWith(expect.stringContaining('smtp down'));
   });
 });

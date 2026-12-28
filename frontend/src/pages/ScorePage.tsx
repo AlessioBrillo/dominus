@@ -301,11 +301,13 @@ export function ScorePage() {
                       ? 'synthetic demo data'
                       : signal.quality === 'estimated'
                         ? 'estimated'
-                        : signal.quality === 'unavailable'
-                          ? 'not available'
-                          : signal.available
-                            ? 'available'
-                            : 'not available'}
+                        : signal.pending
+                          ? 'still being checked, try again in a few minutes'
+                          : signal.quality === 'unavailable'
+                            ? 'not available'
+                            : signal.available
+                              ? 'available'
+                              : 'not available'}
                   </li>
                 ))}
               </ul>

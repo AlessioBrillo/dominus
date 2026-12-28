@@ -11,7 +11,7 @@ Applies to: DOMINUS Cloud Enterprise customers, as referenced from the order
 form (see [COMMERCIAL_LICENSE.md](../../COMMERCIAL_LICENSE.md)). The Community
 edition is self-hosted and carries no SLA.
 
-Response expectations for the planned paid plans (Pro, Team) are in
+Response expectations for the planned paid plans (Pro, Portfolio) are in
 [SUPPORT.md](../../SUPPORT.md) and are best effort only. This document is the
 stricter draft for the Enterprise tier; neither text is in force.
 
@@ -25,12 +25,12 @@ stricter draft for the Enterprise tier; neither text is in force.
 
 ## 2. Service levels
 
-| Objective            | Target                                                              | Basis                                       |
-| -------------------- | ------------------------------------------------------------------- | ------------------------------------------- |
-| Monthly availability | **99.5 %**                                                          | single application node, no standby replica |
-| Recovery point (RPO) | <= 24 h; <= 5 min with WAL shipping to object storage               | [RTO/RPO](rto-rpo.md) (documented)          |
-| Recovery time (RTO)  | 30-60 min typical; up to 4 h if the node must be replaced           | [RTO/RPO](rto-rpo.md) (documented)          |
-| Planned maintenance  | announced >= 48 h ahead, outside 06:00-22:00 CET weekdays           |                                             |
+| Objective            | Target                                                    | Basis                                       |
+| -------------------- | --------------------------------------------------------- | ------------------------------------------- |
+| Monthly availability | **99.5 %**                                                | single application node, no standby replica |
+| Recovery point (RPO) | <= 24 h; <= 5 min with WAL shipping to object storage     | [RTO/RPO](rto-rpo.md) (documented)          |
+| Recovery time (RTO)  | 30-60 min typical; up to 4 h if the node must be replaced | [RTO/RPO](rto-rpo.md) (documented)          |
+| Planned maintenance  | announced >= 48 h ahead, outside 06:00-22:00 CET weekdays |                                             |
 
 99.5 % allows roughly 3.6 hours of downtime per month. A higher objective
 needs a standby node, which is available as a dedicated-infrastructure
@@ -39,8 +39,8 @@ so no customer buys an expectation the architecture cannot meet.
 
 ## 3. Support
 
-| Severity | Meaning                                   | First response |
-| -------- | ----------------------------------------- | -------------- |
+| Severity | Meaning                                   | First response   |
+| -------- | ----------------------------------------- | ---------------- |
 | 1        | service down or data at risk              | 4 business hours |
 | 2        | major feature unusable, workaround exists | 1 business day   |
 | 3        | minor issue or question                   | 2 business days  |

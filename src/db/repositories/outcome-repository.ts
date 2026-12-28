@@ -17,6 +17,10 @@ interface OutcomeRow {
   commission_pct: number | null;
   acquisition_cost_eur: number | null;
   total_renewal_cost_eur: number | null;
+  renewal_cost_native: number | null;
+  renewal_currency: string | null;
+  renewal_fx_rate: number | null;
+  renewal_fx_date: string | null;
   notes: string | null;
   created_at: string;
 }
@@ -35,10 +39,16 @@ function rowToOutcome(row: OutcomeRow): Outcome {
     commissionPct: row.commission_pct ?? undefined,
     acquisitionCostEur: row.acquisition_cost_eur ?? undefined,
     totalRenewalCostEur: row.total_renewal_cost_eur ?? undefined,
+    renewalCostNative: row.renewal_cost_native ?? undefined,
+    renewalCurrency: row.renewal_currency ?? undefined,
+    renewalFxRate: row.renewal_fx_rate ?? undefined,
+    renewalFxDate: row.renewal_fx_date ?? undefined,
     notes: row.notes ?? undefined,
     createdAt: row.created_at,
   };
 }
+
+const CLOSING_TYPES: readonly OutcomeType[] = ['dropped', 'sold', 'expired'];
 
 /**
  * CRUD over the `outcomes` table. Outcomes are append-only at the
@@ -54,7 +64,11 @@ function rowToOutcome(row: OutcomeRow): Outcome {
 export class OutcomeRepository {
   constructor(private readonly db: DatabaseProvider) {}
 
-  /** Insert a new outcome. Throws if `domain` is not in the portfolio. */
+  /**
+   * Insert a new outcome. Throws if `domain` is not in the portfolio.
+   * It also archives or reopens the entry, here rather than in the callers
+   * (routes, CLI, drop executor, marketplace sync) so that none can forget.
+   */
   async insert(input: RecordOutcomeInput): Promise<Outcome> {
     const tid = resolveTenantId();
     const exists = await this.db.queryOne<{ 1: number }>(
@@ -70,8 +84,9 @@ export class OutcomeRepository {
         `INSERT INTO outcomes
              (domain, type, occurred_at, sale_price_eur, listing_price_eur,
               days_listed, venue, commission_pct,
-              acquisition_cost_eur, total_renewal_cost_eur, notes, tenant_id)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+              acquisition_cost_eur, total_renewal_cost_eur, renewal_cost_native,
+              renewal_currency, renewal_fx_rate, renewal_fx_date, notes, tenant_id)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             RETURNING id`,
         [
           input.domain,
@@ -84,6 +99,10 @@ export class OutcomeRepository {
           input.commissionPct ?? null,
           input.acquisitionCostEur ?? null,
           input.totalRenewalCostEur ?? null,
+          input.renewalCostNative ?? null,
+          input.renewalCurrency ?? null,
+          input.renewalFxRate ?? null,
+          input.renewalFxDate ?? null,
           input.notes ?? null,
           tid,
         ],
@@ -92,6 +111,7 @@ export class OutcomeRepository {
         'SELECT * FROM outcomes WHERE id = ? AND tenant_id = ?',
         [row.id, tid],
       ))!;
+      await this.#syncArchive(input.domain, tid);
       return rowToOutcome(inserted);
     } catch (err: unknown) {
       // SQLite FK violation as safety net — should not trigger since we
@@ -102,6 +122,26 @@ export class OutcomeRepository {
       }
       throw err;
     }
+  }
+
+  /** The latest outcome says whether the domain is still held. */
+  async #syncArchive(domain: string, tenantId: string): Promise<void> {
+    const latest = (await this.findByDomain(domain))[0];
+    if (latest !== undefined && CLOSING_TYPES.includes(latest.type)) {
+      await this.db.exec(
+        `UPDATE portfolio_entries SET closed_at = ?, closed_as = ?, updated_at = CURRENT_TIMESTAMP
+         WHERE domain = ? AND tenant_id = ?`,
+        [latest.occurredAt, latest.type, domain, tenantId],
+      );
+      return;
+    }
+    // Reopened: the decision that closed it must not close it again.
+    await this.db.exec(
+      `UPDATE portfolio_entries SET closed_at = NULL, closed_as = NULL, decision = NULL,
+         updated_at = CURRENT_TIMESTAMP
+       WHERE domain = ? AND tenant_id = ? AND closed_at IS NOT NULL`,
+      [domain, tenantId],
+    );
   }
 
   async findById(id: number): Promise<Outcome | null> {

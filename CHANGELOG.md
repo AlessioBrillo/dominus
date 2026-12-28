@@ -2,8 +2,116 @@
 
 All notable changes to this project will be documented in this file. See [standard-version](https://github.com/conventional-changelog/standard-version) for commit guidelines.
 
-### Unreleased
+### [1.8.0](https://github.com/AlessioBrillo/dominus/compare/v1.7.0...v1.8.0) (2026-12-27)
 
+Which of your domains are worth renewing: decisions that last, one alert per
+threshold, a review for hundreds of domains, and "your call" when there is no
+evidence. Read the
+[upgrade notes](https://github.com/AlessioBrillo/dominus/blob/v1.8.0/docs/releases/upgrade-1.8.0.md)
+first: `KEYWORD_PROVIDER=google-ads` stops the start, `verdict` has the new value
+`undecided`, and going back to v1.7.0 needs the backup.
+
+- **a page that never waits for the demand source:** NameBio's free endpoint
+  answers four lookups a minute, and every request waited its turn: a first visit
+  took about 15 seconds and four visitors at once ended in timeouts, as did the
+  first import. A request now waits 2 seconds at most, says that demand is still
+  being checked (`signalStatus[].pending`) and finds it on a later visit; the
+  rescore and the pipeline still wait. An outage is no longer cached for 7 days.
+- **a decision that lasts (ADR-0126):** keep, drop and reprice chosen by a
+  person are stored apart from the engine's verdict (migration 0087). Before,
+  every rescore overwrote them, daily on the paid plans. A decision holds until
+  the domain enters its next renewal cycle; the engine's opinion stays visible
+  next to it. `portfolio execute-drops` and the opt-in drop job now act only on
+  drops a person decided, never on the engine's opinion alone.
+- **a renewal clock that moves:** a domain renewed at the registrar advances to
+  its new date when the registry shows it before the old one; once the date has
+  passed, the renewal review asks "did you renew it?", because a registry can
+  extend an expired name by itself. Before, the date never moved: every renewed
+  domain became "past due" and left the review. The registry check now covers
+  the renewals of the next 45 days every week (up to 1,000 per workspace, was
+  100 a month apart).
+- **alerts worth reading:** a renewal alert is sent once when a domain enters
+  the last 30 days, the last 7 days or passes its date, and one message covers
+  every domain of the day. Before, each domain sent an email every day and a
+  dismissed alert came back the next morning. Decided domains are silent, except
+  a drop still to be carried out 7 days before the renewal. A failed delivery is
+  tried again the next day. The first check after the upgrade sends one summary
+  of the domains already in the window. The webhook payload carries the full
+  list in `alerts`; `domain` is the most urgent one. Telegram messages are plain
+  text, because Markdown refused the alert types with one underscore.
+- **a digest of open questions:** the renewal digest asks only about undecided
+  domains and lists apart the drops to carry out and the dates already passed.
+- **"your call" when nothing backs a verdict:** a domain with neither real
+  comparable sales nor measured demand is no longer a "keep" or a "reprice" from
+  its name alone: the verdict is `undecided`, shown as "your call". A weak name
+  may still be a "drop", and says it rests on the name only. Scripts that read
+  `verdict` will meet the new value. New domains start as `undecided`, not
+  `keep`; existing ones change at their next rescore.
+- **break-even on your price:** the renewal review shows the renewal as a share
+  of the asking price you enter (€12 on €1,500 is 0.8% a year). DOMINUS never
+  suggests that price.
+- **a review for hundreds of domains:** the renewal review looks 30, 60, 90 or
+  365 days ahead, counts what is left to decide, and takes one decision with one
+  reason for a selection of up to 500 domains. A decision can be undone. Decided
+  drops wait in one list until you confirm that auto-renew is off, also after a
+  page reload. API: `POST /portfolio/decisions` and
+  `POST /portfolio/decisions/confirm-drops`.
+- **Google Ads provider removed (ADR-0127):** it called an API version that
+  Google switched off, filtered on a field that does not exist and reported ad
+  impressions as search volume, so it only ever returned zero (#595).
+  `KEYWORD_PROVIDER=google-ads` now stops the start with a message that points to
+  `KEYWORD_DATA_PATH`; the `GOOGLE_ADS_*` variables are ignored.
+- **release rule (ADR-0127):** v1.8.0 is tagged for the community on a green
+  gate; the twenty design partners of ADR-0120 gate the paid plans. Upgrade notes
+  in `docs/releases/upgrade-1.8.0.md`.
+- **redis-exporter starts:** the production overlay passed it a flag without its
+  value, so it restarted forever and Redis had no metrics. `gate:docker` now
+  checks that it runs.
+- **dates on PostgreSQL:** the driver returned date objects where the code
+  expects text, so on a PostgreSQL deployment the renewal digest and the
+  calendar feed failed for any workspace with a domain. The adapter now returns
+  ISO 8601 dates in UTC, whatever the time zone of the server.
+- **import again:** importing the same registrar list updates dates, prices and
+  registrar instead of failing on every known domain, uses no allowance and
+  keeps your decisions. The preview shows what is new, what changes and which
+  domains of that registrar the file no longer lists; nothing is removed. A file
+  without prices never replaces a known cost with the default.
+- **large portfolios:** a list of 2,500 domains now imports (it stopped at about
+  550). Onboarding answers the 25 domains renewing first and queues the rest;
+  the Portfolio import queues the verdicts too.
+- **archive:** a domain recorded as dropped, sold or expired leaves the
+  monitoring, the allowance, the calendar and the Today list, and keeps its
+  history and its realised saving. Reactivating it records a renewal. Domains
+  whose latest outcome is one of the three are archived by the upgrade.
+- **credential vault removed (ADR-0125):** the Credentials page and
+  `/api/v1/tenant/credentials` accepted provider keys that no provider ever
+  read. They are gone; the `tenant_credentials` table stays, unused, until a
+  later release so that a rollback still works, and erasure still covers it.
+  `VAULT_ENCRYPTION_KEY` now only encrypts the notification webhook. The
+  privacy notice, the terms and the DPA no longer mention the vault.
+- **Portfolio plan (ADR-0124):** a second self-service plan for holders of more
+  than 500 domains: 2,500 domains and candidates, 5 people, the cadence of Pro,
+  €79/month or €790/year. It is the former `team` plan (migration 0086 raises
+  its allowance) and is offered only when both of its Stripe prices are
+  configured. The limit banner points a full Pro workspace to it.
+- **renewals in euro (ADR-0123 amended):** a renewal billed in another
+  currency is converted with the dated ECB rate in the P&L, the report, the
+  savings and the verdicts. Before, dollar renewals were missing from the
+  totals and were read as euros by the NPV, the break-even and the carry cost.
+  The renewal review and the digest show the billed amount with its euro
+  value and rate date; a renewal with no rate is counted as not converted. A
+  recorded drop keeps its amount, currency, rate and date (migration 0085).
+- **a Cloud run that completes:** storing the stage metrics of a pipeline run
+  did not name the tenant, so PostgreSQL's row-level security refused the row
+  after the run had finished: the job failed and was retried three times, and
+  every Cloud run reported an error. The monthly prune also failed on
+  PostgreSQL (`COALESCE` of a text and a timestamp column), so the retention
+  windows in the privacy notice were never applied. Both are fixed;
+  `check:sql-portability` now fails an `INSERT` into a row-level-security
+  table that does not name `tenant_id`, and the Cloud acceptance waits for a
+  tenant's pipeline run to reach `completed`. `launch:check` no longer fails a
+  deployment whose public page correctly answers "not calculable" because it
+  has no comparable sales.
 - **honest money (ADR-0123):** comparable sales now carry an explicit ISO 4217
   currency; NameBio's USD prices are converted to EUR with the dated ECB daily
   reference rate (cached six hours, stale snapshot kept with its date) instead

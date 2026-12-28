@@ -97,20 +97,28 @@ const FAQ = [
     a: 'No. It answers keep, drop, reprice or buy, and shows the evidence behind the answer. A price appears only when at least three comparable sales back it; otherwise it says "not calculable".',
   },
   {
+    q: 'What if there is no evidence for my domain?',
+    a: 'The verdict is "your call", not a guess. You enter the price you would ask and see what share of it the renewal costs each year. DOMINUS never proposes that price.',
+  },
+  {
+    q: 'Do my decisions last, and can I import the same list again?',
+    a: 'Yes to both. A decision holds until the domain enters its next renewal cycle, and no rescore changes it. Importing a newer registrar list updates dates and prices and removes nothing. Dropped domains move to an archive that uses no allowance and keeps the saving you recorded.',
+  },
+  {
     q: 'What does the free hosted plan include?',
-    a: '15 domains tracked (watchlist entries count too), 50 candidates scored per month, 1,000 API writes per month, daily renewal alerts, a monthly digest and a monthly rescore. Every feature is included; the plans differ in capacity and cadence.',
+    a: '15 domains tracked (watchlist entries count too), 50 candidates scored per month, 1,000 API writes per month, renewal alerts at 30 and 7 days, a monthly digest and a monthly rescore. Every feature is included; the plans differ in capacity and cadence.',
   },
   {
-    q: 'What does Pro add?',
-    a: 'Capacity and cadence: 500 domains, 500 candidates per month, 3 people, a weekly digest and a daily rescore. No feature is reserved to Pro.',
+    q: 'What do Pro and Portfolio add?',
+    a: 'Capacity and cadence. Pro: 500 domains, 500 candidates per month, 3 people, a weekly digest and a daily rescore. Portfolio: the same cadence for 2,500 domains, 2,500 candidates and 5 people. No feature is reserved to a paid plan.',
   },
   {
-    q: 'What happens if I cancel Pro?',
-    a: 'Pro runs until the end of the paid period. After that every domain stays in your workspace, readable and exportable, and the 15 that renew first keep being monitored.',
+    q: 'What happens if I cancel?',
+    a: 'Your plan runs until the end of the paid period. After that every domain stays in your workspace, readable and exportable, and the 15 that renew first keep being monitored.',
   },
   {
     q: 'Which registrars can I import from?',
-    a: 'GoDaddy, Namecheap and Cloudflare exports are recognised automatically, and any CSV with domain, renewal date and renewal cost works. Each price keeps its own currency; nothing is converted.',
+    a: 'GoDaddy, Namecheap and Cloudflare exports are recognised automatically, and any CSV with domain, renewal date and renewal cost works. Each price keeps its own currency; totals and verdicts use the dated ECB rate.',
   },
   {
     q: 'Can I leave, or run it myself?',
@@ -120,8 +128,8 @@ const FAQ = [
 
 /**
  * Published list prices, in euro, as the TOTAL payable at checkout.
- * One hosted plan is self-service at launch; dedicated infrastructure is
- * arranged by agreement. Keep in sync with ADR-0111 and the Stripe prices.
+ * Two hosted plans are self-service (ADR-0124); dedicated infrastructure is
+ * arranged by agreement. Keep in sync with ADR-0111, ADR-0124 and Stripe.
  */
 const PLANS = [
   {
@@ -146,7 +154,7 @@ const PLANS = [
     features: [
       '15 domains tracked, with the renewal clock (watchlist included)',
       '50 candidates scored per month',
-      'Daily renewal alerts, monthly digest and rescore',
+      'Renewal alerts at 30 and 7 days, monthly digest and rescore',
       '1 seat, 1 machine key, 1,000 API writes per month',
       'Upgrade when your real list outgrows it',
     ],
@@ -161,7 +169,7 @@ const PLANS = [
     features: [
       '500 domains tracked (watchlist included)',
       '500 candidates scored per month',
-      'Daily renewal alerts and rescore, weekly digest',
+      'Renewal alerts at 30 and 7 days, daily rescore, weekly digest',
       '3 people, 5 machine keys, 10,000 API writes per month',
       '€29/month, or €290/year (two months free)',
       'Email support answered within two business days',
@@ -169,6 +177,22 @@ const PLANS = [
     cta: 'Get Pro',
     href: '/signup?plan=pro',
     highlighted: true,
+  },
+  {
+    id: 'portfolio',
+    name: 'Portfolio',
+    net: 79,
+    unit: 'per month',
+    features: [
+      '2,500 domains tracked (watchlist included)',
+      '2,500 candidates scored per month',
+      'Same cadence as Pro: daily rescore, weekly digest',
+      '5 people, 10 machine keys, 50,000 API writes per month',
+      '€79/month, or €790/year (two months free)',
+      'Email support answered within two business days',
+    ],
+    cta: 'Get Portfolio',
+    href: '/signup?plan=portfolio',
   },
 ];
 
@@ -517,10 +541,10 @@ export function LandingPage() {
                   Every plan runs the same engine. The limits are the work you ask the platform to
                   do.{' '}
                   {isFree
-                    ? 'The hosted service is free today. The Pro price is the planned one: it is not on sale and may change.'
+                    ? 'The hosted service is free today. The paid prices are planned: they are not on sale and may change.'
                     : vatExplainer(vatRegime)}
                 </p>
-                <div className="mt-8 grid gap-6 md:grid-cols-3">
+                <div className="mt-8 grid gap-6 md:grid-cols-2 lg:grid-cols-4">
                   {PLANS.map((plan) => (
                     <Card
                       key={plan.id}
@@ -580,8 +604,8 @@ export function LandingPage() {
                 </div>
                 {isPaid && (
                   <p className="mt-6 text-xs text-text-muted">
-                    Annual billing is €290 (ten monthly payments). Dedicated infrastructure with a
-                    custom SLA and SSO is arranged by agreement —{' '}
+                    Annual billing is ten monthly payments. More than 2,500 domains, or dedicated
+                    infrastructure with a custom SLA and SSO, is arranged by agreement —{' '}
                     <a className="underline" href={dedicatedHref}>
                       contact us
                     </a>

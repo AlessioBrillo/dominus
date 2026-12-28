@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { computeDropVerdict, type DropVerdictConfig } from './drop-verdict-engine.js';
+import { hasMarketEvidence } from '../scoring/decision-contract.js';
+import type { ScoreResult } from '../types/score.js';
 import { Verdict, type PortfolioEntry } from '../types/portfolio.js';
 
 export interface RenewalCheckRow {
@@ -21,15 +23,20 @@ export interface RenewalCheckResult {
  */
 export async function runRenewalCheck(
   rows: RenewalCheckRow[],
-  weightedScore: (domain: string) => Promise<number>,
+  score: (
+    domain: string,
+  ) => Promise<Pick<ScoreResult, 'weightedScore' | 'valueRange' | 'signalStatus'>>,
   config: DropVerdictConfig,
 ): Promise<RenewalCheckResult> {
   const inThirtyDays = new Date(Date.now() + 30 * 86_400_000).toISOString().slice(0, 10);
   const checked = await Promise.all(
     rows.map(async (row) => {
       let currentScore: number | undefined;
+      let evidence: boolean | undefined;
       try {
-        currentScore = Math.round((await weightedScore(row.domain)) * 100);
+        const result = await score(row.domain);
+        currentScore = Math.round(result.weightedScore * 100);
+        evidence = hasMarketEvidence(result);
       } catch {
         currentScore = undefined; // unscored is never a drop
       }
@@ -39,6 +46,7 @@ export async function runRenewalCheck(
         renewalDate: row.renewalDate ?? inThirtyDays,
         acquisitionCost: 0,
         currentScore,
+        hasMarketEvidence: evidence,
       } as PortfolioEntry;
       const { verdict, reason } = computeDropVerdict(entry, config);
       return {

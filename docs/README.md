@@ -8,14 +8,14 @@ exactly the same feature set** — Cloud monetises hosting, not features
 
 Start here, in this order:
 
-| # | Document | Read it if you want to... |
-|---|----------|---------------------------|
-| 1 | [Quick Start](#) in [README.md](../README.md) | score a domain in the next two minutes |
-| 2 | [Self-hosting guide](guides/self-hosting.md) | run the community edition end to end |
-| 3 | [Closeouts to a buy decision](guides/closeouts-to-buy-decision.md) | turn an imported closeout CSV into a buy/pass verdict |
-| 4 | [Portfolio keep/drop](guides/portfolio-keep-drop.md) | decide what to renew and what to drop |
-| 5 | [Scoring engine](adr/0002-scoring-engine-design.md) | understand how a value is derived and why it is deliberately conservative |
-| 6 | [API reference](#api-reference) | integrate programmatically |
+| #   | Document                                                           | Read it if you want to...                                                 |
+| --- | ------------------------------------------------------------------ | ------------------------------------------------------------------------- |
+| 1   | [Quick Start](#) in [README.md](../README.md)                      | score a domain in the next two minutes                                    |
+| 2   | [Self-hosting guide](guides/self-hosting.md)                       | run the community edition end to end                                      |
+| 3   | [Closeouts to a buy decision](guides/closeouts-to-buy-decision.md) | turn an imported closeout CSV into a buy/pass verdict                     |
+| 4   | [Portfolio keep/drop](guides/portfolio-keep-drop.md)               | decide what to renew and what to drop                                     |
+| 5   | [Scoring engine](adr/0002-scoring-engine-design.md)                | understand how a value is derived and why it is deliberately conservative |
+| 6   | [API reference](#api-reference)                                    | integrate programmatically                                                |
 
 ## Guides
 
@@ -43,6 +43,8 @@ Task-oriented, each one start to finish:
   gate (`npm run launch:check`) and the human steps that remain, in order
 - [Migration policy](releases/migration-policy.md) — how schema changes are
   released, including the operational runbook
+- [Upgrade to 1.8.0](releases/upgrade-1.8.0.md) — what changes for scripts,
+  alerts and configuration
 - [Upgrade to 1.1.0](releases/upgrade-1.1.0.md) — what changed and what you
   must set (`DNS_UNBOUND_HOSTS`)
 - [Terraform (Hetzner)](../deploy/terraform/README.md) — two-node Cloud
@@ -97,19 +99,19 @@ Task-oriented, each one start to finish:
 The [ADR series](adr/README.md) is the primary design record — 98 accepted
 decisions, indexed. Start with these:
 
-| ADR | Decision |
-|-----|----------|
-| [ADR-0001](adr/0001-project-architecture.md) | Original architecture (superseded in part by ADR-0026/0027) |
-| [ADR-0002](adr/0002-scoring-engine-design.md) | The conservatism principle: never over-value |
-| [ADR-0003](adr/0003-pipeline-stage-separation.md) | The five-stage pipeline |
-| [ADR-0004](adr/0004-provider-abstraction-pattern.md) | Provider abstraction is non-negotiable |
-| [ADR-0006](adr/0006-trademark-gate-mandate.md) | The trademark gate runs on every candidate |
-| [ADR-0025](adr/0025-license-change-agpl-commercial.md) | AGPL v3 + commercial option |
-| [ADR-0026](adr/0026-monetization-and-saas-model.md) | Hosting-only monetisation, no feature gating |
-| [ADR-0027](adr/0027-saas-architecture-multi-tenant.md) | Multi-tenancy and RLS |
-| [ADR-0038](adr/0038-tenant-isolation.md) / [0038](adr/0038-usage-enforcement.md) | Tenant isolation, usage enforcement |
-| [ADR-0082](adr/0082-removal-of-unimplemented-features.md) | Features removed rather than shipped broken |
-| [ADR-0083](adr/0083-post-acquisition-automation-pipeline.md) | Post-acquisition automation |
+| ADR                                                                              | Decision                                                    |
+| -------------------------------------------------------------------------------- | ----------------------------------------------------------- |
+| [ADR-0001](adr/0001-project-architecture.md)                                     | Original architecture (superseded in part by ADR-0026/0027) |
+| [ADR-0002](adr/0002-scoring-engine-design.md)                                    | The conservatism principle: never over-value                |
+| [ADR-0003](adr/0003-pipeline-stage-separation.md)                                | The five-stage pipeline                                     |
+| [ADR-0004](adr/0004-provider-abstraction-pattern.md)                             | Provider abstraction is non-negotiable                      |
+| [ADR-0006](adr/0006-trademark-gate-mandate.md)                                   | The trademark gate runs on every candidate                  |
+| [ADR-0025](adr/0025-license-change-agpl-commercial.md)                           | AGPL v3 + commercial option                                 |
+| [ADR-0026](adr/0026-monetization-and-saas-model.md)                              | Hosting-only monetisation, no feature gating                |
+| [ADR-0027](adr/0027-saas-architecture-multi-tenant.md)                           | Multi-tenancy and RLS                                       |
+| [ADR-0038](adr/0038-tenant-isolation.md) / [0038](adr/0038-usage-enforcement.md) | Tenant isolation, usage enforcement                         |
+| [ADR-0082](adr/0082-removal-of-unimplemented-features.md)                        | Features removed rather than shipped broken                 |
+| [ADR-0083](adr/0083-post-acquisition-automation-pipeline.md)                     | Post-acquisition automation                                 |
 
 Diagrams: [pipeline architecture](diagrams/pipeline-architecture.md),
 [scoring engine](diagrams/scoring-engine.md),

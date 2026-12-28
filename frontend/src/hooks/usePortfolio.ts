@@ -8,6 +8,9 @@ import {
   removeFromPortfolio,
   updatePortfolioEntry,
   importPortfolio,
+  confirmRenewal,
+  decide,
+  confirmDrops,
   type PortfolioImportRow,
   type PortfolioListResponse,
   type RescoreResponse,
@@ -33,21 +36,35 @@ export function useImportPortfolio() {
     mutationFn: (domains: PortfolioImportRow[]) => importPortfolio(domains),
     onSuccess: (data) => {
       queryClient.invalidateQueries({ queryKey: queryKeys.portfolio.all });
-      toast.success(`Imported ${data.imported} domains`);
-      // Rows over the plan allowance are one message, not one toast per row.
-      const overLimit = data.errors.filter((f) => /usage limit exceeded/i.test(f.error));
-      if (overLimit.length > 0) {
+      toast.success(
+        `Imported ${data.imported} domains${data.updated ? `, updated ${String(data.updated)}` : ''}`,
+      );
+      if (data.overLimit) {
         toast.warning(
-          `${String(overLimit.length)} domain(s) not imported: the plan allowance is full. See Billing.`,
+          `${String(data.overLimit.count)} domain(s) not imported: the plan allowance is full. See Billing.`,
         );
       }
-      for (const failure of data.errors.filter((f) => !overLimit.includes(f))) {
+      for (const failure of data.errors) {
         toast.error(`${failure.domain}: ${failure.error}`);
       }
     },
     onError: () => {
       toast.error('Failed to import domains');
     },
+  });
+}
+
+export function useConfirmRenewal() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ domain, renewed }: { domain: string; renewed: boolean }) =>
+      confirmRenewal(domain, renewed),
+    onSuccess: (_data, { domain, renewed }) => {
+      queryClient.invalidateQueries({ queryKey: queryKeys.portfolio.all });
+      queryClient.invalidateQueries({ queryKey: queryKeys.outcomes.all });
+      toast.success(renewed ? `${domain} renewed: next cycle` : `${domain} archived`);
+    },
+    onError: (err: Error) => toast.error(err.message),
   });
 }
 
@@ -91,6 +108,33 @@ export function useUpdateVerdict() {
     onError: (_err, variables) => {
       toast.error(`Failed to update verdict for ${variables.domain}`);
     },
+  });
+}
+
+export function useDecide() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: decide,
+    onSuccess: (_data, { domains, decision }) => {
+      queryClient.invalidateQueries({ queryKey: queryKeys.portfolio.all });
+      const what = domains.length === 1 ? domains[0] : `${String(domains.length)} domains`;
+      toast.success(decision === null ? `${what}: to decide again` : `${what} → ${decision}`);
+    },
+    onError: (err: Error) => toast.error(err.message),
+  });
+}
+
+export function useConfirmDrops() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: confirmDrops,
+    onSuccess: ({ dropped }) => {
+      queryClient.invalidateQueries({ queryKey: queryKeys.portfolio.all });
+      queryClient.invalidateQueries({ queryKey: queryKeys.outcomes.all });
+      queryClient.invalidateQueries({ queryKey: queryKeys.analytics.all });
+      toast.success(`${String(dropped.length)} drop(s) recorded and archived`);
+    },
+    onError: (err: Error) => toast.error(err.message),
   });
 }
 

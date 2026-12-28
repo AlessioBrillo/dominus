@@ -19,6 +19,8 @@ export interface NormalisedImportRow {
   /** ISO 4217 code the registrar billed in. Nothing is converted. */
   renewalCurrency: string;
   registrar: string;
+  /** The file had no price for this row: the cost is the declared default. */
+  costIsDefault?: boolean;
 }
 
 /** Order of the two numbers in an ambiguous `NN/NN/YYYY` date. */
@@ -354,6 +356,7 @@ export function parseRegistrarImport(
       renewalCost: money.amount,
       renewalCurrency: money.currency,
       registrar: effectiveRegistrar === 'canonical' ? 'manual' : effectiveRegistrar,
+      ...(rawCost.trim() === '' ? { costIsDefault: true } : {}),
     });
   }
 

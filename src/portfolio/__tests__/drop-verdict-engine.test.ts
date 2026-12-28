@@ -111,9 +111,9 @@ describe('DropVerdictEngine (threshold method)', () => {
     expect(result.reason).toContain('No action required');
   });
 
-  it('returns Reprice when score is undefined/null (unscored domain)', () => {
+  it('returns Undecided when score is undefined/null (unscored domain)', () => {
     const result = computeDropVerdict(makeEntry(30), thresholdConfig);
-    expect(result.verdict).toBe(Verdict.Reprice);
+    expect(result.verdict).toBe(Verdict.Undecided);
     expect(result.reason).toContain('not been scored');
   });
 
@@ -164,11 +164,11 @@ describe('DropVerdictEngine (NPV method)', () => {
     expect(result.npv!).toBeGreaterThan(0);
   });
 
-  it('returns Reprice for unscored domain (undefined currentScore) before NPV check', () => {
+  it('returns Undecided for unscored domain (undefined currentScore) before NPV check', () => {
     const entry = makeEntryNpv(30, 0, 100);
     entry.currentScore = undefined;
     const result = computeDropVerdict(entry, npvConfig);
-    expect(result.verdict).toBe(Verdict.Reprice);
+    expect(result.verdict).toBe(Verdict.Undecided);
     expect(result.reason).toContain('not been scored');
     expect(result.npv).toBeUndefined();
   });
@@ -178,7 +178,7 @@ describe('computeDropVerdict — NPV without evidence (ADR-0119)', () => {
   it('never issues a Drop from an invented value when no list price is evidence-backed', () => {
     const entry = makeEntryNpv(10, 5, undefined, 50, 40);
     const result = computeDropVerdict(entry, npvConfig);
-    expect(result.verdict).toBe(Verdict.Reprice);
+    expect(result.verdict).toBe(Verdict.Undecided);
     expect(result.npv).toBeUndefined();
     expect(result.reason).toMatch(/not calculable/i);
   });

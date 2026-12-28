@@ -269,7 +269,7 @@ export class SchedulerService {
         this.config.SCHEDULER_PORTFOLIO_HEALTHCHECK_CRON,
         'Verify portfolio domains against live RDAP/WHOIS for renewal date accuracy',
         async () => {
-          const result = await this.portfolioHealthcheckService!.checkExpiring(90, 100);
+          const result = await this.portfolioHealthcheckService!.checkExpiring();
           const msg = `Healthchecked ${result.checked} domain(s), updated ${result.updated}, errors ${result.errors}`;
           logger.info(msg);
           return msg;
@@ -319,7 +319,7 @@ export class SchedulerService {
       this.#register(
         'drop-execution',
         this.config.SCHEDULER_DROP_EXECUTION_CRON,
-        'Execute confirmed drop verdicts (opt-in; dry-run until DROP_EXECUTION_DRY_RUN=false)',
+        'Execute the drops a person decided (opt-in; dry-run until DROP_EXECUTION_DRY_RUN=false)',
         async () => {
           const result = await this.dropExecutor!.executeAll();
           const msg = `Drop execution: ${result.executed.length} executed, ${result.skipped.length} skipped, ${result.errors.length} errors`;

@@ -442,7 +442,16 @@ const ROWS: readonly Row[] = [
   [
     'patch',
     '/portfolio/{domain}/verdict',
-    { tag: 'Portfolio', summary: 'Set the verdict of an entry', body: true },
+    { tag: 'Portfolio', summary: 'Record your decision for a domain', body: true },
+  ],
+  [
+    'post',
+    '/portfolio/{domain}/renewal',
+    {
+      tag: 'Portfolio',
+      summary: 'Say whether a past-due domain was renewed',
+      body: true,
+    },
   ],
   ['get', '/portfolio/{domain}/outcomes', { tag: 'Portfolio', summary: 'Outcomes for a domain' }],
   [

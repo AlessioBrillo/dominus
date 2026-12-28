@@ -29,9 +29,9 @@ const checkoutSchema = z
       })
       .optional(),
   })
-  .refine((v) => v.plan === 'pro' || v.customPriceId !== undefined, {
+  .refine((v) => v.plan !== 'enterprise' || v.customPriceId !== undefined, {
     message:
-      'Only the Pro plan is sold self-service (ADR-0111); other plans need an operator-issued price',
+      'Pro and Portfolio are sold self-service (ADR-0124); Enterprise needs an operator-issued price',
     path: ['plan'],
   });
 
@@ -46,7 +46,7 @@ const checkoutSchema = z
 const subscriptionSchema = z.discriminatedUnion('action', [
   z.object({
     action: z.literal('change'),
-    plan: z.literal('pro'),
+    plan: z.enum(['pro', 'team']),
     interval: z.enum(['month', 'year']),
     contract: z
       .object({
@@ -80,15 +80,18 @@ export function createBillingRouter(config: Config, billingService: BillingServi
         monthlyPriceId: string | null;
         yearlyPriceId: string | null;
         available: boolean;
-      }> = [
-        {
-          id: 'pro',
-          name: 'Pro',
-          monthlyPriceId: billingService.resolvePriceId('pro', 'month') ?? null,
-          yearlyPriceId: billingService.resolvePriceId('pro', 'year') ?? null,
-          available: sellable,
-        },
-      ];
+      }> = (
+        [
+          ['pro', 'Pro'],
+          ['team', 'Portfolio'],
+        ] as const
+      ).map(([id, name]) => {
+        const monthlyPriceId = billingService.resolvePriceId(id, 'month') ?? null;
+        const yearlyPriceId = billingService.resolvePriceId(id, 'year') ?? null;
+        // A plan without its prices cannot be bought: do not offer it.
+        const available = sellable && monthlyPriceId !== null && yearlyPriceId !== null;
+        return { id, name, monthlyPriceId, yearlyPriceId, available };
+      });
       res.json({
         subscription,
         plans,

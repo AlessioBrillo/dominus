@@ -139,6 +139,7 @@ describe('PortfolioReportService', () => {
     it('groups by verdict in breakdownByVerdict', async () => {
       await portfolioRepo.insert(makePortfolioInput('keep.com'));
       await portfolioRepo.insert(makePortfolioInput('drop.com'));
+      await portfolioRepo.updateVerdict('keep.com', Verdict.Keep);
       await portfolioRepo.updateVerdict('drop.com', Verdict.Drop);
 
       const report = await service.generate();

@@ -14,6 +14,8 @@ export interface SignalStatusItem {
   name: string;
   available: boolean;
   error?: string | undefined;
+  /** The lookup is still queued: a later score of the same name will have it. */
+  pending?: true | undefined;
   /** 0-1 measure of signal data density (market only). */
   dataDensity?: number | undefined;
   /**
@@ -57,6 +59,8 @@ export interface SignalOutput {
    * observability but never blocks scoring.
    */
   providerError?: string | undefined;
+  /** The provider had not answered when the caller stopped waiting. */
+  pending?: true | undefined;
 }
 
 /**
@@ -220,4 +224,9 @@ export interface ScoringInput {
    * Default: no penalty (undefined).
    */
   renewalCost?: number | undefined;
+  /**
+   * Wait for the demand lookup however long its queue is. Only for background
+   * work: a request that waits is a request that times out.
+   */
+  waitForDemand?: boolean | undefined;
 }

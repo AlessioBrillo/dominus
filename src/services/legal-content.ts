@@ -38,10 +38,10 @@ import { createHash } from 'node:crypto';
 import type { LegalIdentity } from './legal-identity.js';
 
 /** Version of the documents below. Bumped with every substantive edit. */
-export const LEGAL_DOCUMENTS_VERSION = '2026-12-10';
+export const LEGAL_DOCUMENTS_VERSION = '2026-12-23';
 
 /** Date of the last substantive edit of the documents below. */
-export const LEGAL_DOCUMENTS_UPDATED_AT = '2026-12-10';
+export const LEGAL_DOCUMENTS_UPDATED_AT = '2026-12-23';
 
 /**
  * Where the corresponding source of the running version is published.
@@ -299,14 +299,14 @@ function legalNotice(
     sections.push({
       heading: '2. What this deployment does with your data',
       paragraphs: [
-        'Everything this instance stores - candidates, scores, portfolio entries, run history, automation journals, provider credentials - stays in the database you configured, on the machine you control. Nothing is transmitted to the DOMINUS authors.',
+        'Everything this instance stores - candidates, scores, portfolio entries, run history, automation journals, notification settings - stays in the database you configured, on the machine you control. Nothing is transmitted to the DOMINUS authors.',
         'The instances that use public data sources (RDAP registries, USPTO and EUIPO trademark databases, archived web data) send requests to those services, which see the domain names and queries you submit. That is inherent to the function, not a property of this deployment.',
       ],
     });
     sections.push({
       heading: '3. Obligations that stay with you',
       paragraphs: [
-        'You are responsible for the legality of the way you use the tool, for the domains you buy, for the accuracy of the data you import, and for the provider credentials you store in the credential vault.',
+        'You are responsible for the legality of the way you use the tool, for the domains you buy and for the accuracy of the data you import.',
         'The valuation output is heuristic and conservative, and the trademark gate does not replace a legal opinion. Verify before you spend.',
       ],
     });
@@ -437,7 +437,7 @@ function termsOfService(
     sections.push({
       heading: '3. Accounts and security',
       paragraphs: [
-        'You are responsible for the credentials of your account, for the API keys you create and for the provider credentials you store in the credential vault. Tell us promptly if you believe a key or a credential has been compromised. Team members you invite are under your control: you decide who sees which tenant data.',
+        'You are responsible for the credentials of your account and for the API keys you create. Tell us promptly if you believe a key or a credential has been compromised. Team members you invite are under your control: you decide who sees which tenant data.',
         'We may suspend an account that is being used to attack the service, to circumvent usage limits, or to violate the law, and we will tell you why.',
       ],
     });
@@ -672,7 +672,7 @@ function privacyPolicy(
             'Service data: the domains, candidates, scores, portfolio entries, listings and automation journals you create. It is processed to provide the service and, in the case of the automation audit trail, to answer disputes about automated actions (art. 6(1)(b) and (f) GDPR).',
             'Offer enquiries: a for-sale page opens your email client with a prepared message to the address published by the seller. The name, email address and message you choose to send, together with the domain concerned, are used to answer the enquiry (art. 6(1)(b) and (f) GDPR). The page names the recipient before you send and links this notice; DOMINUS does not host the enquiry and does not receive a copy of it unless its operator is also the seller. Enquiries stored by the seller are kept for 12 months after the last reply.',
             'Public scores: when an account owner publishes a score page, the domain, the estimate and the publication date are public. The page does not publish the owner’s identity unless the owner chooses to (art. 6(1)(a) GDPR for the publication, art. 6(1)(f) for the estimate computed from public data).',
-            'Provider credentials: the credentials you store in the credential vault are encrypted at rest and are used only to call the providers you connected (art. 6(1)(b) GDPR).',
+            'Notification channels: the webhook address you configure is encrypted at rest and is used only to deliver your alerts (art. 6(1)(b) GDPR).',
             'Server logs: IP address, request identifiers, user agent and error traces, used to operate, secure and debug the service. They are kept for a short period and are not used for profiling (art. 6(1)(f) GDPR).',
           ]
         : [
@@ -712,7 +712,7 @@ function privacyPolicy(
         'dominus_theme (localStorage) - your light or dark theme preference. It contains no identifier and no personal data.',
         'dominus_pending_invite (sessionStorage) - an invitation token kept only while an invitation link survives the sign-in round trip. It is removed when it is used.',
         'dominus_device_token (localStorage) - the sign-in of an installed app or device you chose to keep signed in. It is removed when you sign out or revoke the device under Account.',
-        'dominus_plan_intent (localStorage) - remembers that you chose the Pro plan at signup until your email is verified, so you land on the billing page. It is removed right after.',
+        'dominus_plan_intent (localStorage) - remembers that you chose a paid plan at signup until your email is verified, so you land on the billing page. It is removed right after.',
         'dominus_pending_domain (localStorage) - the domain you were looking at on a public page when you signed up, so it opens after your email is verified. It is removed right after.',
         'dominus_session (cookie) - a strictly necessary session cookie set when you sign in with an email link or with single sign-on. It is not used for advertising or analytics.',
       ],
@@ -748,7 +748,7 @@ function privacyPolicy(
       paragraphs: [
         'You have the right to access your data, to have it rectified, to have it erased, to restrict or object to the processing, to receive it in a portable format, and to withdraw consent at any time where the processing relies on consent. Withdrawing consent does not affect the lawfulness of the processing carried out before the withdrawal.',
         `The supervisory authority is the ${identity.supervisoryAuthority || 'Garante per la protezione dei dati personali (Italy)'}. You may also complain to the supervisory authority of your habitual residence, place of work or place of the alleged infringement.`,
-        'You can exercise the access and portability rights yourself: the API exposes an export function that returns everything the service holds about your tenant, and a deletion function that removes it. The export contains your personal data and the configuration you created; the credentials themselves (your API key hashes, your invitation tokens, the encrypted provider credentials you stored) are withheld, because a copy of your data is not a copy of our secrets. For the remaining rights, write to the data protection contact. We answer within one month, and we may ask you to confirm your identity first.',
+        'You can exercise the access and portability rights yourself: the API exposes an export function that returns everything the service holds about your tenant, and a deletion function that removes it. The export contains your personal data and the configuration you created; the credentials themselves (your API key hashes, your invitation tokens, any encrypted secret you stored) are withheld, because a copy of your data is not a copy of our secrets. For the remaining rights, write to the data protection contact. We answer within one month, and we may ask you to confirm your identity first.',
         'For waitlist data, write to the data protection contact and ask for removal. Deletion does not extend to copies that must be kept for legal reasons, such as issued invoices, or to backups that are overwritten on a rolling window; we explain this in the confirmation.',
         'Deleting your workspace also cancels your subscription: you are not invoiced for a service you cancelled.',
       ],
@@ -762,7 +762,7 @@ function privacyPolicy(
     sections.push({
       heading: '8. Security',
       paragraphs: [
-        'Data in transit is protected with TLS. Provider credentials are encrypted with AES-256-GCM under a master key held by the operator outside the database. Tenant isolation is enforced in the application and, in the PostgreSQL deployment, additionally by row-level security policies in the database. Backups are encrypted at rest by the backup target and, in the managed topology, copied off the application host. Access to the production systems is restricted to the people who operate them.',
+        'Data in transit is protected with TLS. Notification webhook addresses are encrypted with AES-256-GCM under a master key held by the operator outside the database. Tenant isolation is enforced in the application and, in the PostgreSQL deployment, additionally by row-level security policies in the database. Backups are encrypted at rest by the backup target and, in the managed topology, copied off the application host. Access to the production systems is restricted to the people who operate them.',
         'No system is perfectly secure. If a personal data breach is likely to result in a risk to your rights and freedoms, we notify the supervisory authority within 72 hours and, where the law requires it, you without undue delay.',
       ],
     });
@@ -797,7 +797,7 @@ function privacyPolicy(
     sections.push({
       heading: '2. What the software processes',
       paragraphs: [
-        'It processes the data you enter - candidates, scores, portfolio entries, listings, automation journals - and the credentials you store in the credential vault, in order to provide the features you use. It stores them in the database you configured.',
+        'It processes the data you enter - candidates, scores, portfolio entries, listings, automation journals, notification settings - in order to provide the features you use. It stores them in the database you configured.',
         'The instances that use public data sources (RDAP registries, USPTO and EUIPO trademark databases, archived web data) send requests to those services, which see the queries you submit. Those services are independent controllers for that traffic.',
       ],
     });
@@ -816,7 +816,7 @@ function privacyPolicy(
     sections.push({
       heading: '5. Security',
       paragraphs: [
-        'Data in transit is protected with TLS when the deployment is served over HTTPS. Provider credentials are encrypted with AES-256-GCM under a master key held by the operator outside the database. In the PostgreSQL topology, tenants are isolated with row-level security policies in the database in addition to the application filters.',
+        'Data in transit is protected with TLS when the deployment is served over HTTPS. Notification webhook addresses are encrypted with AES-256-GCM under a master key held by the operator outside the database. In the PostgreSQL topology, tenants are isolated with row-level security policies in the database in addition to the application filters.',
       ],
     });
     sections.push({

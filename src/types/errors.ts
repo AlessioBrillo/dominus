@@ -60,6 +60,17 @@ export class DomainNotFoundError extends PortfolioError {
   }
 }
 
+/** The person says "renewed" but no source shows the new date: never guessed. */
+export class RenewalDateUnknownError extends PortfolioError {
+  constructor(domain: string) {
+    super(
+      `The registry does not show a new expiry date for ${domain} yet: enter the date from your registrar`,
+      'RENEWAL_DATE_UNKNOWN',
+    );
+    this.name = 'RenewalDateUnknownError';
+  }
+}
+
 export class PipelineError extends DominusError {
   readonly stage: string;
   constructor(message: string, stage: string) {

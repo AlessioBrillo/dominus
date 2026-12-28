@@ -66,7 +66,7 @@ export function parseEcbDailyXml(
 /**
  * European Central Bank daily reference rates (free, no API key).
  *
- * Only fetched when a comparable sale is quoted in a currency other than EUR.
+ * Only fetched when a sale or a renewal is quoted in a currency other than EUR.
  * A failed refresh keeps the last successful, dated snapshot when one exists;
  * with no snapshot at all the lookup returns `undefined` and the caller must
  * decline to aggregate rather than assume 1:1 (ADR-0123).

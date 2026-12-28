@@ -15,6 +15,7 @@ function entry(domain: string): PortfolioEntry {
     renewalCost: 12,
     registrar: 'manual',
     verdict: Verdict.Drop,
+    decision: Verdict.Drop,
   } as PortfolioEntry;
 }
 
@@ -24,9 +25,8 @@ function harness(
 ): {
   inserted: Array<Record<string, unknown>>;
   portfolioRepo: {
-    findAll: ReturnType<typeof vi.fn>;
+    findOpen: ReturnType<typeof vi.fn>;
     delete: ReturnType<typeof vi.fn>;
-    updateVerdict: ReturnType<typeof vi.fn>;
   };
   outcomeRepo: { findByDomain: ReturnType<typeof vi.fn>; insert: ReturnType<typeof vi.fn> };
   notifier: { send: ReturnType<typeof vi.fn> };
@@ -34,9 +34,8 @@ function harness(
 } {
   const inserted: Array<Record<string, unknown>> = [];
   const portfolioRepo = {
-    findAll: vi.fn(async () => entries),
+    findOpen: vi.fn(async () => entries),
     delete: vi.fn(async () => undefined),
-    updateVerdict: vi.fn(async () => undefined),
   };
   const outcomeRepo = {
     findByDomain: vi.fn(async () => outcomes.filter((o) => o.domain === entries[0]?.domain)),
@@ -69,7 +68,6 @@ describe('DropExecutor', () => {
     expect(result.executed).toEqual(['alpha.com']);
     expect(h.inserted).toHaveLength(1);
     expect(h.inserted[0]?.['totalRenewalCostEur']).toBe(12);
-    expect(h.portfolioRepo.updateVerdict).toHaveBeenCalled();
     expect(h.portfolioRepo.delete).not.toHaveBeenCalled();
   });
 

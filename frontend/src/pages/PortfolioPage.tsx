@@ -27,10 +27,12 @@ import {
 } from '@/hooks/usePortfolio';
 import {
   previewPortfolioImport,
+  type ImportComparison,
   type PortfolioImportRow,
   type RegistrarImportKind,
   type UpdatePortfolioEntryInput,
 } from '@/api/portfolio';
+import { useRecordOutcome } from '@/hooks/useOutcomes';
 import { isValidIsoCalendarDate } from '@/lib/portfolio-import';
 import { Button } from '@/components/ui/button';
 import { downloadCsv, portfolioToCsv } from '@/lib/export-csv';
@@ -59,21 +61,25 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from '@/components/ui/alert-dialog';
+import { verdictLabel, verdictVariant } from '@/lib/verdict';
 import type { PortfolioEntry } from '@/types/domain';
 
 type RowData = PortfolioEntry;
 
-function verdictVariant(v: string) {
-  switch (v) {
-    case 'keep':
-      return 'success' as const;
-    case 'reprice':
-      return 'warning' as const;
-    case 'drop':
-      return 'danger' as const;
-    default:
-      return 'outline' as const;
-  }
+/** The decision of the person leads; the engine's opinion stays readable next to it. */
+function PositionBadge({ entry }: { entry: PortfolioEntry }) {
+  if (entry.closedAs) return <Badge variant="outline">{entry.closedAs}</Badge>;
+  if (!entry.decision)
+    return <Badge variant={verdictVariant(entry.verdict)}>{verdictLabel(entry.verdict)}</Badge>;
+  return (
+    <span className="inline-flex flex-col gap-0.5">
+      <Badge variant={verdictVariant(entry.decision)}>{entry.decision}</Badge>
+      <span className="text-[11px] text-text-muted">
+        your decision
+        {entry.decision !== entry.verdict && ` · engine: ${verdictLabel(entry.verdict)}`}
+      </span>
+    </span>
+  );
 }
 
 function daysUntilRenewal(renewalDate: string): number {
@@ -191,6 +197,35 @@ function RenewalEditor({
   );
 }
 
+/** What a second import changes, before it is confirmed. */
+function ComparisonSummary({ comparison }: { comparison: ImportComparison }) {
+  const { added, changed, missing, archived } = comparison;
+  const list = (names: string[]): string =>
+    names.slice(0, 10).join(', ') +
+    (names.length > 10 ? ` and ${String(names.length - 10)} more` : '');
+  return (
+    <div className="space-y-1 text-xs text-text-secondary" data-testid="import-comparison">
+      <p>
+        {added} new, {changed.length} to update.
+      </p>
+      {changed.slice(0, 10).map(({ domain, from, to }) => (
+        <p key={domain} className="text-text-muted">
+          {domain}: {from.renewalDate} at {money(from.renewalCost, from.renewalCurrency)} →{' '}
+          {to.renewalDate} at {money(to.renewalCost, to.renewalCurrency)}
+        </p>
+      ))}
+      {changed.length > 10 && <p>…and {changed.length - 10} more to update</p>}
+      {missing.length > 0 && (
+        <p className="text-warning">
+          Not in this file: {list(missing)}. Nothing happens to them: if you no longer hold them,
+          archive them from the portfolio.
+        </p>
+      )}
+      {archived.length > 0 && <p>Archived, left as they are: {list(archived)}.</p>}
+    </div>
+  );
+}
+
 /**
  * Import on-ramps belong on the Portfolio page, not only inside onboarding.
  * The contract is the registrar's own data: domain, renewal date, cost.
@@ -202,6 +237,7 @@ function ImportPanel({ onClose }: { onClose: () => void }) {
   const [error, setError] = useState<string | null>(null);
   const [rows, setRows] = useState<PortfolioImportRow[] | null>(null);
   const [warnings, setWarnings] = useState<string[]>([]);
+  const [comparison, setComparison] = useState<ImportComparison | undefined>();
   const importMutation = useImportPortfolio();
 
   const handlePreview = async () => {
@@ -221,6 +257,7 @@ function ImportPanel({ onClose }: { onClose: () => void }) {
       }
       setRows(result.rows);
       setWarnings(result.warnings);
+      setComparison(result.comparison);
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : 'The preview could not be loaded.');
     }
@@ -239,7 +276,8 @@ function ImportPanel({ onClose }: { onClose: () => void }) {
       <CardContent className="space-y-3">
         <p className="text-xs text-text-muted">
           Paste a registrar export. Dates and domains come from your registrar; the renewal cost is
-          the default you declare below, shown here before anything is saved.
+          the default you declare below, shown here before anything is saved. Import the same
+          registrar again at any time to refresh dates and prices.
         </p>
         <div className="flex flex-wrap gap-3">
           <div className="flex flex-col gap-1 text-xs text-text-muted">
@@ -324,6 +362,7 @@ function ImportPanel({ onClose }: { onClose: () => void }) {
             {rows.length > 25 && (
               <p className="text-xs text-text-muted">...and {rows.length - 25} more</p>
             )}
+            {comparison && <ComparisonSummary comparison={comparison} />}
             {warnings.map((warning) => (
               <p key={warning} className="text-xs text-warning">
                 {warning}
@@ -350,6 +389,30 @@ function ImportPanel({ onClose }: { onClose: () => void }) {
 
 export function PortfolioPage() {
   const { data: portfolio = [], isLoading, error } = usePortfolioList();
+  const [showArchive, setShowArchive] = useState(false);
+  const archivedCount = portfolio.filter((entry) => entry.closedAt).length;
+  const visible = useMemo(
+    () => portfolio.filter((entry) => Boolean(entry.closedAt) === showArchive),
+    [portfolio, showArchive],
+  );
+  const recordOutcome = useRecordOutcome();
+  const { mutate: mutateOutcome } = recordOutcome;
+  const moveDomain = useCallback(
+    (domain: string, type: 'dropped' | 'renewed'): void =>
+      mutateOutcome(
+        { domain, type, occurredAt: new Date().toISOString() },
+        {
+          onSuccess: () =>
+            toast.success(
+              type === 'dropped'
+                ? `${domain} archived: no more alerts, its history is kept`
+                : `${domain} is active again`,
+            ),
+          onError: (err: Error) => toast.error(err.message),
+        },
+      ),
+    [mutateOutcome],
+  );
   // A secret feed URL: the calendar app keeps renewal dates current by itself.
   const calendarFeed = useMutation({
     mutationFn: () => api.post<{ url: string }>('/tenant/notifications/calendar-feed'),
@@ -388,7 +451,7 @@ export function PortfolioPage() {
    */
   const requestVerdict = (domain: string, verdict: 'keep' | 'drop' | 'reprice'): void => {
     const toolVerdict = portfolio.find((entry) => entry.domain === domain)?.verdict ?? 'unknown';
-    if (toolVerdict !== verdict && toolVerdict !== 'unknown') {
+    if (toolVerdict !== verdict && toolVerdict !== 'unknown' && toolVerdict !== 'undecided') {
       setReasonPrompt({ domain, verdict, toolVerdict });
       setReason('');
       return;
@@ -468,10 +531,9 @@ export function PortfolioPage() {
       col.accessor('verdict', {
         header: 'Verdict',
         cell: (info) => {
-          const v = info.getValue();
           return (
             <div className="flex items-center gap-2">
-              <Badge variant={verdictVariant(v)}>{v}</Badge>
+              <PositionBadge entry={info.row.original} />
               {info.row.original.verdictReason && (
                 <span
                   className="text-xs text-text-muted truncate max-w-32 cursor-help"
@@ -491,6 +553,13 @@ export function PortfolioPage() {
         header: '',
         cell: (info) => {
           const domain = info.row.original.domain;
+          if (info.row.original.closedAt) {
+            return (
+              <Button size="sm" variant="outline" onClick={() => moveDomain(domain, 'renewed')}>
+                Reactivate
+              </Button>
+            );
+          }
           const isUpdating = updateVerdict.isPending && updateVerdict.variables?.domain === domain;
           return (
             <div className="flex items-center gap-1">
@@ -527,6 +596,9 @@ export function PortfolioPage() {
                     Drop
                   </DropdownMenuItem>
                   <DropdownMenuSeparator />
+                  <DropdownMenuItem onClick={() => moveDomain(domain, 'dropped')}>
+                    Archive (not renewing)
+                  </DropdownMenuItem>
                   <AlertDialog>
                     <AlertDialogTrigger asChild>
                       <DropdownMenuItem
@@ -541,8 +613,9 @@ export function PortfolioPage() {
                       <AlertDialogHeader>
                         <AlertDialogTitle>Remove from portfolio?</AlertDialogTitle>
                         <AlertDialogDescription>
-                          This will permanently remove <strong>{domain}</strong> and all its
-                          outcomes from your portfolio. This action cannot be undone.
+                          This permanently deletes <strong>{domain}</strong> with its history: a
+                          recorded renewal saving is lost too. To stop alerts and free the slot but
+                          keep the history, use &quot;Archive (not renewing)&quot; instead.
                         </AlertDialogDescription>
                       </AlertDialogHeader>
                       <AlertDialogFooter>
@@ -563,10 +636,10 @@ export function PortfolioPage() {
         },
       }),
     ];
-  }, [expandedDomain, updateVerdict, removeDomain, renewalDrafts, setRenewalDraft]);
+  }, [expandedDomain, updateVerdict, removeDomain, renewalDrafts, setRenewalDraft, moveDomain]);
 
   const table = useReactTable({
-    data: portfolio,
+    data: visible,
     columns,
     state: { sorting, columnFilters, globalFilter },
     onSortingChange: setSorting,
@@ -625,6 +698,16 @@ export function PortfolioPage() {
             onChange={(e) => setGlobalFilter(e.target.value)}
             className="w-48 h-8 text-xs"
           />
+          {(archivedCount > 0 || showArchive) && (
+            <Button
+              variant="outline"
+              size="sm"
+              aria-pressed={showArchive}
+              onClick={() => setShowArchive((previous) => !previous)}
+            >
+              {showArchive ? 'Show active' : `Archive (${String(archivedCount)})`}
+            </Button>
+          )}
           <Button
             variant="outline"
             size="sm"
@@ -743,9 +826,9 @@ export function PortfolioPage() {
                             : '—'}
                         </p>
                       </div>
-                      <Badge variant={verdictVariant(entry.verdict)}>{entry.verdict}</Badge>
+                      <PositionBadge entry={entry} />
                     </div>
-                    {days != null && (
+                    {days != null && !entry.closedAt && (
                       <p className={days <= 60 ? 'text-xs text-danger' : 'text-xs text-text-muted'}>
                         {days <= 0
                           ? `Renewal overdue by ${Math.abs(days)} days`
@@ -768,19 +851,29 @@ export function PortfolioPage() {
                     <p className="text-[11px] text-text-muted" role="note">
                       Estimates, not appraisals. Verify before you spend.
                     </p>
-                    <div className="grid grid-cols-3 gap-2">
-                      {(['keep', 'reprice', 'drop'] as const).map((verdict) => (
-                        <Button
-                          key={verdict}
-                          size="sm"
-                          variant="outline"
-                          disabled={updateVerdict.isPending}
-                          onClick={() => requestVerdict(entry.domain, verdict)}
-                        >
-                          {verdict.charAt(0).toUpperCase() + verdict.slice(1)}
-                        </Button>
-                      ))}
-                    </div>
+                    {entry.closedAt ? (
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={() => moveDomain(entry.domain, 'renewed')}
+                      >
+                        Reactivate
+                      </Button>
+                    ) : (
+                      <div className="grid grid-cols-3 gap-2">
+                        {(['keep', 'reprice', 'drop'] as const).map((verdict) => (
+                          <Button
+                            key={verdict}
+                            size="sm"
+                            variant="outline"
+                            disabled={updateVerdict.isPending}
+                            onClick={() => requestVerdict(entry.domain, verdict)}
+                          >
+                            {verdict.charAt(0).toUpperCase() + verdict.slice(1)}
+                          </Button>
+                        ))}
+                      </div>
+                    )}
                   </CardContent>
                 </Card>
               );
@@ -856,6 +949,16 @@ export function PortfolioPage() {
                                 </p>
                               </div>
                             )}
+                            {row.original.decisionReason && (
+                              <div className="col-span-2">
+                                <span className="text-text-muted text-xs uppercase tracking-wider block mb-1">
+                                  Your reason
+                                </span>
+                                <p className="text-text-secondary whitespace-pre-wrap">
+                                  {row.original.decisionReason}
+                                </p>
+                              </div>
+                            )}
                             {row.original.notes && (
                               <div className="col-span-2">
                                 <span className="text-text-muted text-xs uppercase tracking-wider block mb-1">
@@ -878,7 +981,7 @@ export function PortfolioPage() {
 
           <div className="flex items-center justify-between text-sm text-text-muted">
             <span>
-              Showing {table.getRowModel().rows.length} of {portfolio.length} domains
+              Showing {table.getRowModel().rows.length} of {visible.length} domains
             </span>
             <div className="flex items-center gap-2">
               <Button

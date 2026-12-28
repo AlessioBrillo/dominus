@@ -116,8 +116,11 @@ export class PruneHandler implements JobHandler<PrunePayload, PruneResult> {
     ).toISOString();
     const deletedOffers = (
       await this.deps.provider.exec(
-        'DELETE FROM listing_offers WHERE COALESCE(responded_at, created_at) < ?',
-        [offersCutoff],
+        // No COALESCE: responded_at is TEXT and created_at a timestamp on PostgreSQL.
+        `DELETE FROM listing_offers
+          WHERE (responded_at IS NOT NULL AND responded_at < ?)
+             OR (responded_at IS NULL AND created_at < ?)`,
+        [offersCutoff, offersCutoff],
       )
     ).changes;
 

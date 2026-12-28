@@ -253,7 +253,7 @@ The \`/public\` and \`/api/health\` endpoints are unauthenticated.`,
         tags: ['Portfolio'],
         summary: 'Import registrar renewal dates and costs',
         description:
-          'Accepts domain, YYYY-MM-DD renewalDate and renewalCost; optional acquiredAt, acquisitionCost and registrar. Invalid dates are refused. Omitted fields are explicitly labelled manual with zero recorded spend.',
+          'Accepts domain, YYYY-MM-DD renewalDate and renewalCost; optional acquiredAt, acquisitionCost and registrar. Domains already tracked are updated without using the allowance; nothing is removed. At most 2,500 rows. Invalid dates are refused. Omitted fields are explicitly labelled manual with zero recorded spend.',
         requestBody: {
           required: true,
           content: {
@@ -291,6 +291,9 @@ The \`/public\` and \`/api/health\` endpoints are unauthenticated.`,
                   type: 'object',
                   properties: {
                     imported: { type: 'integer' },
+                    updated: { type: 'integer' },
+                    unchanged: { type: 'integer' },
+                    archived: { type: 'array', items: { type: 'string' } },
                     errors: {
                       type: 'array',
                       items: {
@@ -306,6 +309,75 @@ The \`/public\` and \`/api/health\` endpoints are unauthenticated.`,
               },
             },
           },
+          '400': { $ref: '#/components/responses/ValidationError' },
+        },
+      },
+    },
+    '/api/v1/portfolio/decisions': {
+      post: {
+        tags: ['Portfolio'],
+        summary: 'Record one decision for up to 500 domains',
+        description:
+          'All or nothing. `decision: null` withdraws the decision. A reason is required when any domain has an engine verdict that differs from the decision.',
+        requestBody: {
+          required: true,
+          content: {
+            'application/json': {
+              schema: {
+                type: 'object',
+                required: ['domains', 'decision'],
+                properties: {
+                  domains: {
+                    type: 'array',
+                    minItems: 1,
+                    maxItems: 500,
+                    items: { type: 'string' },
+                  },
+                  decision: {
+                    type: 'string',
+                    nullable: true,
+                    enum: ['keep', 'drop', 'reprice', null],
+                  },
+                  reason: { type: 'string', maxLength: 2000 },
+                },
+              },
+            },
+          },
+        },
+        responses: {
+          '200': { description: 'Decision saved for every domain' },
+          '400': { $ref: '#/components/responses/ValidationError' },
+          '404': { $ref: '#/components/responses/NotFound' },
+        },
+      },
+    },
+    '/api/v1/portfolio/decisions/confirm-drops': {
+      post: {
+        tags: ['Portfolio'],
+        summary: 'Confirm that auto-renew is off for decided drops',
+        description:
+          'Records a dropped outcome and archives each domain. Domains not decided as a drop, or already archived, are skipped.',
+        requestBody: {
+          required: true,
+          content: {
+            'application/json': {
+              schema: {
+                type: 'object',
+                required: ['domains'],
+                properties: {
+                  domains: {
+                    type: 'array',
+                    minItems: 1,
+                    maxItems: 500,
+                    items: { type: 'string' },
+                  },
+                },
+              },
+            },
+          },
+        },
+        responses: {
+          '200': { description: 'The domains recorded as dropped' },
           '400': { $ref: '#/components/responses/ValidationError' },
         },
       },
@@ -951,145 +1023,6 @@ The \`/public\` and \`/api/health\` endpoints are unauthenticated.`,
         },
       },
     },
-    '/api/v1/tenant/credentials': {
-      get: {
-        tags: ['Tenant Credentials'],
-        summary: 'List configured credential providers for the current tenant',
-        description:
-          'Returns metadata only (provider name, scope, updated at). Never returns secrets. Requires VAULT_ENCRYPTION_KEY to be set.',
-        responses: {
-          '200': {
-            description: 'Credential metadata list',
-            content: {
-              'application/json': {
-                schema: {
-                  type: 'object',
-                  properties: {
-                    credentials: {
-                      type: 'array',
-                      items: {
-                        type: 'object',
-                        properties: {
-                          providerType: {
-                            type: 'string',
-                            enum: ['registrar', 'parking', 'adsense', 'gsc', 'marketplace'],
-                          },
-                          providerName: { type: 'string' },
-                          accountId: { type: ['string', 'null'] },
-                          credentialScope: { type: ['string', 'null'] },
-                          updatedAt: { type: 'string', format: 'date-time' },
-                          createdAt: { type: 'string', format: 'date-time' },
-                          configured: { type: 'boolean' },
-                        },
-                      },
-                    },
-                  },
-                },
-              },
-            },
-          },
-          '501': { $ref: '#/components/responses/ValidationError' },
-        },
-      },
-    },
-    '/api/v1/tenant/credentials/{providerType}/{providerName}': {
-      put: {
-        tags: ['Tenant Credentials'],
-        summary: 'Store or replace a provider credential for the current tenant',
-        description:
-          'The secret is encrypted at rest (AES-256-GCM over a scrypt-derived key from VAULT_ENCRYPTION_KEY) and never returned in plaintext.',
-        parameters: [
-          {
-            name: 'providerType',
-            in: 'path',
-            required: true,
-            schema: {
-              type: 'string',
-              enum: ['registrar', 'parking', 'adsense', 'gsc', 'marketplace'],
-            },
-          },
-          {
-            name: 'providerName',
-            in: 'path',
-            required: true,
-            schema: { type: 'string', minLength: 1, maxLength: 100 },
-          },
-        ],
-        requestBody: {
-          required: true,
-          content: {
-            'application/json': {
-              schema: {
-                type: 'object',
-                required: ['secret'],
-                properties: {
-                  secret: { type: 'string', minLength: 1, maxLength: 10000 },
-                  accountId: { type: ['string', 'null'], maxLength: 200 },
-                  credentialScope: { type: ['string', 'null'], maxLength: 200 },
-                },
-              },
-            },
-          },
-        },
-        responses: {
-          '200': {
-            description: 'Credential stored',
-            content: {
-              'application/json': {
-                schema: {
-                  type: 'object',
-                  properties: {
-                    ok: { type: 'boolean' },
-                    providerType: { type: 'string' },
-                    providerName: { type: 'string' },
-                    message: { type: 'string' },
-                  },
-                },
-              },
-            },
-          },
-          '501': { $ref: '#/components/responses/ValidationError' },
-        },
-      },
-      delete: {
-        tags: ['Tenant Credentials'],
-        summary: 'Delete a provider credential for the current tenant',
-        parameters: [
-          {
-            name: 'providerType',
-            in: 'path',
-            required: true,
-            schema: {
-              type: 'string',
-              enum: ['registrar', 'parking', 'adsense', 'gsc', 'marketplace'],
-            },
-          },
-          {
-            name: 'providerName',
-            in: 'path',
-            required: true,
-            schema: { type: 'string', minLength: 1, maxLength: 100 },
-          },
-        ],
-        responses: {
-          '200': {
-            description: 'Credential deleted',
-            content: {
-              'application/json': {
-                schema: {
-                  type: 'object',
-                  properties: {
-                    ok: { type: 'boolean' },
-                    deleted: { type: 'boolean' },
-                  },
-                },
-              },
-            },
-          },
-          '501': { $ref: '#/components/responses/ValidationError' },
-        },
-      },
-    },
     '/api/v1/tenant/notifications': {
       get: {
         tags: ['Tenant Notifications'],
@@ -1586,7 +1519,14 @@ The \`/public\` and \`/api/health\` endpoints are unauthenticated.`,
           acquisitionCost: { type: 'number' },
           renewalCost: { type: 'number' },
           registrar: { type: 'string' },
-          dropVerdict: { type: 'string' },
+          verdict: {
+            type: 'string',
+            enum: ['keep', 'drop', 'reprice', 'undecided'],
+            description: 'The opinion of the engine; undecided means no market evidence',
+          },
+          verdictReason: { type: 'string' },
+          decision: { type: 'string', enum: ['keep', 'drop', 'reprice'] },
+          askingPriceEur: { type: 'number' },
           notes: { type: 'string' },
         },
       },

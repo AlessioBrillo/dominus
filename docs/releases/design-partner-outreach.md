@@ -73,6 +73,17 @@ limited cohort, not a discount ([founding-cohort.md](founding-cohort.md)).
    how you decide what to keep. One import, one decision, then you tell me what
    was missing. Worth ten minutes of your time?
 
+### The price increase (any channel, while it is news)
+
+Wholesale .com rose from $10.26 to $10.97 on 1 November 2026; .net rises from
+$10.91 to $12.00 on 1 March 2027. Check both before sending.
+
+**Subject: Which .net names will you still renew in March?**
+Hi [name] — the .net wholesale price goes from $10.91 to $12.00 on 1 March. I
+am building an open-source tool that goes through a whole renewal list and
+records one keep/drop decision per name, with the reason. Would you run yours
+through it before the increase and tell me where it got in your way?
+
 ### NamePros (four variants)
 
 7. **Subject: Does the keep/drop verdict match how you decide?**

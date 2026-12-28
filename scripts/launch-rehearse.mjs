@@ -118,6 +118,7 @@ function fixtureEnv() {
     LEGAL_REGISTERED_ADDRESS: 'Acceptance Lab, Via Test 1, 00100 Roma',
     LEGAL_VAT_ID: 'IT00000000000',
     LEGAL_REA_NUMBER: 'PR-000000',
+    LEGAL_REGISTRO_IMPRESE: 'Acceptance Register',
     LEGAL_PEC: 'acceptance@example.invalid',
     LEGAL_CONTACT_EMAIL: 'acceptance@example.invalid',
     LEGAL_PRIVACY_EMAIL: 'privacy@example.invalid',

@@ -48,6 +48,17 @@ function* walk(dir) {
   }
 }
 
+// A table under the strict row-level-security policy (migration 0070) rejects
+// the column DEFAULT 'default': an INSERT must name tenant_id, or it fails on
+// PostgreSQL only. public_scores is the one exception (its tenant is 'public').
+const rlsSource = readFileSync('src/db/migrations/0070_close_the_rls_default.ts', 'utf8');
+const RLS_TABLES = new Set(
+  [...rlsSource.matchAll(/^\s+'([a-z_]+)',$/gm)]
+    .map((m) => m[1])
+    .filter((t) => t !== 'public_scores'),
+);
+const INSERT_RE = /INSERT\s+INTO\s+([a-z_]+)\s*\(([^)]*)\)/gi;
+
 const problems = [];
 for (const root of ROOTS) {
   let files;
@@ -57,7 +68,16 @@ for (const root of ROOTS) {
     continue;
   }
   for (const file of files) {
-    const lines = readFileSync(file, 'utf8').split('\n');
+    const text = readFileSync(file, 'utf8');
+    for (const m of text.matchAll(INSERT_RE)) {
+      if (RLS_TABLES.has(m[1]) && !/\btenant_id\b/.test(m[2])) {
+        const line = text.slice(0, m.index).split('\n').length;
+        problems.push(
+          `${relative('.', file)}:${line}  INSERT INTO ${m[1]} without tenant_id: the row-level-security policy rejects the column default`,
+        );
+      }
+    }
+    const lines = text.split('\n');
     lines.forEach((line, i) => {
       const trimmed = line.trim();
       if (trimmed.startsWith('//') || trimmed.startsWith('*') || trimmed.startsWith('/*')) return;

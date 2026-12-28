@@ -9,11 +9,18 @@ export interface PortfolioListResponse {
 /** The API wraps each entry in a renewal-clock envelope: `{ entry, renewalClock }`. */
 export function fetchPortfolioEntries(signal?: AbortSignal): Promise<PortfolioEntry[]> {
   return api
-    .get<{ portfolio: Array<{ entry: PortfolioEntry; renewalClock: unknown }> }>(
-      '/portfolio',
-      signal,
-    )
-    .then((data) => data.portfolio.map((item) => item.entry));
+    .get<{
+      portfolio: Array<{
+        entry: PortfolioEntry;
+        renewalClock: unknown;
+        renewalEur?: NonNullable<PortfolioEntry['renewalEur']>;
+      }>;
+    }>('/portfolio', signal)
+    .then((data) =>
+      data.portfolio.map(({ entry, renewalEur }) =>
+        renewalEur ? { ...entry, renewalEur } : entry,
+      ),
+    );
 }
 
 export function fetchPortfolio(): Promise<PortfolioListResponse> {
@@ -30,6 +37,22 @@ export interface PortfolioImportRow {
   renewalCost: number;
   renewalCurrency?: string;
   registrar?: string;
+  /** The file had no price: the cost is the declared default. */
+  costIsDefault?: boolean;
+}
+
+interface RenewalFacts {
+  renewalDate: string;
+  renewalCost: number;
+  renewalCurrency: string;
+}
+
+/** What the import would do to the domains already tracked. */
+export interface ImportComparison {
+  added: number;
+  changed: Array<{ domain: string; from: RenewalFacts; to: RenewalFacts }>;
+  missing: string[];
+  archived: string[];
 }
 
 export interface PortfolioImportPreviewResponse {
@@ -38,6 +61,7 @@ export interface PortfolioImportPreviewResponse {
   rows: PortfolioImportRow[];
   warnings: string[];
   error?: string;
+  comparison?: ImportComparison;
 }
 
 /** Dry-run: normalise a registrar export without writing anything. */
@@ -53,12 +77,19 @@ export function previewPortfolioImport(input: {
 
 export interface PortfolioImportResponse {
   imported: number;
+  updated?: number;
+  overLimit?: { count: number; limitValue: number | null };
   errors: Array<{ domain: string; error: string }>;
 }
 
 /** Import registrar renewal dates: never guess a date or a cost. */
 export function importPortfolio(domains: PortfolioImportRow[]): Promise<PortfolioImportResponse> {
   return api.post<PortfolioImportResponse>('/portfolio/import', { domains });
+}
+
+/** The answer to "did you renew it?" once the renewal date has passed. */
+export function confirmRenewal(domain: string, renewed: boolean): Promise<{ ok: boolean }> {
+  return api.post<{ ok: boolean }>(`/portfolio/${encodeURIComponent(domain)}/renewal`, { renewed });
 }
 
 export interface RescoreResponse {
@@ -92,6 +123,25 @@ export function updateVerdict(domain: string, input: UpdateVerdictInput): Promis
   return api.patch<{ ok: boolean }>(`/portfolio/${encodeURIComponent(domain)}/verdict`, input);
 }
 
+export type Decision = 'keep' | 'drop' | 'reprice';
+
+/** Domains one group request can carry; the server refuses more. */
+export const MAX_GROUP = 500;
+
+/** One decision for a group; `null` withdraws it. */
+export function decide(input: {
+  domains: string[];
+  decision: Decision | null;
+  reason?: string;
+}): Promise<{ decided: number }> {
+  return api.post<{ decided: number }>('/portfolio/decisions', input);
+}
+
+/** Auto-renew is off for these decided drops: record the saving. */
+export function confirmDrops(domains: string[]): Promise<{ dropped: string[] }> {
+  return api.post<{ dropped: string[] }>('/portfolio/decisions/confirm-drops', { domains });
+}
+
 export function removeFromPortfolio(domain: string): Promise<void> {
   return api.delete<void>(`/portfolio/${encodeURIComponent(domain)}`);
 }
@@ -101,6 +151,8 @@ export interface UpdatePortfolioEntryInput {
   renewalDate?: string;
   acquisitionCost?: number;
   renewalCost?: number;
+  /** `null` clears it. */
+  askingPriceEur?: number | null;
 }
 
 export function updatePortfolioEntry(
@@ -114,12 +166,15 @@ export interface RenewalSavingsResponse {
   /** Money actually avoided. Never a projection. */
   realisedAvoidedRenewalEur: number;
   count: number;
+  /** Avoided renewals with no exchange rate when recorded: not in the total. */
+  unconvertedCount?: number;
   available: boolean;
   events: Array<{
     domain: string;
     occurredAt: string;
     renewalDate: string;
     amountEur: number;
+    native?: { amount: number; currency: string; rate: number; rateDate: string };
   }>;
 }
 

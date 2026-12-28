@@ -78,7 +78,6 @@ import {
   createOnboardingRouter,
   createDocsRouter,
   createWorkerRouter,
-  createTenantCredentialsRouter,
   createTenantNotificationsRouter,
   createTenantDataRouter,
   createPublicRouter,
@@ -381,6 +380,11 @@ async function main(): Promise<void> {
     );
   }
 
+  // A registrar list of 2,500 domains does not fit the default body limit.
+  app.use(
+    ['/api/v1/portfolio/import', '/api/v1/onboarding/portfolio/import'],
+    express.json({ limit: '2mb' }),
+  );
   app.use(express.json({ limit: '100kb' }));
   app.use(createRequestLogger(logger));
 
@@ -406,7 +410,11 @@ async function main(): Promise<void> {
         const tenantId = await deps.tenantNotificationService.tenantForCalendarToken(token);
         if (tenantId === undefined) return undefined;
         return runWithTenant(tenantId, async () =>
-          portfolioToIcs((await deps.portfolioManager.list()).map((item) => item.entry)),
+          portfolioToIcs(
+            (await deps.portfolioManager.list())
+              .map((item) => item.entry)
+              .filter((entry) => entry.closedAt === undefined),
+          ),
         );
       },
       dropVerdictConfig: {
@@ -646,6 +654,8 @@ async function main(): Promise<void> {
         });
       },
       deps.eventRepo,
+      (domain) => deps.portfolioManager.dropReceipt(domain),
+      (domain) => deps.portfolioManager.assertCanReopen(domain),
     ),
   );
   protectedRouter.use(
@@ -660,7 +670,13 @@ async function main(): Promise<void> {
   const renewalSavings = new RenewalSavingsService(deps.outcomeRepo, deps.portfolioRepo);
   protectedRouter.use(
     '/portfolio',
-    createPortfolioRouter(deps.portfolioManager, deps.outcomeRepo, renewalSavings, deps.eventRepo),
+    createPortfolioRouter(
+      deps.portfolioManager,
+      deps.outcomeRepo,
+      renewalSavings,
+      deps.eventRepo,
+      () => deps.jobQueueService.enqueuePortfolioRescore(),
+    ),
   );
   protectedRouter.use(
     '/runs',
@@ -716,6 +732,7 @@ async function main(): Promise<void> {
       deps.portfolioManager,
       deps.eventRepo,
       deps.sampleEngine,
+      () => deps.jobQueueService.enqueuePortfolioRescore(),
     ),
   );
   protectedRouter.use('/purchase', createPurchaseRouter(deps.purchaseService));
@@ -739,7 +756,6 @@ async function main(): Promise<void> {
     createListingsRouter(deps.listingManager, deps.tenantListingSettingsRepo),
   );
   protectedRouter.use('/sustainability', createSustainabilityRouter(deps.sustainabilityService));
-  protectedRouter.use('/tenant/credentials', createTenantCredentialsRouter(deps.credentialVault));
   protectedRouter.use(
     '/tenant/notifications',
     createTenantNotificationsRouter(deps.tenantNotificationService),

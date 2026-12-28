@@ -35,11 +35,40 @@ function fakeBillingService(overrides: Partial<BillingService> = {}): BillingSer
 }
 
 describe('billing router', () => {
-  it('sells only the Pro plan self-service (ADR-0111)', async () => {
+  it('sells Pro and Portfolio self-service (ADR-0124)', async () => {
     const res = await request(buildApp(fakeBillingService())).get('/billing');
     expect(res.status).toBe(200);
     const ids = res.body.plans.map((p: { id: string }) => p.id);
-    expect(ids).toEqual(['pro']);
+    expect(ids).toEqual(['pro', 'team']);
+    expect(res.body.plans.every((p: { available: boolean }) => p.available)).toBe(true);
+  });
+
+  it('does not offer a plan whose prices are not configured', async () => {
+    const service = fakeBillingService({
+      resolvePriceId: vi.fn((plan: string, interval: string) =>
+        plan === 'pro' ? `price_pro_${interval}` : undefined,
+      ),
+    });
+    const res = await request(buildApp(service)).get('/billing');
+    expect(
+      res.body.plans.map((p: { id: string; available: boolean }) => [p.id, p.available]),
+    ).toEqual([
+      ['pro', true],
+      ['team', false],
+    ]);
+  });
+
+  it('accepts a Portfolio checkout and still refuses Enterprise without a custom price', async () => {
+    const service = fakeBillingService();
+    const checkout = (plan: string): request.Test =>
+      request(buildApp(service)).post('/billing/checkout').send({
+        plan,
+        interval: 'month',
+        successUrl: 'https://dominus.app/billing?ok=1',
+        cancelUrl: 'https://dominus.app/billing?cancel=1',
+      });
+    expect((await checkout('team')).status).toBe(200);
+    expect((await checkout('enterprise')).status).toBe(400);
   });
 
   it('accepts an annual Pro checkout and forwards the interval', async () => {

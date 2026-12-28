@@ -109,22 +109,22 @@ for (const { entity, sourceDir, exclude = [], pattern } of COUNTED_ENTITIES) {
     continue;
   }
   checksRun += 1;
-for (const doc of DOC_FILES) {
-  // ADRs are immutable point-in-time records (see docs/adr/README.md): a
-  // count quoted in ADR-0027 was true when it was written, so it is not
-  // drift. Everything else is maintained documentation.
-  if (rel(doc).startsWith('docs/adr/')) continue;
-  const text = readDoc(doc);
-  let match;
-  pattern.lastIndex = 0;
-  while ((match = pattern.exec(text)) !== null) {
-    const claimed = Number(match[1]);
-    if (claimed !== actual) {
-      const line = text.slice(0, match.index).split('\n').length;
-      fail(`${rel(doc)}:${line} claims ${claimed} ${entity} but ${sourceDir} has ${actual}`);
+  for (const doc of DOC_FILES) {
+    // ADRs are immutable point-in-time records (see docs/adr/README.md): a
+    // count quoted in ADR-0027 was true when it was written, so it is not
+    // drift. Everything else is maintained documentation.
+    if (rel(doc).startsWith('docs/adr/')) continue;
+    const text = readDoc(doc);
+    let match;
+    pattern.lastIndex = 0;
+    while ((match = pattern.exec(text)) !== null) {
+      const claimed = Number(match[1]);
+      if (claimed !== actual) {
+        const line = text.slice(0, match.index).split('\n').length;
+        fail(`${rel(doc)}:${line} claims ${claimed} ${entity} but ${sourceDir} has ${actual}`);
+      }
     }
   }
-}
 }
 
 /* ------------------------------------------------------------------ *
@@ -154,8 +154,8 @@ const RETIRED_SYMBOLS = [
     why: 'never existed',
   },
   {
-    symbol: 'GoogleAdsKeywordProvider',
-    why: 'the real class is GoogleAdsProvider',
+    symbol: 'GoogleAdsProvider',
+    why: 'removed by ADR-0127',
   },
   {
     symbol: 'NameBioCompsProvider',
@@ -240,7 +240,9 @@ for (const { concept, pattern, allowIn } of RETIRED_CONCEPTS) {
       const line = text.slice(0, match.index).split('\n').length;
       // "Kubernetes" inside an explicit removal note is fine.
       const lineText = text.split('\n')[line - 1] ?? '';
-      if (/removed|no longer|dropped|retired|not provided|not shipped|unsupported/i.test(lineText)) {
+      if (
+        /removed|no longer|dropped|retired|not provided|not shipped|unsupported/i.test(lineText)
+      ) {
         continue;
       }
       fail(`${p}:${line} mentions retired concept "${match[0]}" (${concept})`);
@@ -324,7 +326,9 @@ for (const doc of DOC_FILES) {
  * Check 6 — ADR index must cover every ADR file and vice versa
  * ------------------------------------------------------------------ */
 const ADR_DIR = 'docs/adr';
-const adrFiles = listFiles(ADR_DIR).filter((f) => /^\d{4}-/.test(f)).sort();
+const adrFiles = listFiles(ADR_DIR)
+  .filter((f) => /^\d{4}-/.test(f))
+  .sort();
 const indexPath = join(root, ADR_DIR, 'README.md');
 
 if (!existsSync(indexPath)) {
@@ -338,8 +342,8 @@ if (!existsSync(indexPath)) {
     }
   }
   // The reverse direction catches index rows pointing at deleted ADRs.
-  const indexLinks = [...indexText.matchAll(/\]\((\.\/[^)\s]+)\)/g)].map((m) =>
-    m[1].replace(/^\.\//, '').split('#')[0],
+  const indexLinks = [...indexText.matchAll(/\]\((\.\/[^)\s]+)\)/g)].map(
+    (m) => m[1].replace(/^\.\//, '').split('#')[0],
   );
   for (const linked of indexLinks) {
     if (linked.endsWith('/') || linked.length === 0) continue;
@@ -382,7 +386,9 @@ for (const doc of DOC_FILES) {
  * Report
  * ------------------------------------------------------------------ */
 if (failures.length > 0) {
-  console.error(`check-doc-drift: FAILED (${failures.length} problem(s) across ${checksRun} checks)`);
+  console.error(
+    `check-doc-drift: FAILED (${failures.length} problem(s) across ${checksRun} checks)`,
+  );
   for (const f of failures.slice(0, 60)) console.error(`  - ${f}`);
   if (failures.length > 60) console.error(`  ... and ${failures.length - 60} more`);
   console.error(

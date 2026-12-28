@@ -19,6 +19,9 @@ vi.mock('@/api/portfolio', () => ({
   }),
 }));
 
+vi.mock('@/api/outcomes', () => ({ createOutcome: vi.fn().mockResolvedValue({}) }));
+
+import { createOutcome } from '@/api/outcomes';
 import { PortfolioPage } from '../PortfolioPage';
 import { fetchPortfolio, updatePortfolioEntry, updateVerdict } from '@/api/portfolio';
 import { createWrapper } from '@/hooks/__tests__/test-utils';
@@ -210,5 +213,34 @@ describe('PortfolioPage', () => {
     const cards = within(screen.getByTestId('portfolio-cards'));
     expect(cards.getByLabelText('Renewal date for keep-domain.com')).toHaveValue('2027-01-01');
     expect(cards.getByLabelText('Renewal cost for keep-domain.com')).toHaveValue(12);
+  });
+
+  it('shows the decision of the person next to the opinion of the engine', async () => {
+    vi.mocked(fetchPortfolio).mockResolvedValue({
+      portfolio: [{ ...mockPortfolio[1]!, decision: 'keep' }],
+    });
+    render(<PortfolioPage />, { wrapper: createWrapper() });
+    expect((await screen.findAllByText(/your decision · engine: drop/)).length).toBeGreaterThan(0);
+  });
+
+  it('keeps archived domains out of the active list and can reactivate them', async () => {
+    vi.mocked(fetchPortfolio).mockResolvedValue({
+      portfolio: [
+        mockPortfolio[0]!,
+        { ...mockPortfolio[1]!, closedAt: '2026-12-01T00:00:00Z', closedAs: 'dropped' },
+      ],
+    });
+    render(<PortfolioPage />, { wrapper: createWrapper() });
+    await screen.findAllByText('keep-domain.com');
+    expect(screen.queryByText('drop-domain.net')).not.toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole('button', { name: 'Archive (1)' }));
+    expect(screen.queryByText('keep-domain.com')).not.toBeInTheDocument();
+    await userEvent.click(screen.getAllByRole('button', { name: 'Reactivate' })[0]!);
+    await waitFor(() =>
+      expect(createOutcome).toHaveBeenCalledWith(
+        expect.objectContaining({ domain: 'drop-domain.net', type: 'renewed' }),
+      ),
+    );
   });
 });

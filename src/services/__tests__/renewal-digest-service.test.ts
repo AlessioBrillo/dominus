@@ -67,9 +67,39 @@ describe('RenewalDigestService', () => {
     expect(send).toHaveBeenCalledWith(expect.objectContaining({ to: 'owner@example.com' }));
     const message = send.mock.calls[0]?.[0] as { text: string };
     expect(message.text).toContain('alpha.com');
-    expect(message.text).not.toContain('old.com');
+    expect(message.text).toMatch(/did you renew them\?\n- old\.com/);
     expect(message.text).toContain('€18.00');
     expect(message.text).not.toContain('projected saving');
+  });
+
+  it('asks only about undecided domains and lists the drops to carry out apart', async () => {
+    const send = vi.fn();
+    const decided = (domain: string, decision: string): unknown => {
+      const item = entry(domain, soon, 'keep');
+      return { ...item, entry: { ...item.entry, decision } };
+    };
+    const service = new RenewalDigestService({
+      portfolioManager: {
+        listMonitored: vi
+          .fn()
+          .mockResolvedValue([
+            entry('open.com', soon, 'keep'),
+            decided('kept.com', 'keep'),
+            decided('leaving.com', 'drop'),
+          ]),
+      } as unknown as PortfolioManager,
+      savings: {
+        getRealised: vi.fn().mockResolvedValue({ realisedAvoidedRenewalEur: 0, count: 0 }),
+      },
+      mailer: { configured: true, send } as unknown as Mailer,
+      recipient: vi.fn().mockResolvedValue({ to: 'owner@example.com' }),
+    });
+
+    await service.sendForTenant('t1');
+    const { text } = send.mock.calls[0]?.[0] as { text: string };
+    expect(text).toMatch(/needing a decision:\n- open\.com/);
+    expect(text).toMatch(/then confirm:\n- leaving\.com/);
+    expect(text).not.toContain('kept.com');
   });
 
   it('does not send when no mailer is configured but still reports the counts', async () => {

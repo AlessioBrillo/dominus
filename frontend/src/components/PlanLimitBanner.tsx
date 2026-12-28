@@ -13,6 +13,7 @@ export function PlanLimitBanner() {
     queryFn: () => fetchUsageHistory(1),
     enabled: hosted,
   });
+  const plan = data?.[0]?.plan;
   const domains = data?.[0]?.usage.domains_tracked;
   if (!hosted || !domains?.limitValue || domains.currentUsage < domains.limitValue) return null;
 
@@ -23,7 +24,11 @@ export function PlanLimitBanner() {
         : `Your plan covers ${String(domains.limitValue)} domains and all of them are used. Domains beyond that get no verdict and no renewal reminder.`}{' '}
       {status === 'cloud_paid' ? (
         <Link to="/billing" className="underline">
-          See Pro
+          {plan === 'free'
+            ? 'See the paid plans'
+            : plan === 'pro'
+              ? 'See Portfolio'
+              : 'See billing'}
         </Link>
       ) : (
         'Larger plans are not on sale yet: tell us through Feedback if you need one.'

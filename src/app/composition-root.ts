@@ -108,6 +108,7 @@ import { RDAP_ORG_UNIVERSAL } from '../providers/rdap/rdap-bootstrap.js';
 import { rdapUrlOrigin } from '../providers/rdap/rdap-consensus-validator.js';
 import type { DnsProvider } from '../providers/dns/dns-provider.js';
 import { buildScoringEngine } from './scoring-factory.js';
+import { EcbFxRateProvider } from '../providers/fx/ecb-fx-rate-provider.js';
 import type { PurchaseService as PurchaseServiceType } from '../services/purchase-service.js';
 import { AcquisitionRepository } from '../db/repositories/acquisition-repository.js';
 import { AcquisitionService } from '../services/acquisition-service.js';
@@ -141,8 +142,6 @@ import { PipelineUsageEnforcer } from '../services/pipeline-usage-enforcer.js';
 import { AcquisitionFunnelService } from '../services/acquisition-funnel-service.js';
 import { FunnelRepository } from '../db/repositories/funnel-repository.js';
 import { AnonScoringService } from '../services/anon-scoring-service.js';
-import { TenantCredentialRepository } from '../db/repositories/tenant-credential-repository.js';
-import { CredentialVaultService } from '../services/credential-vault-service.js';
 import { RegistrarCatalogService } from '../services/registrar-catalog-service.js';
 import { ListingRepository } from '../db/repositories/listing-repository.js';
 import { ApiKeyRepository } from '../db/repositories/api-key-repository.js';
@@ -284,8 +283,6 @@ export interface DominusDependencies {
   tenantListingSettingsRepo: TenantListingSettingsRepository;
   revenueIngestionService: RevenueIngestionService;
   sustainabilityService: PortfolioSustainabilityService;
-  /** Tenant credential vault (ADR-0085). Undefined when VAULT_ENCRYPTION_KEY is not set. */
-  credentialVault: CredentialVaultService;
   /** Registrar catalog service (ADR-0086): price matrix and TCO comparison. */
   registrarCatalog: RegistrarCatalogService;
 
@@ -343,7 +340,6 @@ interface BuiltRepositories {
   monetizationRevenueRepo: MonetizationRevenueRepository;
   tenantListingSettingsRepo: TenantListingSettingsRepository;
   domainSiteRepo: DomainSiteRepository;
-  tenantCredentialRepo: TenantCredentialRepository;
   signupVerificationRepo: SignupVerificationRepository;
   magicLinkTokenRepo: MagicLinkTokenRepository;
   tenantNotificationSettingsRepo: TenantNotificationSettingsRepository;
@@ -426,7 +422,6 @@ function buildMainRepositories(
   | 'monetizationRevenueRepo'
   | 'tenantListingSettingsRepo'
   | 'domainSiteRepo'
-  | 'tenantCredentialRepo'
   | 'signupVerificationRepo'
   | 'magicLinkTokenRepo'
   | 'tenantNotificationSettingsRepo'
@@ -441,7 +436,6 @@ function buildMainRepositories(
     monetizationRevenueRepo: new MonetizationRevenueRepository(provider),
     tenantListingSettingsRepo: new TenantListingSettingsRepository(provider),
     domainSiteRepo: new DomainSiteRepository(provider),
-    tenantCredentialRepo: new TenantCredentialRepository(provider),
     signupVerificationRepo: new SignupVerificationRepository(provider),
     magicLinkTokenRepo: new MagicLinkTokenRepository(provider),
     tenantNotificationSettingsRepo: new TenantNotificationSettingsRepository(provider),
@@ -573,7 +567,6 @@ export function buildJobHandlers(deps: JobHandlerDeps): JobHandler<JobPayload, J
   const pipelineRunHandler = new PipelineRunHandler({ runService: deps.runService });
   const portfolioRescoreHandler = new PortfolioRescoreHandler({
     portfolioManager: deps.portfolioManager,
-    rescoreService: deps.portfolioManager.getRescoreService()!,
   });
   const backtestSignalsRepo = new BacktestSignalsRepository(deps.provider);
   const backtestEngine = new BacktestEngine(deps.provider, deps.outcomeRepo, backtestSignalsRepo);
@@ -839,15 +832,6 @@ export async function createDependencies(config: Config): Promise<DominusDepende
     pushSubscriptionRepo,
   };
 
-  // --- Credential Vault (ADR-0085) ---
-  // Per-tenant encrypted provider credentials. Fail-closed when
-  // VAULT_ENCRYPTION_KEY is unset: writes refuse, reads return null.
-  const tenantCredentialRepo = new TenantCredentialRepository(repos.provider);
-  const credentialVault = new CredentialVaultService(
-    config.VAULT_ENCRYPTION_KEY,
-    tenantCredentialRepo,
-  );
-
   // --- Auth Provider ---
   // Selected via AUTH_PROVIDER (env/db/auth0) — see ADR-0032.
   const authProvider = buildAuthProvider(config, repos.apiKeyRepo, repos.mobileDeviceRepo);
@@ -913,7 +897,7 @@ export async function createDependencies(config: Config): Promise<DominusDepende
     // `domains_tracked` is the live size of the portfolio + watchlist (ADR-0121).
     trackedCounter: async (tenantId: string): Promise<number> => {
       const row = await repos.provider.queryOne<{ n: number | string }>(
-        `SELECT (SELECT COUNT(*) FROM portfolio_entries WHERE tenant_id = ?) +
+        `SELECT (SELECT COUNT(*) FROM portfolio_entries WHERE tenant_id = ? AND closed_at IS NULL) +
                 (SELECT COUNT(*) FROM watchlist_entries WHERE tenant_id = ?) AS n`,
         [tenantId, tenantId],
       );
@@ -1186,11 +1170,14 @@ export async function createDependencies(config: Config): Promise<DominusDepende
     );
 
   // --- Scoring ---
+  // One source of dated euro rates for comparables and renewals (ADR-0123).
+  const fxProvider = new EcbFxRateProvider();
   const { currentWeights, engine } = buildScoringEngine(
     cachedKeywordProvider,
     cachedCompsProvider,
     config,
     metrics,
+    fxProvider,
   );
 
   // The onboarding sample must never call a rate-limited third-party API:
@@ -1470,6 +1457,7 @@ export async function createDependencies(config: Config): Promise<DominusDepende
     repos.tenantListingSettingsRepo,
     repos.outcomeRepo,
     repos.portfolioRepo,
+    fxProvider,
   );
   const autoListingRepo = new AutoListingRepository(repos.provider);
   const autoListingService = new AutoListingService(
@@ -1557,6 +1545,7 @@ export async function createDependencies(config: Config): Promise<DominusDepende
   const sustainabilityService = new PortfolioSustainabilityService({
     portfolioRepo: repos.portfolioRepo,
     revenueRepo: repos.monetizationRevenueRepo,
+    fx: fxProvider,
   });
 
   const jobQueueService = createJobQueueService(provider, {
@@ -1644,6 +1633,7 @@ export async function createDependencies(config: Config): Promise<DominusDepende
     },
     usageEnforcer,
   );
+  portfolioManager.setFxProvider(fxProvider);
 
   // The monthly digest reports realised savings only. It is the recurring
   // touchpoint that turns a one-off import into a renewal habit (ADR-0120).
@@ -1666,6 +1656,8 @@ export async function createDependencies(config: Config): Promise<DominusDepende
       repos.candidateRepo,
       repos.scoringRepo,
       config.RESCORE_BATCH_CONCURRENCY,
+      undefined,
+      fxProvider,
     ),
   );
   // Carry-cost signal (M5): refine Keep verdicts into Reprice when the ad
@@ -1694,17 +1686,24 @@ export async function createDependencies(config: Config): Promise<DominusDepende
   // scheduler job is registered only with DROP_EXECUTION_ENABLED=true and
   // execution is dry-run while DROP_EXECUTION_DRY_RUN=true. The CLI can be
   // used deliberately with `dominus portfolio execute-drops --apply`.
-  const dropExecutor = new DropExecutor(repos.portfolioRepo, repos.outcomeRepo, notifiers, {
-    dryRun: config.DROP_EXECUTION_DRY_RUN,
-    hardDelete: config.DROP_EXECUTION_HARD_DELETE,
-    cooldownDays: config.DROP_EXECUTION_COOLDOWN_DAYS,
-  });
+  const dropExecutor = new DropExecutor(
+    repos.portfolioRepo,
+    repos.outcomeRepo,
+    notifiers,
+    {
+      dryRun: config.DROP_EXECUTION_DRY_RUN,
+      hardDelete: config.DROP_EXECUTION_HARD_DELETE,
+      cooldownDays: config.DROP_EXECUTION_COOLDOWN_DAYS,
+    },
+    fxProvider,
+  );
   const accuracyAnalyzer = new PredictionAccuracyAnalyzer(repos.provider, repos.outcomeRepo);
   const reportService = new PortfolioReportService(
     repos.portfolioRepo,
     repos.outcomeRepo,
     config.DROP_SCORE_THRESHOLD,
     config.RENEWAL_WARNING_DAYS,
+    fxProvider,
   );
 
   // --- Watchlist ---
@@ -1805,7 +1804,11 @@ export async function createDependencies(config: Config): Promise<DominusDepende
   // The outcomes are read per request, inside the tenant context of the
   // request: a snapshot taken at boot belongs to no customer (and, under the
   // strict row-level-security policies, to nobody at all).
-  const pnlService = new PnlService(repos.portfolioRepo, () => repos.outcomeRepo.findAll());
+  const pnlService = new PnlService(
+    repos.portfolioRepo,
+    () => repos.outcomeRepo.findAll(),
+    fxProvider,
+  );
 
   // --- Backup (ADR-0054: onSuccess feeds the BackupStale alert metric) ---
   const backupService = new BackupService({
@@ -1906,7 +1909,6 @@ export async function createDependencies(config: Config): Promise<DominusDepende
     autoListingService,
     revenueIngestionService: revenueIngestion,
     sustainabilityService,
-    credentialVault,
     registrarCatalog,
     jobQueueService,
     worker,

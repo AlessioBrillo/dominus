@@ -48,7 +48,8 @@ describe('TelegramNotifier', () => {
     const callBody = JSON.parse(callOptions.body);
     expect(callBody.chat_id).toBe('test-chat');
     expect(callBody.text).toContain('example.com');
-    expect(callBody.parse_mode).toBe('Markdown');
+    // A lone underscore (renewal_critical) is a parse error in Markdown mode.
+    expect(callBody.parse_mode).toBeUndefined();
 
     expect(stderrBuffer.length).toBe(0);
   });

@@ -93,12 +93,12 @@ describe('Dependency Injection ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â compositio
 
   it('constructs all repositories against a live SQLite database', () => {
     const provider = openTestDb();
+    const providerCacheRepo = new ProviderCacheRepository(provider);
 
     const candidateRepo = new CandidateRepository(provider);
     const scoringRepo = new ScoringRepository(provider);
     const portfolioRepo = new PortfolioRepository(provider);
     const trademarkRepo = new TrademarkRepository(provider);
-    const providerCacheRepo = new ProviderCacheRepository(provider);
     const outcomeRepo = new OutcomeRepository(provider);
     const alertRepo = new RenewalAlertRepository(provider);
     const pipelineRunsRepo = new PipelineRunsRepository(provider);
@@ -117,20 +117,10 @@ describe('Dependency Injection ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â compositio
 
   it('constructs keyword and comps providers', () => {
     const provider = openTestDb();
-    const providerCacheRepo = new ProviderCacheRepository(provider);
 
-    const keywordProvider = createKeywordProvider(
-      'manual',
-      {
-        dataFilePath: undefined,
-        googleAdsClientId: undefined,
-        googleAdsClientSecret: undefined,
-        googleAdsRefreshToken: undefined,
-        googleAdsDeveloperToken: undefined,
-        googleAdsCustomerId: undefined,
-      },
-      providerCacheRepo,
-    );
+    const keywordProvider = createKeywordProvider('manual', {
+      dataFilePath: undefined,
+    });
     expect(keywordProvider).toBeDefined();
     expect(typeof keywordProvider.getMetrics).toBe('function');
 
@@ -146,20 +136,10 @@ describe('Dependency Injection ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â compositio
 
   it('constructs scoring engine with default weights', () => {
     const provider = openTestDb();
-    const providerCacheRepo = new ProviderCacheRepository(provider);
 
-    const keywordProvider = createKeywordProvider(
-      'manual',
-      {
-        dataFilePath: undefined,
-        googleAdsClientId: undefined,
-        googleAdsClientSecret: undefined,
-        googleAdsRefreshToken: undefined,
-        googleAdsDeveloperToken: undefined,
-        googleAdsCustomerId: undefined,
-      },
-      providerCacheRepo,
-    );
+    const keywordProvider = createKeywordProvider('manual', {
+      dataFilePath: undefined,
+    });
     const compsProvider = createCompsProvider('manual', {
       csvFilePath: undefined,
       namebioApiKey: undefined,
@@ -195,19 +175,9 @@ describe('Dependency Injection ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â compositio
 
   it('constructs pipeline orchestrator with all stages', () => {
     const provider = openTestDb();
-    const providerCacheRepo = new ProviderCacheRepository(provider);
-    const keywordProvider = createKeywordProvider(
-      'manual',
-      {
-        dataFilePath: undefined,
-        googleAdsClientId: undefined,
-        googleAdsClientSecret: undefined,
-        googleAdsRefreshToken: undefined,
-        googleAdsDeveloperToken: undefined,
-        googleAdsCustomerId: undefined,
-      },
-      providerCacheRepo,
-    );
+    const keywordProvider = createKeywordProvider('manual', {
+      dataFilePath: undefined,
+    });
     const compsProvider = createCompsProvider('manual', {
       csvFilePath: undefined,
       namebioApiKey: undefined,
@@ -252,21 +222,11 @@ describe('Dependency Injection ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â compositio
   it('constructs portfolio manager with rescore service', () => {
     const provider = openTestDb();
     const portfolioRepo = new PortfolioRepository(provider);
-    const providerCacheRepo = new ProviderCacheRepository(provider);
     const candidateRepo = new CandidateRepository(provider);
     const scoringRepo = new ScoringRepository(provider);
-    const keywordProvider = createKeywordProvider(
-      'manual',
-      {
-        dataFilePath: undefined,
-        googleAdsClientId: undefined,
-        googleAdsClientSecret: undefined,
-        googleAdsRefreshToken: undefined,
-        googleAdsDeveloperToken: undefined,
-        googleAdsCustomerId: undefined,
-      },
-      providerCacheRepo,
-    );
+    const keywordProvider = createKeywordProvider('manual', {
+      dataFilePath: undefined,
+    });
     const compsProvider = createCompsProvider('manual', {
       csvFilePath: undefined,
       namebioApiKey: undefined,
@@ -299,19 +259,9 @@ describe('Dependency Injection ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â compositio
     const provider = openTestDb();
     const candidateRepo = new CandidateRepository(provider);
     const scoringRepo = new ScoringRepository(provider);
-    const providerCacheRepo = new ProviderCacheRepository(provider);
-    const keywordProvider = createKeywordProvider(
-      'manual',
-      {
-        dataFilePath: undefined,
-        googleAdsClientId: undefined,
-        googleAdsClientSecret: undefined,
-        googleAdsRefreshToken: undefined,
-        googleAdsDeveloperToken: undefined,
-        googleAdsCustomerId: undefined,
-      },
-      providerCacheRepo,
-    );
+    const keywordProvider = createKeywordProvider('manual', {
+      dataFilePath: undefined,
+    });
     const compsProvider = createCompsProvider('manual', {
       csvFilePath: undefined,
       namebioApiKey: undefined,
@@ -353,10 +303,10 @@ describe('Dependency Injection ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â compositio
 
   it('constructs scheduler service without auto-tuner', () => {
     const provider = openTestDb();
+    const providerCacheRepo = new ProviderCacheRepository(provider);
     const alertRepo = new RenewalAlertRepository(provider);
     const portfolioRepo = new PortfolioRepository(provider);
     const trademarkRepo = new TrademarkRepository(provider);
-    const providerCacheRepo = new ProviderCacheRepository(provider);
     const pipelineRunsRepo = new PipelineRunsRepository(provider);
     const watchlistRepo = new WatchlistRepository(provider);
     const jobRepo = new SchedulerJobRepository(provider);
@@ -526,11 +476,6 @@ describe('Dependency Injection ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â compositio
       PUBLIC_COMPS_ATTRIBUTION: '',
       PUBLIC_COMPS_SOURCE_URL: '',
       PUBLIC_COMPS_CURRENCY: '',
-      GOOGLE_ADS_CLIENT_ID: undefined,
-      GOOGLE_ADS_CLIENT_SECRET: undefined,
-      GOOGLE_ADS_REFRESH_TOKEN: undefined,
-      GOOGLE_ADS_DEVELOPER_TOKEN: undefined,
-      GOOGLE_ADS_CUSTOMER_ID: undefined,
       EUIPO_CLIENT_ID: undefined,
       EUIPO_CLIENT_SECRET: undefined,
       API_KEYS: undefined,
@@ -709,19 +654,9 @@ describe('Dependency Injection ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â compositio
     const provider = openTestDb();
     const portfolioRepo = new PortfolioRepository(provider);
     const outcomeRepo = new OutcomeRepository(provider);
-    const providerCacheRepo = new ProviderCacheRepository(provider);
-    const keywordProvider = createKeywordProvider(
-      'manual',
-      {
-        dataFilePath: undefined,
-        googleAdsClientId: undefined,
-        googleAdsClientSecret: undefined,
-        googleAdsRefreshToken: undefined,
-        googleAdsDeveloperToken: undefined,
-        googleAdsCustomerId: undefined,
-      },
-      providerCacheRepo,
-    );
+    const keywordProvider = createKeywordProvider('manual', {
+      dataFilePath: undefined,
+    });
     const compsProvider = createCompsProvider('manual', {
       csvFilePath: undefined,
       namebioApiKey: undefined,

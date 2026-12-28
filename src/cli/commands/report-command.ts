@@ -24,6 +24,11 @@ export function registerReportCommand(
         console.log(`Total domains:    ${report.totalDomains}`);
         console.log(`Total acquisition: €${report.totalAcquisitionCost.toFixed(2)}`);
         console.log(`Annual renewal:   €${report.totalAnnualRenewalCost.toFixed(2)}`);
+        if (report.unconvertedRenewals > 0) {
+          console.log(
+            `Not counted:      ${report.unconvertedRenewals} renewal(s) in a currency with no ECB rate`,
+          );
+        }
         console.log(`Monthly burn:     €${report.monthlyBurnRate.toFixed(2)}`);
         console.log(
           `Avg score:        ${report.averageScore}/100 (${report.domainsWithScore} scored)`,

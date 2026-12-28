@@ -1,6 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { describe, it, expect } from 'vitest';
-import { spawnSync } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { createServer } from 'node:http';
+import type { AddressInfo } from 'node:net';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -106,5 +110,44 @@ describe('launch-check', () => {
 
     expect(output).toContain('security audit');
     expect(status).toBe(0);
+  });
+
+  // The page shows the range and keeps the expected value in its JSON-LD.
+  // Without comparable sales the JSON withholds the money (ADR-0119). The gate
+  // used to fail such a deployment; it must fail only when the page disagrees.
+  it.each([
+    [
+      'accepts a page that says the value is not calculable',
+      undefined,
+      'Range: not calculable',
+      'PASS',
+    ],
+    ['rejects a page that shows a value the JSON withholds', undefined, 'Range: €1200', 'FAIL'],
+    ['accepts the same value in the page JSON-LD', 1200.5, '{"value":1200.5}', 'PASS'],
+    ['rejects a different value in the page JSON-LD', 1200.5, '{"value":900}', 'FAIL'],
+  ])('%s', async (_name, expectedValue, page, expected) => {
+    const evidence = mkdtempSync(join(tmpdir(), 'launch-check-'));
+    const server = createServer((req, res) => {
+      const html = req.headers.accept === 'text/html';
+      res.setHeader('content-type', html ? 'text/html' : 'application/json');
+      res.end(html ? page : JSON.stringify({ domain: 'example.com', score: { expectedValue } }));
+    });
+    await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+    const url = `http://127.0.0.1:${String((server.address() as AddressInfo).port)}`;
+    const output = await new Promise<string>((resolve) => {
+      let text = '';
+      const child = spawn(
+        process.execPath,
+        [script, '--cloud', '--url', url, '--skip-trademark', '--evidence', evidence],
+        { env: { PATH: process.env.PATH, ...COMPLETE_ENV } },
+      );
+      child.stdout.on('data', (chunk: Buffer) => (text += chunk.toString()));
+      child.stderr.on('data', (chunk: Buffer) => (text += chunk.toString()));
+      child.on('close', () => resolve(text));
+    });
+    server.close();
+    rmSync(evidence, { recursive: true, force: true });
+
+    expect(output).toContain(`[${expected}] public HTML and JSON agree`);
   });
 });

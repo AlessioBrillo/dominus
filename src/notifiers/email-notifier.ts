@@ -17,11 +17,13 @@ export class EmailNotifier implements Notifier {
 
   constructor(private readonly config: EmailNotifierConfig) {}
 
-  async send(alert: Notification): Promise<void> {
+  async send(alert: Notification): Promise<void | false> {
     try {
       await this.config.mailer.send({
         to: this.config.to,
-        subject: `[DOMINUS ${alert.severity}] ${alert.domain}: ${alert.alertType}`,
+        subject: alert.alerts
+          ? `[DOMINUS ${alert.severity}] ${alert.message}`
+          : `[DOMINUS ${alert.severity}] ${alert.domain}: ${alert.alertType}`,
         text: [
           alert.message,
           alert.details ?? '',
@@ -39,6 +41,7 @@ export class EmailNotifier implements Notifier {
       process.stderr.write(
         `Email failed for ${alert.domain}: ${err instanceof Error ? err.message : String(err)}\n`,
       );
+      return false;
     }
   }
 }

@@ -1,8 +1,18 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-import { describe, it, expect, beforeAll, afterAll } from 'vitest';
+import { describe, it, expect, beforeAll, afterAll, vi } from 'vitest';
 import { PostgresAdapter } from '../provider/postgres-adapter.js';
 import { JobQueueRepository } from '../repositories/job-queue-repository.js';
 import { TeamSeatsRepository } from '../repositories/team-seats-repository.js';
+import { PortfolioRepository } from '../repositories/portfolio-repository.js';
+import { PortfolioManager, type ImportRow } from '../../portfolio/portfolio-manager.js';
+import { RenewalAlertRepository } from '../repositories/renewal-alert-repository.js';
+import { RenewalAlertEngine } from '../../portfolio/renewal-alert-engine.js';
+import type { Config } from '../../config.js';
+import { OutcomeRepository } from '../repositories/outcome-repository.js';
+import { portfolioToIcs } from '../../portfolio/renewal-calendar.js';
+import { RenewalDigestService } from '../../services/renewal-digest-service.js';
+import { RenewalSavingsService } from '../../services/renewal-savings-service.js';
+import { Verdict } from '../../types/portfolio.js';
 import { runWithTenant } from '../../utils/tenant-context.js';
 
 /**
@@ -141,5 +151,142 @@ describe.runIf(PG_URL)('the tenant statements on PostgreSQL', () => {
       'tenant-read-a',
       'tenant-read-b',
     ]);
+  });
+
+  it('records a decision and archives a dropped domain inside its tenant', async () => {
+    await runWithTenant('tenant-archive', async () => {
+      const repo = new PortfolioRepository(adapter);
+      const outcomes = new OutcomeRepository(adapter);
+      await repo.insert({
+        domain: 'archive-pg.com',
+        tld: 'com',
+        acquiredAt: '2026-01-01',
+        renewalDate: '2027-01-01',
+        acquisitionCost: 0,
+        renewalCost: 12,
+        registrar: 'manual',
+      });
+      await repo.setDecisions(['archive-pg.com'], Verdict.Drop, 'unused');
+      expect((await repo.findByDomain('archive-pg.com'))?.decision).toBe(Verdict.Drop);
+      expect(await repo.setDecisions(['archive-pg.com', 'absent-pg.com'], null)).toBe(1);
+      expect((await repo.findByDomain('archive-pg.com'))?.decision).toBeUndefined();
+      await repo.setDecisions(['archive-pg.com'], Verdict.Drop);
+
+      await outcomes.insert({
+        domain: 'archive-pg.com',
+        type: 'dropped',
+        occurredAt: '2026-12-01T00:00:00.000Z',
+      });
+      expect(await repo.findMonitored()).toEqual([]);
+      expect(await repo.getExpiringInDays(3650)).toEqual([]);
+      expect((await repo.findByDomain('archive-pg.com'))?.closedAs).toBe('dropped');
+      await repo.delete('archive-pg.com');
+    });
+  });
+
+  it('imports 2,500 domains, and the same list again a year later, within a request', async () => {
+    await runWithTenant('tenant-import', async () => {
+      await adapter.exec('DELETE FROM portfolio_entries WHERE tenant_id = ?', ['tenant-import']);
+      const manager = new PortfolioManager(new PortfolioRepository(adapter));
+      const rows = (year: number): ImportRow[] =>
+        Array.from({ length: 2500 }, (_, i) => ({
+          domain: `pg-${String(i)}.com`,
+          renewalDate: `${String(year)}-06-01`,
+          renewalCost: 12,
+        }));
+      expect((await manager.importRows(rows(2027))).added).toHaveLength(2500);
+      expect((await manager.importRows(rows(2028))).updated).toHaveLength(2500);
+      await adapter.exec('DELETE FROM portfolio_entries WHERE tenant_id = ?', ['tenant-import']);
+    });
+  }, 10_000);
+
+  it('stores the evidence, the verdict and the asking price of a domain', async () => {
+    await runWithTenant('tenant-evidence', async () => {
+      const clean = (): Promise<unknown> =>
+        adapter.exec('DELETE FROM portfolio_entries WHERE tenant_id = ?', ['tenant-evidence']);
+      await clean();
+      const repo = new PortfolioRepository(adapter);
+      const manager = new PortfolioManager(repo);
+      await manager.importRows([
+        { domain: 'evidence-pg.com', renewalDate: '2030-06-01', renewalCost: 12 },
+      ]);
+      expect((await repo.findByDomain('evidence-pg.com'))?.verdict).toBe(Verdict.Undecided);
+      await manager.applyScore('evidence-pg.com', 65, null, false);
+      await manager.updateAskingPrice('evidence-pg.com', 1500);
+      await manager.refreshVerdicts();
+      expect(await repo.findByDomain('evidence-pg.com')).toMatchObject({
+        verdict: Verdict.Undecided,
+        hasMarketEvidence: false,
+        askingPriceEur: 1500,
+      });
+      await manager.updateAskingPrice('evidence-pg.com', null);
+      expect((await repo.findByDomain('evidence-pg.com'))?.askingPriceEur).toBeUndefined();
+      await clean();
+    });
+  });
+
+  it('sends an alert once per renewal and keeps it dismissed', async () => {
+    await runWithTenant('tenant-alerts', async () => {
+      const clean = async (): Promise<void> => {
+        for (const table of ['renewal_alerts', 'portfolio_entries']) {
+          await adapter.exec(`DELETE FROM ${table} WHERE tenant_id = ?`, ['tenant-alerts']);
+        }
+      };
+      await clean();
+      const repo = new PortfolioRepository(adapter);
+      const alerts = new RenewalAlertRepository(adapter);
+      const renewIn = (days: number): string =>
+        new Date(Date.now() + days * 86_400_000).toISOString().slice(0, 10);
+      const importAt = (days: number): Promise<unknown> =>
+        new PortfolioManager(repo).importRows([
+          { domain: 'alerts-pg.com', renewalDate: renewIn(days), renewalCost: 12 },
+        ]);
+      const send = vi.fn(async () => undefined);
+      const engine = new RenewalAlertEngine(
+        repo,
+        alerts,
+        { RENEWAL_WARNING_DAYS: 30, RENEWAL_CRITICAL_DAYS: 7 } as Config,
+        [{ channel: 'email', send }],
+      );
+
+      await importAt(20);
+      await engine.checkAll();
+      await alerts.acknowledgeAll();
+      await engine.checkAll();
+      expect(send).toHaveBeenCalledTimes(1);
+      expect(await alerts.findAll(undefined, true)).toEqual([]);
+
+      await importAt(25);
+      await engine.checkAll();
+      expect(send).toHaveBeenCalledTimes(2);
+      expect(await alerts.findAll(undefined, true)).toHaveLength(1);
+      await clean();
+    });
+  });
+
+  it('returns dates as ISO strings, so the digest and the calendar can read them', async () => {
+    await runWithTenant('tenant-dates', async () => {
+      await adapter.exec('DELETE FROM portfolio_entries WHERE tenant_id = ?', ['tenant-dates']);
+      const manager = new PortfolioManager(new PortfolioRepository(adapter));
+      const renewalDate = new Date(Date.now() + 10 * 86_400_000).toISOString().slice(0, 10);
+      await manager.importRows([{ domain: 'dates-pg.com', renewalDate, renewalCost: 12 }]);
+      const outcomes = new OutcomeRepository(adapter);
+      const savings = new RenewalSavingsService(outcomes, new PortfolioRepository(adapter));
+      const send = vi.fn(async () => undefined);
+      const digest = new RenewalDigestService({
+        portfolioManager: manager,
+        savings,
+        mailer: { configured: true, send } as never,
+        recipient: vi.fn(async () => ({ to: 'owner@example.com' })),
+      });
+
+      expect((await manager.list())[0]?.entry.renewalDate.slice(0, 10)).toBe(renewalDate);
+      expect(portfolioToIcs((await manager.list()).map((item) => item.entry))).toContain(
+        renewalDate.replace(/-/g, ''),
+      );
+      expect((await digest.sendForTenant('tenant-dates')).sent).toBe(true);
+      expect(send).toHaveBeenCalledTimes(1);
+      await adapter.exec('DELETE FROM portfolio_entries WHERE tenant_id = ?', ['tenant-dates']);
+    });
   });
 });

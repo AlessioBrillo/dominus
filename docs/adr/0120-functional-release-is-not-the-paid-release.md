@@ -12,6 +12,9 @@
 | **Relates to** | ADR-0108, ADR-0111, ADR-0112, ADR-0115, ADR-0117, ADR-0119                                              |
 | **Project**    | DOMINUS                                                                                                 |
 
+> **Amended by [ADR-0127](0127-community-tag-before-design-partners.md)** (2026-12-24):
+> decision 9 no longer holds the community tag; it gates the paid plans.
+
 > **Implementation note (validation instance):** the operator-owned NameBio
 > key of decision 7 is not required to start collecting evidence. The
 > validation instance uses `PublicReportsCompsProvider` with a stable public

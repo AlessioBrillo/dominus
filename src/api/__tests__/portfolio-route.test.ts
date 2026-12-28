@@ -16,6 +16,7 @@ import {
   makeFakeRescoreDeps,
   makeServiceFromFakes,
 } from '../../portfolio/__tests__/rescore-test-helpers.js';
+import { Verdict } from '../../types/portfolio.js';
 import { PortfolioManager } from '../../portfolio/portfolio-manager.js';
 import { RenewalSavingsService } from '../../services/renewal-savings-service.js';
 import { createPortfolioRouter } from '../routes/portfolio.js';
@@ -92,6 +93,44 @@ describe('Portfolio API', () => {
       expect(JSON.stringify(listed.body.portfolio)).toContain('2027-04-12');
     });
 
+    it('updates the renewal when the same list is imported again', async () => {
+      const { app } = buildApp(provider);
+      const send = (renewalDate: string): request.Test =>
+        request(app)
+          .post('/api/v1/portfolio/import')
+          .send({ domains: [{ domain: 'alpha.com', renewalDate, renewalCost: 10 }] });
+      await send('2027-04-12');
+      const again = await send('2028-04-12');
+      expect(again.body).toMatchObject({ imported: 0, updated: 1, errors: [] });
+    });
+
+    it('says how many domains fit when the list is too long', async () => {
+      const { app } = buildApp(provider);
+      const domains = Array.from({ length: 2501 }, () => ({
+        domain: 'a.com',
+        renewalDate: '2027-04-12',
+        renewalCost: 1,
+      }));
+      const res = await request(express().use(express.json({ limit: '2mb' }), app))
+        .post('/api/v1/portfolio/import')
+        .send({ domains });
+      expect(res.status).toBe(400);
+      expect(res.body.error.message).toContain('at most 2500 domains');
+    });
+
+    it('answers 409 to a renewal the registry does not show, and archives a lapsed one', async () => {
+      const { app } = buildApp(provider);
+      await request(app)
+        .post('/api/v1/portfolio/import')
+        .send({ domains: [{ domain: 'alpha.com', renewalDate: '2025-04-12', renewalCost: 10 }] });
+      const answer = (renewed: boolean): request.Test =>
+        request(app).post('/api/v1/portfolio/alpha.com/renewal').send({ renewed });
+      expect((await answer(true)).status).toBe(409);
+      expect((await answer(false)).status).toBe(200);
+      const listed = await request(app).get('/api/v1/portfolio');
+      expect(listed.body.portfolio[0].entry.closedAs).toBe('expired');
+    });
+
     it('refuses an impossible renewal date instead of creating a guessed entry', async () => {
       const { app } = buildApp(provider);
       const res = await request(app)
@@ -124,8 +163,10 @@ describe('Portfolio API', () => {
           renewalCost: 10,
           renewalCurrency: 'EUR',
           registrar: 'namecheap',
+          costIsDefault: true,
         },
       ]);
+      expect(res.body.comparison).toMatchObject({ added: 1, changed: [], missing: [] });
       const listed = await request(app).get('/api/v1/portfolio');
       expect(listed.body.portfolio).toEqual([]);
     });
@@ -264,6 +305,7 @@ describe('Portfolio API', () => {
         registrar: 'namecheap',
       });
 
+      await new PortfolioRepository(provider).updateVerdict('alpha.com', Verdict.Keep);
       const res = await request(app)
         .patch('/api/v1/portfolio/alpha.com/verdict')
         .send({ verdict: 'drop' });
@@ -271,6 +313,86 @@ describe('Portfolio API', () => {
       expect(res.status).toBe(400);
       expect(res.body.error.code).toBe('DISAGREEMENT_REASON_REQUIRED');
     });
+  });
+
+  it('saves and clears the asking price, and asks no reason when the verdict is "your call"', async () => {
+    const { app, manager } = buildApp(provider);
+    await request(app)
+      .post('/api/v1/portfolio/import')
+      .send({ domains: [{ domain: 'alpha.com', renewalDate: '2030-04-12', renewalCost: 10 }] });
+    const patch = (askingPriceEur: unknown): request.Test =>
+      request(app).patch('/api/v1/portfolio/alpha.com').send({ askingPriceEur });
+
+    expect((await patch(1500)).status).toBe(200);
+    expect((await manager.find('alpha.com'))?.askingPriceEur).toBe(1500);
+    expect((await patch(0)).status).toBe(400);
+    expect((await patch(null)).status).toBe(200);
+    expect((await manager.find('alpha.com'))?.askingPriceEur).toBeUndefined();
+
+    const decided = await request(app)
+      .patch('/api/v1/portfolio/alpha.com/verdict')
+      .send({ verdict: 'keep' });
+    expect(decided.status).toBe(200);
+    expect((await manager.find('alpha.com'))?.decision).toBe('keep');
+  });
+
+  it('decides for a group with one reason, undoes it, and archives the confirmed drops', async () => {
+    const record = vi.fn().mockResolvedValue(undefined);
+    const recordOnce = vi.fn().mockResolvedValue(true);
+    const { app, manager, outcomeRepo } = buildApp(provider, {
+      record,
+      recordOnce,
+    } as unknown as EventRepository);
+    const domains = ['alpha.com', 'beta.com', 'gamma.com'];
+    await request(app)
+      .post('/api/v1/portfolio/import')
+      .send({
+        domains: domains.map((domain) => ({ domain, renewalDate: '2030-04-12', renewalCost: 10 })),
+      });
+    await new PortfolioRepository(provider).updateVerdict('beta.com', Verdict.Keep);
+    const post = (path: string, body: object): request.Test =>
+      request(app).post(`/api/v1/portfolio/decisions${path}`).send(body);
+    const decisions = async (): Promise<unknown[]> =>
+      Promise.all(domains.map(async (domain) => (await manager.find(domain))?.decision));
+
+    // One disagreement is enough to need a reason, and nothing is saved without it.
+    const refused = await post('', { domains, decision: 'drop' });
+    expect(refused.status).toBe(400);
+    expect(refused.body.error).toMatchObject({
+      code: 'DISAGREEMENT_REASON_REQUIRED',
+      domains: ['beta.com'],
+    });
+    expect((await post('', { domains: [...domains, 'nope.com'], decision: 'keep' })).status).toBe(
+      404,
+    );
+    expect((await post('', { domains: [], decision: 'keep' })).status).toBe(400);
+    expect(
+      (
+        await post('', {
+          domains: Array.from({ length: 501 }, (_, i) => `d${String(i)}.com`),
+          decision: 'keep',
+        })
+      ).status,
+    ).toBe(400);
+    expect(await decisions()).toEqual([undefined, undefined, undefined]);
+
+    const saved = await post('', { domains, decision: 'drop', reason: 'Leaving this niche' });
+    expect(saved.body).toEqual({ decided: 3 });
+    expect(await decisions()).toEqual(['drop', 'drop', 'drop']);
+    expect((await manager.find('alpha.com'))?.decisionReason).toBe('Leaving this niche');
+    expect(record).toHaveBeenCalledTimes(3);
+
+    expect((await post('', { domains: ['gamma.com'], decision: null })).status).toBe(200);
+    expect(await decisions()).toEqual(['drop', 'drop', undefined]);
+
+    // Only decided drops are recorded, and a retry records nothing twice.
+    const confirmed = await post('/confirm-drops', { domains });
+    expect([...confirmed.body.dropped].sort()).toEqual(['alpha.com', 'beta.com']);
+    expect((await post('/confirm-drops', { domains })).body.dropped).toEqual([]);
+    expect(await outcomeRepo.findByDomain('alpha.com')).toMatchObject([
+      { type: 'dropped', renewalCostNative: 10 },
+    ]);
+    expect((await manager.find('alpha.com'))?.closedAs).toBe('dropped');
   });
 
   describe('POST /api/v1/portfolio/rescore', () => {

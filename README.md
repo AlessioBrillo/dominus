@@ -5,7 +5,7 @@
 [![License: AGPL v3](https://img.shields.io/badge/License-AGPL%20v3-blue.svg)](LICENSE)
 [![Node](https://img.shields.io/badge/node-%3E%3D22-brightgreen)](package.json)
 [![TypeScript](https://img.shields.io/badge/typescript-6.x-3178C6)](tsconfig.json)
-[![Version](https://img.shields.io/badge/version-1.7.0-blue)](package.json)
+[![Version](https://img.shields.io/badge/version-1.8.0-blue)](package.json)
 
 <!-- The gate is the Woodpecker pipeline (.woodpecker/ci.yml), run locally with `ci-local` (needs Docker) or on a Woodpecker server. GitHub Actions runs as a public mirror of the same checks. -->
 
@@ -18,9 +18,10 @@
 **What DOMINUS does:**
 
 1. **Reads your list** — paste or upload the export from GoDaddy, Namecheap, Cloudflare or any CSV with name, renewal date and cost.
-2. **Answers one question per name** — keep, drop or reprice — and shows the evidence behind it. When there is not enough evidence it says so instead of guessing a price.
-3. **Reminds you before the bill** — renewal alerts, a calendar feed and a periodic digest by email, each one easy to turn off.
-4. **Counts what you saved** — once you switch off auto-renew on a dropped name, the avoided renewal is recorded as real money saved.
+2. **Answers one question per name** — keep, drop or reprice — and shows the evidence behind it. When there is not enough evidence the answer is "your call", with the renewal as a share of the price you would ask.
+3. **Remembers what you decided** — no rescore overwrites it, one decision can cover hundreds of names, and importing a newer list keeps it.
+4. **Reminds you before the bill** — one alert at 30 and 7 days, a calendar feed and a periodic digest by email, each one easy to turn off.
+5. **Counts what you saved** — once you switch off auto-renew on a dropped name, the avoided renewal is recorded as real money saved.
 
 Before you buy a new name it also screens US and EU trademarks, and it never recommends a purchase it could not screen.
 
@@ -64,10 +65,10 @@ flowchart LR
 
 ### Screenshots
 
-|                                         |                                           |
-| --------------------------------------- | ----------------------------------------- |
-| ![Dashboard](docs/assets/dashboard.png) | ![Candidates](docs/assets/candidates.png) |
-| ![Portfolio](docs/assets/portfolio.png) |                                           |
+|                                         |                                                   |
+| --------------------------------------- | ------------------------------------------------- |
+| ![Dashboard](docs/assets/dashboard.png) | ![Candidates](docs/assets/candidates.png)         |
+| ![Portfolio](docs/assets/portfolio.png) | ![Renewal review](docs/assets/renewal-review.png) |
 
 ### Mobile PWA
 
@@ -395,15 +396,15 @@ Every tunable parameter is exposed via environment variables:
 
 Every external dependency is behind a TypeScript interface. Swap any provider in **one file** (`src/app/composition-root.ts`):
 
-| Interface           | Default                                                        | Swap to                                                     |
-| ------------------- | -------------------------------------------------------------- | ----------------------------------------------------------- |
-| `DnsProvider`       | Unbound (DNSSEC-validated), Node DNS fallback                  | Any DNS API                                                 |
-| `RdapProvider`      | Registry RDAP via the IANA bootstrap (free)                    | Custom RDAP bootstrap                                       |
-| `TrademarkProvider` | USPTO + EUIPO (free)                                           | Commercial TM API                                           |
-| `KeywordProvider`   | Composite: local JSON → NameBio RetailStats (free, attributed) | Local JSON, NameBio retail sales, Google Ads (experimental) |
-| `CompsProvider`     | Local CSV file (none bundled for real use)                     | NameBio API (your key), a public sales-report CSV           |
-| `WhoisProvider`     | Port-43 (free)                                                 | WhoisXML API                                                |
-| `RegistrarProvider` | Manual (you buy at your registrar)                             | Cloudflare API                                              |
+| Interface           | Default                                                        | Swap to                                           |
+| ------------------- | -------------------------------------------------------------- | ------------------------------------------------- |
+| `DnsProvider`       | Unbound (DNSSEC-validated), Node DNS fallback                  | Any DNS API                                       |
+| `RdapProvider`      | Registry RDAP via the IANA bootstrap (free)                    | Custom RDAP bootstrap                             |
+| `TrademarkProvider` | USPTO + EUIPO (free)                                           | Commercial TM API                                 |
+| `KeywordProvider`   | Composite: local JSON → NameBio RetailStats (free, attributed) | Local JSON, NameBio retail sales                  |
+| `CompsProvider`     | Local CSV file (none bundled for real use)                     | NameBio API (your key), a public sales-report CSV |
+| `WhoisProvider`     | Port-43 (free)                                                 | WhoisXML API                                      |
+| `RegistrarProvider` | Manual (you buy at your registrar)                             | Cloudflare API                                    |
 
 See [Customization Guide](docs/customization/README.md) for step-by-step examples.
 
@@ -506,18 +507,17 @@ list above is a subset of what the binary registers.
 - [Contributing Guide](CONTRIBUTING.md) — how to contribute
 - [Security Policy](SECURITY.md) — vulnerability reporting
 - [Roadmap](ROADMAP.md) — planned features and releases
+- [Upgrading to 1.8.0](docs/releases/upgrade-1.8.0.md) — what changes for scripts, alerts and configuration
 - [Upgrading to 1.1.0](docs/releases/upgrade-1.1.0.md) — breaking changes and removals
 - [Service level agreement](docs/operations/sla.md) — draft support commitments, not in force
 
 ## Project Status
 
-v1.7.0 is the released tag. The v1.8.0 work and the mobile Phase A PWA work are
-in the tree but untagged and unreleased. v1.8.0 is now defined by **ADR-0120**
-as the first _functional_ release, not the first paid release: its gate is
-twenty design partners making a real keep/drop decision on a free validation
-instance. The paid Cloud keeps its separate gate (operator identity, fiscal
-position, Hetzner/B2, Stripe test mode, third-party audit). Code in a tree is
-not a deployment, and a release is not a tag until the evidence exists.
+v1.8.0 is a community release (**ADR-0127**) and includes the installable PWA.
+Twenty design partners making a real keep/drop decision on a free validation
+instance (ADR-0120) now gate the paid plans, together with the operator
+identity, the fiscal position, Hetzner/B2, Stripe test mode and the third-party
+audit. Code in a tree is not a deployment.
 
 The two gates:
 
@@ -526,7 +526,9 @@ The two gates:
 | Functional release (free) | `npm run launch:check --validation` and `npm run evidence:validation`                        | import a real registrar list → keep/drop/reprice verdict → monthly digest → recorded outcome → realised renewal saving |
 | Paid Cloud launch         | `npm run launch:check --cloud --paid`, `npm run acceptance:cloud`, `npm run launch:rehearse` | identity, TLS, Stripe test mode, backups, external probe, audit                                                        |
 
-DOMINUS v1.7.0 - The artifact tells the truth: `dominus doctor` reports its
+DOMINUS v1.8.0 - The second month: decisions no rescore overwrites, a renewal
+date that moves, one alert per threshold and a renewal review for hundreds of
+domains. `dominus doctor` reports its
 own version, database state, backup age and disk space on any installation,
 fresh or existing. The gate is the Woodpecker pipeline
 (`.woodpecker/ci.yml`), run locally with `ci-local` (needs Docker) or on a

@@ -8,12 +8,16 @@ export interface RealisedRenewalSaving {
   occurredAt: string;
   renewalDate: string;
   amountEur: number;
+  /** The billed amount and the dated rate, when the saving was converted. */
+  native?: { amount: number; currency: string; rate: number; rateDate: string };
 }
 
 export interface RenewalSavingsSummary {
   /** Sum of renewal costs that were demonstrably avoided. Never projected. */
   realisedAvoidedRenewalEur: number;
   count: number;
+  /** Avoided renewals left out of the total: no exchange rate when recorded. */
+  unconvertedCount: number;
   events: RealisedRenewalSaving[];
 }
 
@@ -52,6 +56,7 @@ export class RenewalSavingsService {
     // One avoided renewal per domain and renewal cycle. Without this guard a
     // repeated drop before the same renewal date would be counted twice.
     const countedCycles = new Set<string>();
+    let unconvertedCount = 0;
     for (const [domain, domainOutcomes] of byDomain) {
       const entry = await this.portfolioRepo.findByDomain(domain);
       if (entry === null) continue;
@@ -72,15 +77,26 @@ export class RenewalSavingsService {
         const cycleKey = `${domain}|${entry.renewalDate}`;
         if (countedCycles.has(cycleKey)) continue;
 
-        // Only euros are summed into a euro figure: a non-EUR renewal is not
-        // converted, so it stays out of the total even when an older receipt
-        // recorded its native amount in the EUR-named column (ADR-0123).
-        if ((entry.renewalCurrency ?? 'EUR').toUpperCase() !== 'EUR') continue;
+        // Only euros are summed. A renewal billed in another currency counts
+        // when its drop stored a dated rate; an older drop without one may
+        // hold a native amount in the EUR-named column (ADR-0123).
+        const currency = (outcome.renewalCurrency ?? entry.renewalCurrency ?? 'EUR').toUpperCase();
+        const rate = outcome.renewalFxRate;
+        const native = outcome.renewalCostNative;
+        const free = (native ?? entry.renewalCost) <= 0;
+        if (currency !== 'EUR' && rate === undefined) {
+          if (!free) {
+            countedCycles.add(cycleKey);
+            unconvertedCount += 1;
+          }
+          continue;
+        }
 
         // Use the cost recorded at drop time, not the current editable value:
         // a later correction to the portfolio must not rewrite history.
         const recordedCost = outcome.totalRenewalCostEur ?? 0;
-        const amountEur = Math.max(0, recordedCost > 0 ? recordedCost : entry.renewalCost);
+        const fallback = currency === 'EUR' ? (native ?? entry.renewalCost) : 0;
+        const amountEur = Math.max(0, recordedCost > 0 ? recordedCost : fallback);
         if (amountEur <= 0) continue;
         countedCycles.add(cycleKey);
 
@@ -89,6 +105,9 @@ export class RenewalSavingsService {
           occurredAt: outcome.occurredAt,
           renewalDate: entry.renewalDate,
           amountEur,
+          ...(rate !== undefined && native !== undefined && outcome.renewalFxDate !== undefined
+            ? { native: { amount: native, currency, rate, rateDate: outcome.renewalFxDate } }
+            : {}),
         });
       }
     }
@@ -97,6 +116,7 @@ export class RenewalSavingsService {
     return {
       realisedAvoidedRenewalEur: Math.round(total * 100) / 100,
       count: events.length,
+      unconvertedCount,
       events: events.sort((a, b) => b.occurredAt.localeCompare(a.occurredAt)),
     };
   }

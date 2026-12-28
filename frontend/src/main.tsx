@@ -22,9 +22,6 @@ import '@/styles/globals.css';
 const SustainabilityPage = lazy(() =>
   import('@/pages/SustainabilityPage').then((m) => ({ default: m.SustainabilityPage })),
 );
-const TenantCredentialsPage = lazy(() =>
-  import('@/pages/TenantCredentialsPage').then((m) => ({ default: m.TenantCredentialsPage })),
-);
 const RegistrarCatalogPage = lazy(() =>
   import('@/pages/RegistrarCatalogPage').then((m) => ({ default: m.RegistrarCatalogPage })),
 );
@@ -168,7 +165,6 @@ createRoot(document.getElementById('root')!).render(
                       <Route path="scheduler" element={<SchedulerPage />} />
                       <Route path="automation" element={<AutomationPage />} />
                       <Route path="sustainability" element={<SustainabilityPage />} />
-                      <Route path="credentials" element={<TenantCredentialsPage />} />
                       <Route path="registrar" element={<RegistrarCatalogPage />} />
                       <Route path="providers" element={<ProvidersPage />} />
                       <Route

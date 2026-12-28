@@ -35,7 +35,6 @@ export { createSustainabilityRouter } from './routes/sustainability.js';
 export { createOnboardingRouter } from './routes/onboarding.js';
 export { createDocsRouter } from './routes/docs.js';
 export { createWorkerRouter } from './routes/worker.js';
-export { createTenantCredentialsRouter } from './routes/tenant-credentials.js';
 export { createTenantNotificationsRouter } from './routes/tenant-notifications.js';
 export { createTenantDataRouter } from './routes/tenant-data.js';
 export {

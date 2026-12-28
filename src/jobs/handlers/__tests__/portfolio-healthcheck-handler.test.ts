@@ -12,7 +12,7 @@ describe('PortfolioHealthcheckHandler', () => {
 
     const result = await handler.handle({});
 
-    expect(healthcheckService.checkExpiring).toHaveBeenCalledWith(90, 100, undefined);
+    expect(healthcheckService.checkExpiring).toHaveBeenCalledWith(undefined, undefined, undefined);
     expect(result).toEqual({ checked: 5, updated: 2, errors: 0 });
   });
 

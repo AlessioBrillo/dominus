@@ -298,6 +298,17 @@ export class PostgresAdapter implements DatabaseProvider {
     // far below 2^53.
     Pg.types.setTypeParser(20, (v: string) => Number(v));
     Pg.types.setTypeParser(1700, (v: string) => Number(v));
+    // SQLite hands back date strings; node-postgres builds Date objects, and it
+    // reads a zoneless timestamp in the local time zone of the process. The
+    // row types say string: return ISO 8601 in UTC, which is what was stored.
+    const toIso = (utc: string, raw: string): string => {
+      const date = new Date(utc);
+      return Number.isNaN(date.getTime()) ? raw : date.toISOString();
+    };
+    Pg.types.setTypeParser(1114, (v: string) => toIso(`${v.replace(' ', 'T')}Z`, v));
+    Pg.types.setTypeParser(1184, (v: string) =>
+      toIso(v.replace(' ', 'T').replace(/([+-]\d{2})$/, '$1:00'), v),
+    );
     const pool = new Pg.Pool({
       connectionString,
       max: options.max ?? 10,

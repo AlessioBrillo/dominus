@@ -97,35 +97,13 @@ const configSchema = z
      *   3. Adding the factory case in src/providers/keyword/index.ts
      */
     KEYWORD_PROVIDER: z
-      .enum(['manual', 'google-ads', 'google-suggest', 'namebio-retailstats', 'composite'])
+      .enum(['manual', 'google-suggest', 'namebio-retailstats', 'composite'], {
+        error: ({ input }) =>
+          input === 'google-ads'
+            ? 'google-ads was removed in v1.8.0 (ADR-0127): export your keywords from Keyword Planner, point KEYWORD_DATA_PATH at the file and remove KEYWORD_PROVIDER'
+            : undefined,
+      })
       .default('composite'),
-    /**
-     * Google Ads OAuth2 client ID for the Keyword Planner API.
-     * Required when KEYWORD_PROVIDER=google-ads.
-     * Create credentials at https://console.cloud.google.com/apis/credentials
-     */
-    GOOGLE_ADS_CLIENT_ID: z.string().optional(),
-    /**
-     * Google Ads OAuth2 client secret.
-     */
-    GOOGLE_ADS_CLIENT_SECRET: z.string().optional(),
-    /**
-     * Google Ads OAuth2 refresh token.
-     * Generated via the OAuth2 offline access flow.
-     */
-    GOOGLE_ADS_REFRESH_TOKEN: z.string().optional(),
-    /**
-     * Google Ads developer token.
-     * Apply at https://developers.google.com/google-ads/api/docs/first-call/dev-token
-     * Approval can take 1-4 weeks.
-     */
-    GOOGLE_ADS_DEVELOPER_TOKEN: z.string().optional(),
-    /**
-     * Google Ads customer ID (without hyphens).
-     * Found in the Google Ads dashboard under Settings > Account > Account ID.
-     * Format: 1234567890 (10 digits).
-     */
-    GOOGLE_ADS_CUSTOMER_ID: z.string().optional(),
     /**
      * Path to a CSV file of comparable domain sales.
      * Columns: domain,price,date,venue (optional currency column)
@@ -1873,19 +1851,13 @@ const configSchema = z
      */
     PURCHASE_AUTO_APPROVAL: z.enum(['never', 'under_buy_max', 'always']).default('never'),
 
-    // ── Credential Vault config (ADR-0085) ──────────────────────────────
+    // ── Secret encryption ───────────────────────────────────────────────
 
     /**
-     * Master encryption key for the tenant credential vault. When set,
-     * per-tenant provider credentials (registrar tokens, parking API keys,
-     * AdSense OAuth tokens, ...) are encrypted at rest with AES-256-GCM over
-     * a scrypt-derived key. When unset (default), the vault is a no-op:
-     * writes are refused and reads return null — providers degrade to their
-     * existing env-based configuration (community edition, single-tenant).
-     *
-     * The key must be safeguarded outside the database (env file with 0600,
-     * secret manager, etc.). Losing it means all stored credentials must be
-     * re-set — there is no password recovery by design.
+     * Master key that encrypts the webhook address of a tenant's notification
+     * channel (AES-256-GCM over a scrypt-derived key). When unset, a webhook
+     * cannot be stored. Keep it outside the database: losing it means the
+     * webhooks must be entered again.
      */
     VAULT_ENCRYPTION_KEY: z.string().min(1).optional(),
 
@@ -2464,11 +2436,10 @@ const configSchema = z
     STRIPE_PRICE_ID_PRO_YEARLY: z.string().optional(),
 
     /**
-     * Stripe Price IDs for the legacy team plan (not sold self-service, ADR-0121). A pipeline run meters its candidate count (ADR-0038), so
+     * Stripe Price IDs for the `team` plan, sold as Portfolio (ADR-0124). A pipeline run meters its candidate count (ADR-0038), so
      * run throughput is bounded by the monthly candidate budget — enforcement
      * is per calendar month, not per day.
-     * Required to offer team checkout; when unset, team subscriptions are
-     * handled outside self-service checkout.
+     * Both are required to offer the plan; when unset it is not listed.
      */
     STRIPE_PRICE_ID_TEAM_MONTHLY: z.string().optional(),
     STRIPE_PRICE_ID_TEAM_YEARLY: z.string().optional(),
@@ -2485,7 +2456,7 @@ const configSchema = z
      * Default subscription plan for new tenants.
      * 'free' — community edition, no Stripe integration required.
      * 'pro' — DOMINUS Cloud with Stripe billing.
-     * 'team' — DOMINUS Cloud with team seats and Slack support.
+     * 'team' — sold as Portfolio: Pro with more capacity.
      * 'enterprise' — custom plan with dedicated support.
      */
     SUBSCRIPTION_DEFAULT_PLAN: z.enum(['free', 'pro', 'team', 'enterprise']).optional(),

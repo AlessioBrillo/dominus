@@ -1,9 +1,15 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+import type { FxRateProvider } from '../providers/fx/ecb-fx-rate-provider.js';
+import { loadRenewalToEur } from './renewal-cost.js';
 import { randomUUID } from 'node:crypto';
 import { toBatches } from '../utils/array.js';
 import type { PortfolioEntry } from '../types/portfolio.js';
 import type { ScoringEngine } from '../scoring/scoring-engine.js';
-import { hasMonetaryEvidence, isTrademarkClear } from '../scoring/decision-contract.js';
+import {
+  hasMarketEvidence,
+  hasMonetaryEvidence,
+  isTrademarkClear,
+} from '../scoring/decision-contract.js';
 import { GateVerdict, type TrademarkGate } from '../trademark/trademark-gate.js';
 import type { CandidateRepository } from '../db/repositories/candidate-repository.js';
 import type { ScoringRepository } from '../db/repositories/scoring-repository.js';
@@ -15,6 +21,7 @@ export interface RescoreOutcome {
   weightedScore: number;
   calibratedScore: number;
   suggestedListPrice: number;
+  hasMarketEvidence?: boolean;
   expectedValue: number;
   confidence: number;
   trademarkClear: boolean;
@@ -43,6 +50,7 @@ export class PortfolioRescoreService {
     private readonly scoringRepo: ScoringRepository,
     private readonly concurrency: number = 5,
     private readonly retentionDays: number = RESCORE_RETENTION_DAYS,
+    private readonly fx?: FxRateProvider,
   ) {}
 
   async rescore(entries: PortfolioEntry[]): Promise<RescoreSummary> {
@@ -106,10 +114,12 @@ export class PortfolioRescoreService {
 
   private async rescoreOne(entry: PortfolioEntry, runId: string): Promise<RescoreOutcome> {
     try {
+      const renewal = (await loadRenewalToEur([entry], this.fx))(entry);
       const score = await this.engine.score({
         domain: entry.domain,
         isCloseout: false,
-        renewalCost: entry.renewalCost,
+        renewalCost: renewal?.eur,
+        waitForDemand: true,
       });
 
       // Collect provider errors from signal status for observability
@@ -128,6 +138,7 @@ export class PortfolioRescoreService {
         calibratedScore: Math.round(score.weightedScore * 100),
         // Persisted only with a comparable-sales range (0 = no evidence).
         suggestedListPrice: hasMonetaryEvidence(score) ? score.suggestedListPrice : 0,
+        hasMarketEvidence: hasMarketEvidence(score),
         expectedValue: hasMonetaryEvidence(score) ? score.expectedValue : 0,
         confidence: score.confidence,
         trademarkClear: isTrademarkClear(gate),

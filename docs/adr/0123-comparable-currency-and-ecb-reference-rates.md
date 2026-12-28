@@ -194,7 +194,7 @@ domain sales.
 4. **Native money stays visible.** Decision text and the Score page show the
    native amount and currency, followed by the EUR equivalent and the ECB rate
    with its date when converted.
-5. **Non-EUR renewals are not euros.** `DropExecutor` records
+5. **Non-EUR renewals are not euros** (amended 2026-12-22, see below). `DropExecutor` records
    `totalRenewalCostEur` only when the entry's `renewalCurrency` is EUR; for
    any other currency the field is omitted. `RenewalSavingsService` also
    skips non-EUR entries regardless of any cost recorded on an older receipt,
@@ -215,6 +215,25 @@ domain sales.
   that previously relied on an implicit EUR label.
 - Tests and fixtures must declare a currency on every sale; new tests cover
   ECB parsing/caching/staleness and fail-closed conversion.
+
+## Amendment (2026-12-22): renewals convert too
+
+Point 5 kept non-EUR renewals out of the euro totals. In practice that hid
+most of a real portfolio (registrar exports are often in dollars), while the
+drop verdict, the NPV and the carry cost still read the same dollars as euros.
+
+- One helper, `src/portfolio/renewal-cost.ts`, converts a renewal with the
+  same `EcbFxRateProvider`. Totals (P&L, report), verdicts (NPV, break-even,
+  carry cost), the rescore and the sale outcome all use it.
+- With no published rate the domain stays out of the totals and is counted as
+  not converted; a verdict that needs the cost says the rate is missing and
+  never recommends a drop because of it.
+- A `dropped` outcome stores the billed amount, its currency, the rate and the
+  rate date (migration 0085), so a recorded saving never moves with the rate.
+  Drops recorded before this change in another currency have no rate: they
+  stay out of the total and are reported as not counted.
+- Not changed: the backtest cost basis (`BacktestEngine`) still reads the
+  stored renewal cost as euros; it affects weight tuning, not a customer figure.
 
 ---
 

@@ -1,4 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+import type { FxRateProvider } from '../providers/fx/ecb-fx-rate-provider.js';
+import { dropReceipt, loadRenewalToEur } from './renewal-cost.js';
 import type { PortfolioRepository } from '../db/repositories/portfolio-repository.js';
 import type { OutcomeRepository } from '../db/repositories/outcome-repository.js';
 import type { PortfolioEntry } from '../types/portfolio.js';
@@ -31,8 +33,8 @@ export interface DropExecutorConfig {
   /**
    * When true, permanently remove the portfolio entry after recording
    * the drop outcome. The outcome row is cascade-deleted with the
-   * portfolio entry. When false (default), the portfolio row stays
-   * with verdict set to 'drop' for historical tracking.
+   * portfolio entry. When false (default), the portfolio row stays,
+   * archived, for historical tracking.
    * Default: false.
    */
   hardDelete: boolean;
@@ -45,12 +47,12 @@ export const DEFAULT_DROP_EXECUTOR_CONFIG: DropExecutorConfig = {
 };
 
 /**
- * Executes drop verdicts: removes domains from the portfolio and records
- * the outcome for historical tracking.
+ * Executes the drops a person decided: records the outcome, which archives
+ * the domain.
  *
  * Supports two deletion modes:
- * - soft delete (default): records a 'dropped' outcome and updates the
- *   portfolio verdict, keeping the entry for audit trail.
+ * - soft delete (default): records a 'dropped' outcome, which archives the
+ *   entry and keeps it for the audit trail.
  * - hard delete: records the outcome, then permanently removes the
  *   portfolio entry. The outcome row cascade-deletes with it.
  *
@@ -70,6 +72,7 @@ export class DropExecutor {
     outcomeRepo: OutcomeRepository,
     notifiers: Notifier[],
     config: Partial<DropExecutorConfig> = {},
+    private readonly fx?: FxRateProvider,
   ) {
     this.#portfolioRepo = portfolioRepo;
     this.#outcomeRepo = outcomeRepo;
@@ -78,13 +81,14 @@ export class DropExecutor {
   }
 
   /**
-   * Execute all pending drop verdicts.
+   * Execute all pending drop decisions.
    * Returns a summary of what was executed, skipped, and errored.
    */
   async executeAll(options: { dryRun?: boolean } = {}): Promise<DropExecutionResult> {
     const dryRun = options.dryRun ?? this.#config.dryRun;
-    const entries = await this.#portfolioRepo.findAll();
-    const dropEntries = entries.filter((e) => e.verdict === Verdict.Drop);
+    const entries = await this.#portfolioRepo.findOpen();
+    // The engine's opinion alone never drops a domain: a person decided it.
+    const dropEntries = entries.filter((e) => e.decision === Verdict.Drop);
 
     logger.info({ dropCandidates: dropEntries.length }, 'DropExecutor: scanning portfolio');
 
@@ -136,27 +140,20 @@ export class DropExecutor {
       return { executed: false, reason: 'dry-run' };
     }
 
-    // Record the drop outcome. A non-EUR renewal is never stored in the
-    // EUR-named column: the recorded saving would inflate the euro total
-    // (ADR-0123). RenewalSavingsService excludes it from the euro figure.
-    const renewalCurrency = (entry.renewalCurrency ?? 'EUR').toUpperCase();
+    // The receipt keeps the billed amount and the dated rate; without a rate
+    // the euro amount is omitted, never assumed (ADR-0123).
+    const receipt = dropReceipt(entry, await loadRenewalToEur([entry], this.fx));
     await this.#outcomeRepo.insert({
       domain: entry.domain,
       type: 'dropped',
       occurredAt: new Date().toISOString(),
       acquisitionCostEur: entry.acquisitionCost,
-      ...(renewalCurrency === 'EUR' ? { totalRenewalCostEur: entry.renewalCost } : {}),
-      notes: `Drop verdict executed. Last score: ${entry.currentScore ?? 'N/A'}`,
+      ...receipt,
+      notes: `Drop decision executed. Last score: ${entry.currentScore ?? 'N/A'}`,
     });
 
     if (this.#config.hardDelete) {
       await this.#portfolioRepo.delete(entry.domain);
-    } else {
-      await this.#portfolioRepo.updateVerdict(
-        entry.domain,
-        Verdict.Drop,
-        'Executed — domain removed from portfolio',
-      );
     }
 
     // Notify.

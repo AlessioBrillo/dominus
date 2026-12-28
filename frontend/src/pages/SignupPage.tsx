@@ -25,16 +25,20 @@ export function SignupPage() {
   const isWaitlist = legal?.status === 'cloud_waitlist';
   // A paid plan chosen on the landing page survives the signup. localStorage
   // and not state: the verification link opens in another tab.
-  const wantsPro = searchParams.get('plan') === 'pro' && legal?.status === 'cloud_paid';
+  const planParam = searchParams.get('plan');
+  const paidIntent =
+    (planParam === 'pro' || planParam === 'portfolio') && legal?.status === 'cloud_paid'
+      ? planParam
+      : null;
   // The domain a visitor was looking at on a public page: shown after verification.
   const pendingDomain = searchParams.get('domain');
   if (pendingDomain && /^[a-z0-9.-]{3,253}$/i.test(pendingDomain)) {
     localStorage.setItem('dominus_pending_domain', pendingDomain.toLowerCase());
   }
-  const afterSignup = wantsPro ? '/billing' : '/';
+  const afterSignup = paidIntent ? '/billing' : '/';
   useEffect(() => {
-    if (wantsPro) localStorage.setItem('dominus_plan_intent', 'pro');
-  }, [wantsPro]);
+    if (paidIntent) localStorage.setItem('dominus_plan_intent', paidIntent);
+  }, [paidIntent]);
   const waitlistHref = legal?.waitlistUrl ?? REPOSITORY_URL;
 
   // A closed signup must not flicker into a workspace form while the legal
@@ -119,8 +123,8 @@ export function SignupPage() {
           <CardDescription>
             {isWaitlist
               ? 'Join the waitlist and we will tell you when DOMINUS Cloud opens.'
-              : wantsPro
-                ? 'Verify your mailbox to continue to Pro checkout'
+              : paidIntent
+                ? 'Verify your mailbox to continue to checkout'
                 : 'Start with the free tier - upgrade anytime'}
           </CardDescription>
         </CardHeader>
@@ -164,7 +168,7 @@ export function SignupPage() {
               </div>
               <p className="text-xs text-text-muted">Save it now. It will not be shown again.</p>
               <Button type="button" className="w-full" onClick={() => navigate(afterSignup)}>
-                {wantsPro ? 'Continue to billing' : 'Go to sign in'}
+                {paidIntent ? 'Continue to billing' : 'Go to sign in'}
               </Button>
             </div>
           ) : verificationSent ? (
@@ -176,9 +180,9 @@ export function SignupPage() {
                 The workspace is activated by that link. It is the only proof that the address
                 belongs to you, so nobody else can claim it.
               </p>
-              {wantsPro && (
+              {paidIntent && (
                 <p className="text-xs text-text-muted">
-                  The link signs you in and opens Billing to finish the Pro subscription.
+                  The link signs you in and opens Billing to finish the subscription.
                 </p>
               )}
               <Button type="button" className="w-full" onClick={() => navigate('/')}>

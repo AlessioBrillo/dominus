@@ -22,7 +22,7 @@
 //   node scripts/release-cut.mjs --publish --skip-images            # skip image build/push (emergency only; Cloud undeployable)
 
 import { execFileSync, spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -125,13 +125,8 @@ async function preflight() {
   changelogSection(ver);
   log(`[ok] CHANGELOG.md has a section for ${ver}`);
 
-  // Functional-release evidence (ADR-0120). The merge gate stays unchanged;
-  // the tag is the gate that requires real decisions and realised savings.
-  // A missing database or unmet target exits non-zero and aborts before any
-  // tag, image or release is mutated.
-  log('release-cut: validation evidence (ADR-0120)');
-  nodeRun(['scripts/evidence-validation.mjs', '--strict']);
-  log('[ok] validation evidence meets the ADR-0120 targets');
+  // The ADR-0120 evidence is not asked for here: ADR-0127 tags the community
+  // release first. It gates the paid plans, through `npm run gate:release`.
 
   // Trademark canary: the one non-negotiable gate (Principle 6).
   log('release-cut: trademark canary (live registers)');
@@ -144,6 +139,10 @@ async function preflight() {
 /** Build the tarball once, verify it locally (pack + installers). */
 async function buildAndVerifyLocally({ dryRun = false }) {
   log('release-cut: building distributable tarball');
+
+  // The build only adds files: leftovers of older builds would be packed too.
+  rmSync(join(root, 'dist'), { recursive: true, force: true });
+  rmSync(join(root, 'frontend', 'dist'), { recursive: true, force: true });
 
   // Frontend first (backend build embeds dist/web/).
   sh(npm.file, [...npm.args, '--prefix', 'frontend', 'ci'], {

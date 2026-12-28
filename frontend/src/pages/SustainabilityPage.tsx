@@ -17,7 +17,8 @@ const verdictVariant: Record<
   insufficient_data: 'outline',
 };
 
-function eur(value: number): string {
+function eur(value: number | null): string {
+  if (value === null) return '—';
   const sign = value < 0 ? '-' : '';
   return `${sign}€${Math.abs(value).toFixed(2)}`;
 }
@@ -26,7 +27,7 @@ export function SustainabilityPage() {
   const { data: verdicts = [], isLoading } = useSustainability();
 
   const judged = verdicts.filter((v) => v.verdict !== 'insufficient_data');
-  const netAnnual = judged.reduce((sum, v) => sum + v.netAnnualEur, 0);
+  const netAnnual = judged.reduce((sum, v) => sum + (v.netAnnualEur ?? 0), 0);
   const lossCount = verdicts.filter((v) => v.verdict === 'loss').length;
 
   return (
@@ -116,7 +117,7 @@ export function SustainabilityPage() {
                       <td className="py-2 text-text-secondary">{eur(v.annualCarryCostEur)}</td>
                       <td
                         className={`py-2 font-medium ${
-                          v.netAnnualEur < 0 ? 'text-danger' : 'text-success'
+                          (v.netAnnualEur ?? 0) < 0 ? 'text-danger' : 'text-success'
                         }`}
                       >
                         {eur(v.netAnnualEur)}

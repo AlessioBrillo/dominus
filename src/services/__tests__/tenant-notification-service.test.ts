@@ -129,11 +129,11 @@ describe('TenantNotificationService', () => {
     expect(view.hasWebhook).toBe(true);
   });
 
-  it('refuses a webhook when the vault is not configured', async () => {
+  it('refuses a webhook when encryption is not configured', async () => {
     const svc = new TenantNotificationService({ repo, mailer });
     await expect(
       svc.save('tenant-a', { webhookUrl: 'https://hooks.example.com/x' }),
-    ).rejects.toThrow(/vault is not configured/);
+    ).rejects.toThrow(/encryption is not configured/);
   });
 
   it('refuses a webhook that points inside the network (SSRF)', async () => {

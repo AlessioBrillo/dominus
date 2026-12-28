@@ -89,4 +89,24 @@ test.describe('portfolio', () => {
       '14.5',
     );
   });
+
+  test('an archived domain leaves the active list and can be reactivated', async ({ page }) => {
+    await login(page);
+    await page.goto('/portfolio');
+
+    const portfolio = page.getByTestId('portfolio-table');
+    const row = portfolio.locator('tr').filter({ hasText: 'keep-domain.com' });
+    await row.getByRole('button', { name: /Verdict actions for keep-domain\.com/i }).click();
+    await page.getByRole('menuitem', { name: 'Archive (not renewing)' }).click();
+    await expect(row).toHaveCount(0);
+
+    await page.reload();
+    await page.getByRole('button', { name: /^Archive \(\d+\)$/ }).click();
+    await expect(row.getByText('dropped', { exact: true })).toBeVisible();
+    await row.getByRole('button', { name: 'Reactivate' }).click();
+    await expect(row).toHaveCount(0);
+
+    await page.getByRole('button', { name: 'Show active' }).click();
+    await expect(row).toBeVisible();
+  });
 });

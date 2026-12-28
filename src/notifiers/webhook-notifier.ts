@@ -18,7 +18,7 @@ export class WebhookNotifier implements Notifier {
 
   constructor(private readonly config: WebhookNotifierConfig) {}
 
-  async send(alert: Notification): Promise<void> {
+  async send(alert: Notification): Promise<void | false> {
     try {
       const response = await fetch(this.config.url, {
         method: 'POST',
@@ -33,15 +33,18 @@ export class WebhookNotifier implements Notifier {
           message: alert.message,
           details: alert.details,
           timestamp: alert.createdAt,
+          alerts: alert.alerts,
         }),
       });
       if (!response.ok) {
         process.stderr.write(`Webhook returned ${response.status} for ${alert.domain}\n`);
+        return false;
       }
     } catch (err) {
       process.stderr.write(
         `Webhook failed for ${alert.domain}: ${err instanceof Error ? err.message : String(err)}\n`,
       );
+      return false;
     }
   }
 }

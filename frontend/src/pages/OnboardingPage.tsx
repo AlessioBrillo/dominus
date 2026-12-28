@@ -38,6 +38,7 @@ import { ScoreGauge } from '@/components/ScoreGauge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { cn } from '@/lib/utils';
+import { verdictLabel } from '@/lib/verdict';
 
 /**
  * The mobile activation contract: three mandatory steps that produce a first
@@ -93,11 +94,13 @@ function SignalStatus({ signals }: { signals: ScoreResponse['score']['signalStat
             ? 'synthetic demo data'
             : signal.quality === 'estimated'
               ? 'estimated'
-              : signal.quality === 'unavailable'
-                ? 'not available'
-                : signal.available
-                  ? 'available'
-                  : 'not available'}
+              : signal.pending
+                ? 'still being checked, try again in a few minutes'
+                : signal.quality === 'unavailable'
+                  ? 'not available'
+                  : signal.available
+                    ? 'available'
+                    : 'not available'}
         </li>
       ))}
     </ul>
@@ -167,6 +170,7 @@ export function OnboardingPage() {
                     renewalCost: row.renewalCost,
                     renewalCurrency: row.renewalCurrency ?? importData.currency,
                     registrar: row.registrar ?? result.registrar ?? 'manual',
+                    ...(row.costIsDefault ? { costIsDefault: true } : {}),
                   })),
                 }
               : { status: 'error', error: result.error ?? 'The file could not be read.' },
@@ -733,12 +737,13 @@ export function OnboardingPage() {
                     byCurrency={importResult.summary.annualSavingsByCurrency}
                     droppedDomains={importResult.summary.drop}
                   />
-                  <div className="grid grid-cols-3 gap-3">
+                  <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
                     {(
                       [
                         ['Keep', importResult.summary.keep, 'text-success'],
                         ['Reprice', importResult.summary.reprice, 'text-warning'],
                         ['Drop', importResult.summary.drop, 'text-danger'],
+                        ['Your call', importResult.summary.undecided ?? 0, 'text-text-primary'],
                       ] as const
                     ).map(([label, value, accent]) => (
                       <Card key={label}>
@@ -772,6 +777,13 @@ export function OnboardingPage() {
                       </Link>
                     </div>
                   )}
+                  {(importResult.pending ?? 0) > 0 && (
+                    <p role="status" className="text-sm text-text-muted">
+                      The {String(importResult.verdicts.length)} domains renewing first are below.{' '}
+                      {String(importResult.pending)} more are being analysed in the background and
+                      will appear in your portfolio.
+                    </p>
+                  )}
                   <div className="max-h-64 space-y-2 overflow-y-auto">
                     {importResult.verdicts.map((verdict) => (
                       <div
@@ -783,7 +795,7 @@ export function OnboardingPage() {
                           {verdict.monetaryFiguresAllowed === false
                             ? 'not calculable'
                             : euro(verdict.expectedValue)}{' '}
-                          · {verdict.verdict}
+                          · {verdictLabel(verdict.verdict)}
                           {verdict.renewalCurrency !== undefined && (
                             <> · renews at {money(verdict.renewalCost, verdict.renewalCurrency)}</>
                           )}
