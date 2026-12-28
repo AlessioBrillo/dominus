@@ -189,13 +189,13 @@ async function smokeBaseUnbound() {
 }
 
 /** The compose state of one service ('running', 'exited', 'restarting', …). */
-function composeServiceState(service) {
+function composeServiceState(service, overlay = 'docker-compose.unbound.yml') {
   const r = sh('docker', [
     'compose',
     '-f',
     'docker-compose.yml',
     '-f',
-    'docker-compose.unbound.yml',
+    overlay,
     'ps',
     '--format',
     '{{.State}}',
@@ -247,6 +247,13 @@ async function smokeProd() {
       fail(`prod /api/v1/health failed: ${health.last}`);
     } else {
       ok('prod /api/v1/health OK');
+    }
+    // It crash-looped unnoticed on a bad flag: the API does not depend on it.
+    const exporter = composeServiceState('redis-exporter', 'docker-compose.prod.yml');
+    if (exporter === 'running') {
+      ok('redis-exporter is running');
+    } else {
+      fail(`redis-exporter is "${exporter}" — it must be running`);
     }
   } finally {
     sh('docker', ['compose', '-f', 'docker-compose.yml', '-f', 'docker-compose.prod.yml', 'down', '-v']);

@@ -5,7 +5,7 @@
 [![License: AGPL v3](https://img.shields.io/badge/License-AGPL%20v3-blue.svg)](LICENSE)
 [![Node](https://img.shields.io/badge/node-%3E%3D22-brightgreen)](package.json)
 [![TypeScript](https://img.shields.io/badge/typescript-6.x-3178C6)](tsconfig.json)
-[![Version](https://img.shields.io/badge/version-1.7.0-blue)](package.json)
+[![Version](https://img.shields.io/badge/version-1.8.0-blue)](package.json)
 
 <!-- The gate is the Woodpecker pipeline (.woodpecker/ci.yml), run locally with `ci-local` (needs Docker) or on a Woodpecker server. GitHub Actions runs as a public mirror of the same checks. -->
 
@@ -513,9 +513,7 @@ list above is a subset of what the binary registers.
 
 ## Project Status
 
-v1.7.0 is the released tag. The v1.8.0 work and the mobile Phase A PWA work are
-in the tree but untagged and unreleased. v1.8.0 is the next community release:
-it is tagged on a green gate with the operator's confirmation (**ADR-0127**).
+v1.8.0 is a community release (**ADR-0127**) and includes the installable PWA.
 Twenty design partners making a real keep/drop decision on a free validation
 instance (ADR-0120) now gate the paid plans, together with the operator
 identity, the fiscal position, Hetzner/B2, Stripe test mode and the third-party
@@ -528,7 +526,9 @@ The two gates:
 | Functional release (free) | `npm run launch:check --validation` and `npm run evidence:validation`                        | import a real registrar list → keep/drop/reprice verdict → monthly digest → recorded outcome → realised renewal saving |
 | Paid Cloud launch         | `npm run launch:check --cloud --paid`, `npm run acceptance:cloud`, `npm run launch:rehearse` | identity, TLS, Stripe test mode, backups, external probe, audit                                                        |
 
-DOMINUS v1.7.0 - The artifact tells the truth: `dominus doctor` reports its
+DOMINUS v1.8.0 - The second month: decisions no rescore overwrites, a renewal
+date that moves, one alert per threshold and a renewal review for hundreds of
+domains. `dominus doctor` reports its
 own version, database state, backup age and disk space on any installation,
 fresh or existing. The gate is the Woodpecker pipeline
 (`.woodpecker/ci.yml`), run locally with `ci-local` (needs Docker) or on a

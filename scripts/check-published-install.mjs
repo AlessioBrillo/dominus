@@ -81,9 +81,9 @@ function resolveNpm() {
 }
 
 const DECISION_LABELS = [
-  'Expected value:',
-  'Suggested buy max:',
-  'List price:',
+  'Range:',
+  // Without comparable sales the decision says so instead of printing money.
+  'monetary figures: not calculable',
   'Confidence:',
   'Recommended:',
 ];

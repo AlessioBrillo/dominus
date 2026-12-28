@@ -240,7 +240,6 @@ services:
     image: oliver006/redis_exporter:v1.64.0@sha256:164814f4fb1455eb96a303a7fe4cebe0f6db62ae533c167adc97be6e04e94bc3
     restart: always
     command:
-      - --check-keys
       - --redis.addr=redis://redis:6379
     depends_on:
       - redis

@@ -107,8 +107,13 @@ gh pr create --base master --title "Release v1.8.0 — Community soft launch, ve
 git switch master && git pull
 node scripts/release-cut.mjs --dry-run
 
-# 5. Cut the release.
+# 5. Cut the release. Pushing the images needs `docker login ghcr.io` with a
+#    token that has write:packages.
 node scripts/release-cut.mjs --publish
+#    Without that login the tag starts the Deploy workflow, which builds and
+#    pushes the images. Check them when it is done:
+node scripts/release-cut.mjs --publish --skip-images --skip-public-verify
+npm run release:doctor -- --remote
 
 # 6. Confirm the artifacts a stranger will download.
 gh release view v1.8.0 --json assets \

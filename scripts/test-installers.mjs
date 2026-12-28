@@ -272,7 +272,7 @@ async function installOnce({ installer, baseUrl, prefix }) {
         ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', installer],
         { env },
       )
-    : await run('bash', [installer], { env });
+    : await run('sh', [installer], { env }); // the README pipes it into `sh`
 }
 
 function describeFailure(label, result) {
