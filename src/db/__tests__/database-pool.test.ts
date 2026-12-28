@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
-import { mkdtempSync } from 'node:fs';
+import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DatabasePool, PooledSqliteProvider } from '../database-pool.js';
@@ -13,6 +13,10 @@ describe('DatabasePool', () => {
   beforeEach(() => {
     tmpDir = mkdtempSync(join(tmpdir(), 'dominus-pool-test-'));
     dbPath = join(tmpDir, 'test.db');
+  });
+
+  afterEach(() => {
+    rmSync(tmpDir, { recursive: true, force: true });
   });
 
   describe('constructor', () => {
@@ -147,6 +151,7 @@ describe('PooledSqliteProvider', () => {
   afterEach(async () => {
     await provider.close();
     pool.close();
+    rmSync(tmpDir, { recursive: true, force: true });
   });
 
   describe('exec', () => {

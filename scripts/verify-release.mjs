@@ -257,12 +257,13 @@ function note(message) {
  * ------------------------------------------------------------------ */
 let spec;
 let localArtifact = false;
+let packDir;
 
 if (packMode) {
   // Pack the working tree and verify the tarball that would be
   // published. This is the pre-publish half of the gate: it proves the
   // artifact installs and boots BEFORE anything reaches the registry.
-  const packDir = mkdtempSync(join(tmpdir(), 'dominus-pack-'));
+  packDir = mkdtempSync(join(tmpdir(), 'dominus-pack-'));
   const raw = npm(['pack', '--pack-destination', packDir, '--json'], { cwd: root });
   let filename;
   try {
@@ -497,6 +498,7 @@ try {
   }
 } finally {
   rmSync(installDir, { recursive: true, force: true });
+  if (packDir) rmSync(packDir, { recursive: true, force: true });
 }
 
 if (failures.length > 0) {

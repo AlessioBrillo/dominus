@@ -1,10 +1,16 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { describe, it, expect } from 'vitest';
+import { afterAll, describe, it, expect } from 'vitest';
 import { ParkingIpRegistry, type ParkingRange } from '../parking-ip-registry.js';
+
+const dir = mkdtempSync(join(tmpdir(), 'dominus-test-'));
+
+afterAll(() => {
+  rmSync(dir, { recursive: true, force: true });
+});
 
 const TEST_RANGES: ParkingRange[] = [
   {
@@ -146,7 +152,6 @@ describe('ParkingIpRegistry', () => {
   });
 
   it('load prefers an explicit path over the bundled fallback (ADR-0059)', () => {
-    const dir = mkdtempSync(join(tmpdir(), 'dominus-test-'));
     const file = join(dir, 'custom.json');
     writeFileSync(file, JSON.stringify([{ name: 'Custom', cidr: ['203.0.113.0/24'] }]));
     const bundled = fileURLToPath(new URL('../parking-ips.json', import.meta.url));
@@ -156,7 +161,6 @@ describe('ParkingIpRegistry', () => {
   });
 
   it('load parses valid JSON file', () => {
-    const dir = mkdtempSync(join(tmpdir(), 'dominus-test-'));
     const file = join(dir, 'parking.json');
     writeFileSync(file, JSON.stringify(TEST_RANGES));
     const registry = ParkingIpRegistry.load(file);
@@ -164,7 +168,6 @@ describe('ParkingIpRegistry', () => {
   });
 
   it('load returns empty registry for malformed JSON', () => {
-    const dir = mkdtempSync(join(tmpdir(), 'dominus-test-'));
     const file = join(dir, 'bad.json');
     writeFileSync(file, 'not json');
     const registry = ParkingIpRegistry.load(file);

@@ -59,6 +59,34 @@ describe('PortfolioManager.rescoreAll', () => {
     expect(stored?.suggestedListPrice).toBe(price > 0 ? price : undefined);
   });
 
+  it('saves the soonest renewals while the later ones are still being scored', async () => {
+    // Arrange: 6 domains in batches of 5.
+    const base = {
+      tld: '.com',
+      acquiredAt: '2025-01-01T00:00:00.000Z',
+      acquisitionCost: 12,
+      renewalCost: 12,
+      registrar: 'namecheap',
+    };
+    await manager.add({ ...base, domain: 'last.com', renewalDate: '2027-12-01T00:00:00.000Z' });
+    for (const n of [1, 2, 3, 4, 5]) {
+      const renewalDate = `2027-01-0${n}T00:00:00.000Z`;
+      await manager.add({ ...base, domain: `soon${n}.com`, renewalDate });
+    }
+    let whileScoringLast: Awaited<ReturnType<typeof repo.findByDomain>> | undefined;
+    vi.mocked(deps.keyword.getMetrics).mockImplementation(async (term) => {
+      if (term === 'last') whileScoringLast = await repo.findByDomain('soon5.com');
+      return { term, monthlySearchVolume: 0, cpc: 0, competition: 0 };
+    });
+
+    // Act
+    await manager.rescoreAll();
+
+    // Assert
+    expect(whileScoringLast?.currentScore).toBeGreaterThan(0);
+    expect(whileScoringLast?.verdictReason).toBeTruthy();
+  });
+
   it('throws clearly when the rescore service has not been configured', async () => {
     // Arrange
     const bare = new PortfolioManager(repo, 25, 60);

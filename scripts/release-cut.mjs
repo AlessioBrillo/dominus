@@ -299,8 +299,8 @@ async function writeEvidence(artifacts, imageDigests = {}) {
 }
 
 /** Build (and, when publishing, push) the Cloud container images before the
- *  tag exists. Returns a map of target -> digest (placeholder in dry run). */
-async function buildAndReleaseImages({ dryRun = false, publish = false }) {
+ *  tag exists. Returns a map of target -> digest (empty in a dry run). */
+async function buildAndReleaseImages({ publish = false }) {
   log('release-cut: building Cloud container images');
   const args = ['scripts/release-images.mjs'];
   if (publish) args.push('--publish');
@@ -314,17 +314,15 @@ async function buildAndReleaseImages({ dryRun = false, publish = false }) {
     fail(`release-images.mjs exited ${status} — aborting release before any tag is created`);
   }
 
-  // In dry run we don't have real digests; use placeholders so the evidence
-  // shape stays consistent. On publish, release:doctor --remote verifies them.
-  const version = artifactsVersion();
-  const targets = ['api', 'worker', 'scheduler'];
-  return Object.fromEntries(targets.map((t) => [t, dryRun ? 'sha256:' + '0'.repeat(64) : 'sha256:' + '0'.repeat(64)]));
-}
-
-/** Read the current version from package.json (mirrors release-artifacts.version). */
-function artifactsVersion() {
-  const pkg = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'));
-  return pkg.version;
+  if (!publish) return {};
+  // The registry's answer, after the push: production pins this digest.
+  return Object.fromEntries(
+    ['api', 'worker', 'scheduler'].map((target) => {
+      const ref = `ghcr.io/alessiobrillo/dominus:${tag()}${target === 'api' ? '' : `-${target}`}`;
+      const inspect = ['buildx', 'imagetools', 'inspect', ref, '--format', '{{.Manifest.Digest}}'];
+      return [target, execFileSync('docker', inspect, { encoding: 'utf8' }).trim()];
+    }),
+  );
 }
 
 async function main() {
@@ -348,7 +346,7 @@ async function main() {
   // exists, so a release always ships with its container artefacts.
   let imageDigests = {};
   if (!skipImages) {
-    imageDigests = await buildAndReleaseImages({ dryRun, publish });
+    imageDigests = await buildAndReleaseImages({ publish });
   } else {
     log('[warn] --skip-images: Cloud images NOT built — release is tarball-only');
   }

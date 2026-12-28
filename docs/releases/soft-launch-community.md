@@ -171,7 +171,7 @@ dominus score vintagecoffee.com
 And the installer gate against the live release (same check the release engine runs after publish):
 
 ```bash
-node scripts/test-installers.mjs --public --url https://github.com/AlessioBrillo/dominus/releases/tag/v1.8.0
+node scripts/test-installers.mjs --public https://github.com/AlessioBrillo/dominus/releases/tag/v1.8.0
 ```
 
 And the self-hosted path, because that is the edition the soft launch is
