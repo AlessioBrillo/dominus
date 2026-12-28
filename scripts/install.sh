@@ -1,4 +1,4 @@
-#!/usr/bin/env bash
+#!/bin/sh
 # SPDX-License-Identifier: AGPL-3.0-only
 # SPDX-FileCopyrightText: 2026 DOMINUS contributors
 #
@@ -12,7 +12,8 @@
 #
 #   curl -fsSL https://github.com/AlessioBrillo/dominus/releases/latest/download/install.sh | sh
 #
-set -euo pipefail
+# POSIX only: `sh` is dash on Debian and Ubuntu, which has no `pipefail`.
+set -eu
 
 REPO="AlessioBrillo/dominus"
 # The release base is overridable so the installer can be exercised against a
@@ -36,10 +37,15 @@ echo "install.sh: downloading ${CHECKSUM} ..."
 curl -fsSL --retry 3 --connect-timeout 30 --max-time 60 \
   -o "$TMPDIR/$CHECKSUM" "$BASE/$CHECKSUM"
 
-ACTUAL="$(sha256sum "$TMPDIR/$TARBALL" | awk '{print $1}')"
+# macOS may have only `shasum`.
+if command -v sha256sum >/dev/null 2>&1; then
+  ACTUAL="$(sha256sum "$TMPDIR/$TARBALL" | awk '{print $1}')"
+else
+  ACTUAL="$(shasum -a 256 "$TMPDIR/$TARBALL" | awk '{print $1}')"
+fi
 EXPECTED="$(awk '{print $1}' "$TMPDIR/$CHECKSUM")"
 
-if [ "$ACTUAL" != "$EXPECTED" ]; then
+if [ -z "$ACTUAL" ] || [ "$ACTUAL" != "$EXPECTED" ]; then
   echo "install.sh: checksum mismatch (expected $EXPECTED, got $ACTUAL)" >&2
   exit 1
 fi
