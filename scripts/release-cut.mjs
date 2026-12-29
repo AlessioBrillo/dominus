@@ -145,12 +145,8 @@ async function buildAndVerifyLocally({ dryRun = false }) {
   rmSync(join(root, 'frontend', 'dist'), { recursive: true, force: true });
 
   // Frontend first (backend build embeds dist/web/).
-  sh(npm.file, [...npm.args, '--prefix', 'frontend', 'ci'], {
-    cwd: join(root, 'frontend'),
-  });
-  sh(npm.file, [...npm.args, 'run', 'build'], {
-    cwd: join(root, 'frontend'),
-  });
+  sh(npm.file, [...npm.args, '--prefix', 'frontend', 'ci']);
+  sh(npm.file, [...npm.args, 'run', 'build:frontend']);
 
   // Backend + finalize-dist (stages SPA into dist/web/, prunes test files).
   sh(npm.file, [...npm.args, 'ci']);
