@@ -34,7 +34,7 @@ need none of them. Useful ones:
 | `PUBLIC_APP_URL`                | your public origin (canonical URLs, invite links) |
 | `EUIPO_CLIENT_ID/SECRET`        | enable the EUIPO side of the trademark gate       |
 | `NAMEBIO_API_KEY`               | comparable sales for the market signal            |
-| `SMTP_URL`, `NOTIFIER_EMAIL_TO` | email alerts                                      |
+| `SMTP_URL`, `NOTIFIER_EMAIL_TO` | email alerts and the renewal digest               |
 
 ## Upgrading
 

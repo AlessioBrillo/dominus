@@ -74,6 +74,17 @@ describe('TenantNotificationService', () => {
     expect((await svc.emailRecipient('tenant-a', 'digest'))?.to).toBe('ops@example.com');
   });
 
+  it('sends the digest of a self-hosted install to its alert address, until turned off', async () => {
+    const svc = new TenantNotificationService({ repo, mailer, digestTo: 'me@example.com' });
+
+    expect((await svc.emailRecipient('default', 'digest'))?.to).toBe('me@example.com');
+    // The environment-wide channel already emails the alerts to this address.
+    expect(await svc.emailRecipient('default', 'alerts')).toBeUndefined();
+
+    await svc.save('default', { digestEmailEnabled: false });
+    expect(await svc.emailRecipient('default', 'digest')).toBeUndefined();
+  });
+
   it('a one-click unsubscribe stops only that kind of email', async () => {
     const svc = withOwner();
     const recipient = await svc.emailRecipient('tenant-a', 'digest');

@@ -969,6 +969,8 @@ export async function createDependencies(config: Config): Promise<DominusDepende
     telegramBotToken: config.NOTIFIER_TELEGRAM_BOT_TOKEN,
     pushNotifier,
     ownerEmail: ownerEmailOf,
+    // On the Cloud this address is the operator's, never a customer's.
+    digestTo: config.IS_CLOUD_MODE ? undefined : config.NOTIFIER_EMAIL_TO,
     publicUrl: config.PUBLIC_APP_URL,
   });
 

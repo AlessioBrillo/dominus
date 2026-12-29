@@ -30,7 +30,7 @@ function raceTimeout(ms: number, signal?: AbortSignal): Promise<void> {
     const timer = setTimeout(() => {
       if (signal) signal.removeEventListener('abort', onAbort);
       resolve();
-    }, ms).unref();
+    }, ms);
     const onAbort = (): void => {
       clearTimeout(timer);
       reject(new DOMException('Aborted', 'AbortError'));
