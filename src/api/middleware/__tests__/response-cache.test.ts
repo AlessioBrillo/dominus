@@ -4,19 +4,7 @@ import type { Request, Response } from 'express';
 import { responseCache } from '../response-cache.js';
 
 describe('responseCache', () => {
-  it('sets Cache-Control header on GET requests', () => {
-    const set = vi.fn();
-    const req = { method: 'GET' } as Request;
-    const res = { set } as unknown as Response;
-    const next = vi.fn();
-
-    responseCache(60)(req, res, next);
-
-    expect(set).toHaveBeenCalledWith('Cache-Control', 'private, max-age=60');
-    expect(next).toHaveBeenCalledOnce();
-  });
-
-  it('uses default 60s TTL when not specified', () => {
+  it('makes the browser ask again on every GET, so a change shows at once', () => {
     const set = vi.fn();
     const req = { method: 'GET' } as Request;
     const res = { set } as unknown as Response;
@@ -24,18 +12,8 @@ describe('responseCache', () => {
 
     responseCache()(req, res, next);
 
-    expect(set).toHaveBeenCalledWith('Cache-Control', 'private, max-age=60');
-  });
-
-  it('accepts custom TTL', () => {
-    const set = vi.fn();
-    const req = { method: 'GET' } as Request;
-    const res = { set } as unknown as Response;
-    const next = vi.fn();
-
-    responseCache(300)(req, res, next);
-
-    expect(set).toHaveBeenCalledWith('Cache-Control', 'private, max-age=300');
+    expect(set).toHaveBeenCalledWith('Cache-Control', 'private, no-cache');
+    expect(next).toHaveBeenCalledOnce();
   });
 
   it('does not set Cache-Control on non-GET requests', () => {
@@ -44,7 +22,7 @@ describe('responseCache', () => {
     const res = { set } as unknown as Response;
     const next = vi.fn();
 
-    responseCache(60)(req, res, next);
+    responseCache()(req, res, next);
 
     expect(set).not.toHaveBeenCalled();
     expect(next).toHaveBeenCalledOnce();

@@ -1688,14 +1688,15 @@ const configSchema = z
       .default(15 * 60 * 1000),
 
     /**
-     * Rate limiting: max requests per window per IP (default: 100).
-     * Set to 0 to disable rate limiting entirely.
+     * Rate limiting: max requests per window per IP (default: 1000).
+     * Page files count too: 100 locked one person out after a few pages.
+     * Sign-in has its own, tighter limit. Set to 0 to disable rate limiting entirely.
      */
     RATE_LIMIT_MAX: z.coerce
       .number()
       .int()
       .nonnegative()
-      .default(100)
+      .default(1000)
       .refine((val) => val !== 0 || process.env.NODE_ENV === 'development', {
         message: 'RATE_LIMIT_MAX=0 disables rate limiting. Set NODE_ENV=development to allow this.',
       }),

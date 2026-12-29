@@ -2,21 +2,16 @@
 import type { Request, Response, NextFunction } from 'express';
 
 /**
- * Cache-Control middleware for GET endpoints.
+ * Cache-Control for the authenticated GET endpoints: `private, no-cache`.
  *
- * Sets Cache-Control: private, max-age=<seconds> on GET responses.
- * The `private` directive prevents shared caches (CDN, proxy) from
- * caching auth-dependent data, while allowing the browser and
- * intermediary TLS-terminating proxies to reuse the response within
- * the TTL.
+ * The browser may keep the response but asks again every time, and the ETag
+ * turns an unchanged answer into a 304. A max-age here made the dashboard show
+ * the state before the user's own change for a minute: an import ended with
+ * "Imported 6 domains" above an empty portfolio.
  */
-export function responseCache(ttlSeconds: number = 60) {
-  return (_req: Request, res: Response, next: NextFunction): void => {
-    if (_req.method !== 'GET') {
-      next();
-      return;
-    }
-    res.set('Cache-Control', `private, max-age=${ttlSeconds}`);
+export function responseCache() {
+  return (req: Request, res: Response, next: NextFunction): void => {
+    if (req.method === 'GET') res.set('Cache-Control', 'private, no-cache');
     next();
   };
 }

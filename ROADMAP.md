@@ -47,7 +47,8 @@ cover the 22 of 36 tenant-scoped tables (23 of 37 since the push
 subscriptions of migration 0077) that carry a tenant context and
 DENY when no tenant context is active (the other 14 are control-plane
 tables, scoped by the repository until v1.8.0).
-v1.8.0 (2026-12-27, community release; details below) - The Contract With The Real World: the defects that only
+v1.8.1 (2026-12-29) - fixes found by walking the v1.8.0 journey in a browser.
+v1.8.0 (2026-12-28, community release; details below) - The Contract With The Real World: the defects that only
 show against real services. Billing typed against the real Stripe SDK and
 verified in Stripe test mode; isolation that fails closed on the pooled
 connection; row-level security and a service role for the control plane;

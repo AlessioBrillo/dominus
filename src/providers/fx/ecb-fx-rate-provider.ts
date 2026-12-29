@@ -40,18 +40,20 @@ interface RateCache {
  *
  * The document lists one `<Cube time="YYYY-MM-DD">` containing one
  * `<Cube currency="USD" rate="..."/>` per currency, quoted per 1 EUR.
+ * The live document quotes attributes with apostrophes; XML allows both.
  * Returns `undefined` for a malformed or empty document so the caller can
  * fail closed instead of publishing an unlabelled number.
  */
 export function parseEcbDailyXml(
   xml: string,
 ): { date: string; rates: Record<string, number> } | undefined {
-  const dateMatch = /<Cube\s+time="(\d{4}-\d{2}-\d{2})"/u.exec(xml);
+  const dateMatch = /<Cube\s+time=["'](\d{4}-\d{2}-\d{2})["']/u.exec(xml);
   const date = dateMatch?.[1];
   if (date === undefined || Number.isNaN(Date.parse(`${date}T00:00:00Z`))) return undefined;
 
   const rates: Record<string, number> = {};
-  const ratePattern = /<Cube\s+currency="([A-Z]{3})"\s+rate="([0-9]+(?:\.[0-9]+)?)"\s*\/>/gu;
+  const ratePattern =
+    /<Cube\s+currency=["']([A-Z]{3})["']\s+rate=["']([0-9]+(?:\.[0-9]+)?)["']\s*\/>/gu;
   for (const match of xml.matchAll(ratePattern)) {
     const currency = match[1];
     const rate = Number(match[2]);

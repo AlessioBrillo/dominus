@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { test, expect } from '@playwright/test';
-import { login } from './utils';
+import { E2E_API_KEY, login } from './utils';
 
 test.describe('portfolio', () => {
   test('shows the seeded portfolio entries', async ({ page }) => {
@@ -17,6 +17,33 @@ test.describe('portfolio', () => {
     await expect(keepRow).toBeVisible();
     await expect(keepRow.getByText('keep', { exact: true })).toBeVisible();
     await expect(portfolio.locator('tr').filter({ hasText: 'drop-domain.net' })).toBeVisible();
+  });
+
+  test('an American registrar export is imported and shows at once', async ({ page, request }) => {
+    await login(page);
+    await page.goto('/portfolio');
+    await page.getByRole('button', { name: 'Import domains' }).click();
+    await page
+      .getByLabel('Portfolio import CSV')
+      .fill(
+        '"Domain Name","Expiration Date","Renewal Price"\n"imported-e2e.com","04/10/2031","$21.99"',
+      );
+    await page.getByRole('button', { name: 'Preview import' }).click();
+    await expect(page.getByRole('alert')).toContainText('month/day or day/month');
+
+    await page.getByLabel('Dates like 04/10/2027').selectOption('MM/DD/YYYY');
+    await page.getByRole('button', { name: 'Preview import' }).click();
+    await expect(page.getByTestId('import-preview')).toContainText('2031-04-10');
+    await page.getByRole('button', { name: 'Confirm import' }).click();
+
+    // No reload: a cached list used to hide the import for a minute.
+    await expect(
+      page.getByTestId('portfolio-table').locator('tr').filter({ hasText: 'imported-e2e.com' }),
+    ).toBeVisible();
+
+    await request.delete('/api/v1/portfolio/imported-e2e.com', {
+      headers: { Authorization: `Bearer ${E2E_API_KEY}` },
+    });
   });
 
   test('changing a verdict via the row menu persists across reloads', async ({ page }) => {

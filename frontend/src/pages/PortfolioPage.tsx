@@ -27,6 +27,7 @@ import {
 } from '@/hooks/usePortfolio';
 import {
   previewPortfolioImport,
+  type ImportDateFormat,
   type ImportComparison,
   type PortfolioImportRow,
   type RegistrarImportKind,
@@ -233,6 +234,7 @@ function ComparisonSummary({ comparison }: { comparison: ImportComparison }) {
 function ImportPanel({ onClose }: { onClose: () => void }) {
   const [registrar, setRegistrar] = useState<RegistrarImportKind>('canonical');
   const [defaultCost, setDefaultCost] = useState('10');
+  const [dateFormat, setDateFormat] = useState<ImportDateFormat | ''>('');
   const [csv, setCsv] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [rows, setRows] = useState<PortfolioImportRow[] | null>(null);
@@ -250,7 +252,12 @@ function ImportPanel({ onClose }: { onClose: () => void }) {
       return;
     }
     try {
-      const result = await previewPortfolioImport({ csv, registrar, defaultRenewalCost: cost });
+      const result = await previewPortfolioImport({
+        csv,
+        registrar,
+        defaultRenewalCost: cost,
+        dateFormat: dateFormat === '' ? undefined : dateFormat,
+      });
       if (!result.ok) {
         setError(result.error ?? 'The CSV could not be imported.');
         return;
@@ -307,6 +314,18 @@ function ImportPanel({ onClose }: { onClose: () => void }) {
               className="w-32"
             />
           </div>
+          <label className="flex flex-col gap-1 text-xs text-text-muted">
+            Dates like 04/10/2027
+            <select
+              value={dateFormat}
+              onChange={(event) => setDateFormat(event.target.value as ImportDateFormat | '')}
+              className="rounded-md border border-border bg-bg-primary p-2 text-sm text-text-primary"
+            >
+              <option value="">Ask me if ambiguous</option>
+              <option value="mdy">MM/DD/YYYY</option>
+              <option value="dmy">DD/MM/YYYY</option>
+            </select>
+          </label>
         </div>
         <input
           type="file"
@@ -323,10 +342,10 @@ function ImportPanel({ onClose }: { onClose: () => void }) {
           rows={5}
           value={csv}
           onChange={(event) => setCsv(event.target.value)}
-          placeholder="Domain Name,Expires\nexample.com,2027-04-12"
+          placeholder={'Domain Name,Expires\nexample.com,2027-04-12'}
           className="w-full rounded-md border border-border bg-bg-primary p-2 text-sm text-text-primary"
         />
-        <Button size="sm" variant="outline" onClick={handlePreview}>
+        <Button size="sm" variant="outline" onClick={handlePreview} disabled={csv.trim() === ''}>
           Preview import
         </Button>
         {error !== null && (
@@ -344,7 +363,7 @@ function ImportPanel({ onClose }: { onClose: () => void }) {
                 <tr>
                   <th>Domain</th>
                   <th>Renewal date</th>
-                  <th>Cost (€)</th>
+                  <th>Cost</th>
                   <th>Registrar</th>
                 </tr>
               </thead>

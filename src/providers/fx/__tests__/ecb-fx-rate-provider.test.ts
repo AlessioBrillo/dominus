@@ -2,13 +2,14 @@
 import { describe, it, expect, vi } from 'vitest';
 import { EcbFxRateProvider, parseEcbDailyXml } from '../ecb-fx-rate-provider.js';
 
+// Quoted with apostrophes, like the live document.
 const XML = `<?xml version="1.0" encoding="UTF-8"?>
 <gesmes:Envelope xmlns:gesmes="http://www.gesmes.org/xml/2002-08-01" xmlns="http://www.ecb.int/vocabulary/2002-08-01/eurofxref">
   <Cube>
-    <Cube time="2026-12-16">
-      <Cube currency="USD" rate="1.1745"/>
-      <Cube currency="GBP" rate="0.8421"/>
-      <Cube currency="JPY" rate="179.20"/>
+    <Cube time='2026-12-16'>
+      <Cube currency='USD' rate='1.1745'/>
+      <Cube currency='GBP' rate='0.8421'/>
+      <Cube currency='JPY' rate='179.20'/>
     </Cube>
   </Cube>
 </gesmes:Envelope>`;

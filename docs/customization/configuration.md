@@ -127,6 +127,6 @@ market signal instead of assuming parity.
 | `API_KEYS`              | —                | Comma-separated API keys for auth |
 | `CORS_ORIGIN`           | `*`              | CORS allowed origin               |
 | `RATE_LIMIT_WINDOW_MS`  | `900000` (15min) | Rate limit window                 |
-| `RATE_LIMIT_MAX`        | `100`            | Max requests per window           |
+| `RATE_LIMIT_MAX`        | `1000`           | Max requests per window           |
 | `CLOUDFLARE_API_TOKEN`  | —                | Cloudflare API token              |
 | `CLOUDFLARE_ACCOUNT_ID` | —                | Cloudflare account ID             |
