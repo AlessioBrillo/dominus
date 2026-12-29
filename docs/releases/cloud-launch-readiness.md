@@ -5,7 +5,7 @@ roadmap entry. It records what was verified, what is missing, and who
 decides what. It is written to be read by someone joining the effort, so it
 states facts with file paths rather than intentions.
 
-This page describes the repository at v1.8.1 (the community release of
+This page describes the repository at v1.8.2 (the community release of
 ADR-0127). The items were first checked at v1.7.0, on 2026-11-24; the v1.8.0
 work and the mobile Phase A records ADR-0114 through ADR-0117 came after. The real-world gates below have not been executed: no staging apply,
 no live Stripe verification, no external audit, no published PWA.

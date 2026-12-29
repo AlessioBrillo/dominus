@@ -113,7 +113,7 @@ for the backtest-driven tuning loop.
 
 ## Project status
 
-DOMINUS v1.8.1 — the second month: decisions no rescore overwrites, a renewal date
+DOMINUS v1.8.2 — the second month: decisions no rescore overwrites, a renewal date
 that moves, one alert per threshold, a renewal review for hundreds of domains
 (ADR-0126, ADR-0127). `dominus doctor` reports its own version,
 database state, backup age and disk space on any installation, fresh or existing.

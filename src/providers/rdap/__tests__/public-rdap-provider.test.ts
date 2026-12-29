@@ -198,6 +198,38 @@ describe('PublicRdapProvider', () => {
   });
 });
 
+describe('PublicRdapProvider rate limited', () => {
+  it('keeps the process alive while it waits to ask again', async () => {
+    // At boot nothing else is running: an unref'd wait ended the server with
+    // exit code 0 and no error whenever a registry answered 429.
+    const timers = vi.spyOn(globalThis, 'setTimeout');
+    mockFetch.mockReset().mockResolvedValue({
+      ok: false,
+      status: 429,
+      headers: new Headers({ 'Retry-After': '1' }),
+      body: { cancel: vi.fn() },
+    });
+    const provider = new PublicRdapProvider(
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      mockPool(),
+      undefined,
+      async () => ['93.184.216.34'],
+    );
+
+    const pending = provider.confirm('example.com').catch(() => undefined);
+    await vi.waitFor(() => expect(timers.mock.calls.some(([, ms]) => ms === 1000)).toBe(true));
+    const index = timers.mock.calls.findIndex(([, ms]) => ms === 1000);
+
+    expect((timers.mock.results[index]?.value as { hasRef(): boolean }).hasRef()).toBe(true);
+    await pending;
+    timers.mockRestore();
+  });
+});
+
 describe('PublicRdapProvider HTTP hardening', () => {
   let provider: PublicRdapProvider;
   const publicLookup = async (): Promise<string[]> => ['93.184.216.34'];

@@ -48,6 +48,11 @@ export interface TenantNotificationServiceDeps {
    * address: otherwise nobody ever receives a renewal alert by email.
    */
   ownerEmail?: ((tenantId: string) => Promise<string | undefined>) | undefined;
+  /**
+   * Digest address of a self-hosted install, which has no account email. Not
+   * for alerts: the environment-wide channel already sends those there.
+   */
+  digestTo?: string | undefined;
   /** Public origin of the app, for the unsubscribe link (PUBLIC_APP_URL). */
   publicUrl?: string | undefined;
 }
@@ -122,6 +127,7 @@ export class TenantNotificationService {
         logger.warn({ err, tenantId }, 'Could not resolve the owner email');
       }
     }
+    if (!to && kind === 'digest') to = this.#deps.digestTo;
     if (!to) return undefined;
     if (!this.#deps.publicUrl) return { to };
 

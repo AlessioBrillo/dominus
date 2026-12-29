@@ -2,6 +2,21 @@
 
 All notable changes to this project will be documented in this file. See [standard-version](https://github.com/conventional-changelog/standard-version) for commit guidelines.
 
+### [1.8.2](https://github.com/AlessioBrillo/dominus/compare/v1.8.1...v1.8.2) (2026-12-29)
+
+Two fixes for people who host it themselves, found by running it with a real
+mail server. No migration and no change to the API.
+
+- **a server that stays up while a registry is busy:** the start checks four
+  registries, and an answer of "too many requests" ended the process with exit
+  code 0 and no error. Under Docker it restarted, asked again and was refused
+  again. The wait before the next attempt now keeps the process alive, also for
+  commands run from the terminal.
+- **the renewal digest of a self-hosted install:** it looked for the email of an
+  account, which such an install does not have, and was never sent. It now goes
+  to `NOTIFIER_EMAIL_TO`, like the alerts, unless Settings has another address
+  or the digest is turned off there.
+
 ### [1.8.1](https://github.com/AlessioBrillo/dominus/compare/v1.8.0...v1.8.1) (2026-12-29)
 
 Fixes for the first hour with v1.8.0, found by walking the whole journey in a
