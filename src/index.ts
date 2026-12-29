@@ -597,7 +597,7 @@ async function main(): Promise<void> {
   protectedRouter.use(
     createUsageEnforcementMiddleware(deps.usageService, isUsageEnforcementActive(config)),
   );
-  protectedRouter.use(responseCache(60));
+  protectedRouter.use(responseCache());
 
   // Per-token rate limit for authenticated API calls. This prevents a single
   // API key holder from overwhelming the backend or exhausting the global

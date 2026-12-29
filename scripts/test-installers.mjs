@@ -34,7 +34,7 @@
 // Usage:
 //   node scripts/test-installers.mjs                  # pack, then test this platform
 //   node scripts/test-installers.mjs --tarball x.tgz  # test a given artifact
-//   node scripts/test-installers.mjs --public --url https://github.com/AlessioBrillo/dominus/releases/tag/v1.5.3
+//   node scripts/test-installers.mjs --public https://github.com/AlessioBrillo/dominus/releases/tag/v1.5.3
 //                                                     # test the public release artifact
 //   node scripts/test-installers.mjs --shell          # force install.sh
 //   node scripts/test-installers.mjs --powershell     # force install.ps1
@@ -131,9 +131,12 @@ function resolveNpm() {
   return { file: 'npm', args: [], shell: true };
 }
 
+let packDir;
+
 /** Pack the working tree and return the tarball path. */
 function packArtifact() {
   const destination = mkdtempSync(join(tmpdir(), 'dominus-installer-pack-'));
+  packDir = destination;
   const npm = resolveNpm();
   const raw = execFileSync(
     npm.file,
@@ -404,6 +407,7 @@ async function main() {
     if (workdir) {
       try {
         rmSync(workdir, { recursive: true, force: true });
+        if (packDir) rmSync(packDir, { recursive: true, force: true });
       } catch {
         // best effort
       }

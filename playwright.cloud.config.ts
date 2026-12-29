@@ -30,10 +30,6 @@ export default defineConfig({
   reporter: [['list']],
   use: {
     baseURL: BASE_URL,
-    // The responseCache middleware serves GET responses with
-    // `Cache-Control: private, max-age=60`; without this the browser
-    // could show the previous tenant's data after a switch.
-    extraHTTPHeaders: { 'Cache-Control': 'no-cache' },
     trace: 'on-first-retry',
     screenshot: 'only-on-failure',
   },

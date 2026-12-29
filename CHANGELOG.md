@@ -2,6 +2,30 @@
 
 All notable changes to this project will be documented in this file. See [standard-version](https://github.com/conventional-changelog/standard-version) for commit guidelines.
 
+### [1.8.1](https://github.com/AlessioBrillo/dominus/compare/v1.8.0...v1.8.1) (2026-12-29)
+
+Fixes for the first hour with v1.8.0, found by walking the whole journey in a
+browser with the default settings. No migration and no change to the API.
+
+- **your own change shows at once:** the browser reused every answer for a
+  minute, so an import ended with "Imported 6 domains" above an empty portfolio,
+  and a change of account could show the data of the previous one. It now asks
+  the server each time; an unchanged answer stays a short 304.
+- **American dates in the portfolio import:** a date like 04/10/2027 stopped the
+  import and asked for a date format that the Portfolio page did not offer. The
+  field is there now, as in the onboarding.
+- **euro amounts for renewals in other currencies:** the ECB rates were never
+  read, because the live file quotes its attributes with apostrophes. Renewals in
+  dollars had no euro amount and were left out of the totals.
+- **a rate limit for people:** the default was 100 requests in 15 minutes, page
+  files included, and locked one person out after a few pages. `RATE_LIMIT_MAX`
+  is now 1000 by default; sign-in keeps its own limit of 30 a minute.
+- **a rescore that saves as it goes:** every batch is stored when it is done,
+  soonest renewals first. Before, hundreds of domains showed nothing for hours
+  and a restart lost the whole run.
+- **installer on Debian and Ubuntu:** `install.sh` runs under `sh` (#610). The
+  v1.8.0 release already carries the corrected file.
+
 ### [1.8.0](https://github.com/AlessioBrillo/dominus/compare/v1.7.0...v1.8.0) (2026-12-27)
 
 Which of your domains are worth renewing: decisions that last, one alert per

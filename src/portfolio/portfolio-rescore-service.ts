@@ -53,7 +53,14 @@ export class PortfolioRescoreService {
     private readonly fx?: FxRateProvider,
   ) {}
 
-  async rescore(entries: PortfolioEntry[]): Promise<RescoreSummary> {
+  /**
+   * `onBatch` receives each batch as soon as it is done: hundreds of domains
+   * take hours at the demand source's pace, too long to keep only in memory.
+   */
+  async rescore(
+    entries: PortfolioEntry[],
+    onBatch?: (results: RescoreOutcome[]) => Promise<void>,
+  ): Promise<RescoreSummary> {
     const start = Date.now();
     const results: RescoreOutcome[] = [];
     const runId = `${RESCORE_RUN_ID_PREFIX}${randomUUID()}`;
@@ -66,6 +73,7 @@ export class PortfolioRescoreService {
         return this.rescoreOne(entry, runId);
       });
       const settled = await Promise.allSettled(promises);
+      const done = results.length;
 
       for (let idx = 0; idx < settled.length; idx++) {
         const result = settled[idx]!;
@@ -91,6 +99,7 @@ export class PortfolioRescoreService {
           }
         }
       }
+      await onBatch?.(results.slice(done));
     }
 
     return { results, totalDurationMs: Date.now() - start };

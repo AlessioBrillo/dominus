@@ -1,6 +1,6 @@
-# Community soft launch - v1.8.0
+# Community soft launch - v1.8.1
 
-v1.8.0 is tagged for the community first ([ADR-0127](../adr/0127-community-tag-before-design-partners.md)),
+v1.8.1 is tagged for the community first ([ADR-0127](../adr/0127-community-tag-before-design-partners.md)),
 and it is a **soft launch**: publish the artifact, make it installable, open a place to
 report problems, and tell a small audience. The paid Cloud is not part of
 this step. It stays behind the fiscal position, the third-party audit and
@@ -87,7 +87,7 @@ does not publish.
 
 ```bash
 # 1. The version is consistent everywhere.
-npm version 1.8.0 --no-git-tag-version
+npm version 1.8.1 --no-git-tag-version
 # package.json, README badge, CHANGELOG, Terraform example, docker smoke
 npm run check:release-consistency
 
@@ -98,9 +98,9 @@ npm run launch:rehearse
 
 # 3. Commit, push, open the PR, merge to master.
 git add -A
-git commit -m "release: v1.8.0 — community soft launch, verified"
-git push -u origin release/1.8.0
-gh pr create --base master --title "Release v1.8.0 — Community soft launch, verified" --body-file -
+git commit -m "release: v1.8.1 — community soft launch, verified"
+git push -u origin release/1.8.1
+gh pr create --base master --title "Release v1.8.1 — Community soft launch, verified" --body-file -
 
 # 4. After the merge, from master (the engine refuses any other branch):
 #    preflight dry run (builds once, verifies the tarball, installs and runs it).
@@ -116,13 +116,13 @@ node scripts/release-cut.mjs --publish --skip-images --skip-public-verify
 npm run release:doctor -- --remote
 
 # 6. Confirm the artifacts a stranger will download.
-gh release view v1.8.0 --json assets \
+gh release view v1.8.1 --json assets \
   --jq '.assets[] | "\(.name) \(.size) bytes"'
 # Verify end to end like a stranger (section 4): tarball + public installer.
 
 # 7. Evidence.
 npm run launch:check -- --community --evidence .acceptance/launch
-gh release upload v1.8.0 .acceptance/launch/launch-evidence-*.json .acceptance/launch/launch-evidence-*.md
+gh release upload v1.8.1 .acceptance/launch/launch-evidence-*.json .acceptance/launch/launch-evidence-*.md
 ```
 
 If the release engine fails **after** publishing, the artifact is not
@@ -130,8 +130,8 @@ un-published: fix forward with a patch release. If it fails before
 publishing, the tag can be deleted and re-cut:
 
 ```bash
-git tag -d v1.8.0
-git push origin :refs/tags/v1.8.0
+git tag -d v1.8.1
+git push origin :refs/tags/v1.8.1
 ```
 
 Deleting a tag that already has a GitHub Release is a last resort; the
@@ -171,7 +171,7 @@ dominus score vintagecoffee.com
 And the installer gate against the live release (same check the release engine runs after publish):
 
 ```bash
-node scripts/test-installers.mjs --public --url https://github.com/AlessioBrillo/dominus/releases/tag/v1.8.0
+node scripts/test-installers.mjs --public https://github.com/AlessioBrillo/dominus/releases/tag/v1.8.1
 ```
 
 And the self-hosted path, because that is the edition the soft launch is
@@ -199,7 +199,7 @@ copy.
 
 ### 5.1 GitHub Discussion (day 0)
 
-Title: **DOMINUS v1.8.0 — which of your domains are worth renewing?**
+Title: **DOMINUS v1.8.1 — which of your domains are worth renewing?**
 
 ```markdown
 Registry prices are going up again. Wholesale .com went from $10.26 to $10.97
@@ -228,7 +228,7 @@ curl -fsSL https://github.com/AlessioBrillo/dominus/releases/latest/download/ins
 dominus score vintagecoffee.com
 
 The release, the checksums and the source are here:
-https://github.com/AlessioBrillo/dominus/releases/tag/v1.8.0
+https://github.com/AlessioBrillo/dominus/releases/tag/v1.8.1
 
 I am looking for two kinds of feedback: a verdict you disagree with (with the
 domain and your reason), and an installation that failed (with the OS and the

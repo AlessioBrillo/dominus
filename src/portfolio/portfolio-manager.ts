@@ -411,7 +411,10 @@ export class PortfolioManager {
   }
 
   async refreshVerdicts(): Promise<void> {
-    const entries = await this.repo.findOpen();
+    await this.#refreshVerdictsOf(await this.repo.findOpen());
+  }
+
+  async #refreshVerdictsOf(entries: PortfolioEntry[]): Promise<void> {
     const toEur = await this.#toEur(entries);
     for (const entry of entries) {
       const result = computeDropVerdict(entry, this.#dropConfig, toEur);
@@ -478,6 +481,9 @@ export class PortfolioManager {
    * evidence-based (closes the bug where `currentScore` defaulted to
    * 0 and every entry within the renewal horizon was marked Drop).
    *
+   * The soonest renewals go first (repository order) and every batch is saved,
+   * so a restart loses one batch and not hours of lookups.
+   *
    * Returns the per-domain RescoreSummary from the service so callers
    * (CLI, API) can show the operator exactly what changed.
    */
@@ -489,19 +495,23 @@ export class PortfolioManager {
     const one = domain === undefined ? null : await this.repo.findByDomain(domain);
     if (domain !== undefined && one === null) throw new DomainNotFoundError(domain);
     const entries = one ? [one] : await this.repo.findMonitored();
-    const summary = await this.#rescoreService.rescore(entries);
-
-    for (const r of summary.results) {
-      // A rescore that threw carries zeros: persisting them would turn a
-      // provider outage into a Drop verdict. Keep the previous score instead.
-      if (r.error !== undefined && r.weightedScore === 0 && r.confidence === 0) continue;
-      await this.repo.updateScore(
-        r.domain,
-        r.calibratedScore,
-        r.suggestedListPrice > 0 ? r.suggestedListPrice : null,
-        r.hasMarketEvidence,
-      );
-    }
+    const summary = await this.#rescoreService.rescore(entries, async (results) => {
+      const updated: PortfolioEntry[] = [];
+      for (const r of results) {
+        // A rescore that threw carries zeros: persisting them would turn a
+        // provider outage into a Drop verdict. Keep the previous score instead.
+        if (r.error !== undefined && r.weightedScore === 0 && r.confidence === 0) continue;
+        await this.repo.updateScore(
+          r.domain,
+          r.calibratedScore,
+          r.suggestedListPrice > 0 ? r.suggestedListPrice : null,
+          r.hasMarketEvidence,
+        );
+        const entry = await this.repo.findByDomain(r.domain);
+        if (entry !== null && entry.closedAt === undefined) updated.push(entry);
+      }
+      await this.#refreshVerdictsOf(updated);
+    });
 
     await this.refreshVerdicts();
     return summary;

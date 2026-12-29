@@ -5,7 +5,7 @@
 [![License: AGPL v3](https://img.shields.io/badge/License-AGPL%20v3-blue.svg)](LICENSE)
 [![Node](https://img.shields.io/badge/node-%3E%3D22-brightgreen)](package.json)
 [![TypeScript](https://img.shields.io/badge/typescript-6.x-3178C6)](tsconfig.json)
-[![Version](https://img.shields.io/badge/version-1.8.0-blue)](package.json)
+[![Version](https://img.shields.io/badge/version-1.8.1-blue)](package.json)
 
 <!-- The gate is the Woodpecker pipeline (.woodpecker/ci.yml), run locally with `ci-local` (needs Docker) or on a Woodpecker server. GitHub Actions runs as a public mirror of the same checks. -->
 
@@ -526,7 +526,7 @@ The two gates:
 | Functional release (free) | `npm run launch:check --validation` and `npm run evidence:validation`                        | import a real registrar list → keep/drop/reprice verdict → monthly digest → recorded outcome → realised renewal saving |
 | Paid Cloud launch         | `npm run launch:check --cloud --paid`, `npm run acceptance:cloud`, `npm run launch:rehearse` | identity, TLS, Stripe test mode, backups, external probe, audit                                                        |
 
-DOMINUS v1.8.0 - The second month: decisions no rescore overwrites, a renewal
+DOMINUS v1.8.1 - The second month: decisions no rescore overwrites, a renewal
 date that moves, one alert per threshold and a renewal review for hundreds of
 domains. `dominus doctor` reports its
 own version, database state, backup age and disk space on any installation,

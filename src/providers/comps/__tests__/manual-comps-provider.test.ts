@@ -1,13 +1,19 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import { describe, it, expect, beforeEach, afterAll, afterEach } from 'vitest';
 import { mkdtempSync, writeFileSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { ManualCompsProvider } from '../manual-comps-provider.js';
 
+const csvDir = mkdtempSync(join(tmpdir(), 'dominus-comps-'));
+let csvCount = 0;
+
+afterAll(() => {
+  rmSync(csvDir, { recursive: true, force: true });
+});
+
 function writeCsv(content: string): string {
-  const dir = mkdtempSync(join(tmpdir(), 'dominus-comps-'));
-  const path = join(dir, 'comps.csv');
+  const path = join(csvDir, `comps-${csvCount++}.csv`);
   writeFileSync(path, content, 'utf-8');
   return path;
 }

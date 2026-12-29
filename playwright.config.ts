@@ -27,11 +27,6 @@ export default defineConfig({
   reporter: [['list'], ['html', { open: 'never' }]],
   use: {
     baseURL: BASE_URL,
-    // The responseCache middleware sets `Cache-Control: private, max-age=60`
-    // on GET responses, which would make the browser serve stale onboarding /
-    // portfolio state right after a spec mutates it via the API. Force
-    // revalidation so the SPA always observes fresh server state.
-    extraHTTPHeaders: { 'Cache-Control': 'no-cache' },
     trace: 'on-first-retry',
     screenshot: 'only-on-failure',
   },
